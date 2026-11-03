@@ -41,7 +41,8 @@ export async function resolveProperty(input: ReportInput): Promise<ResolvedPrope
   const floor = input.floor ?? split.floor;
   const door = input.door ?? split.door;
   const g = await geocode(split.street);
-  const { parcelRef, address } = await getParcelAt(g.lat, g.lon);
+  const streetNumber = split.street.match(/(\d+)\s*[A-Za-z]?\s*(?:,|$)/)?.[1] ?? null;
+  const { parcelRef, address } = await getParcelAt(g.lat, g.lon, streetNumber);
   const parcel = await getByRef(parcelRef);
   const unit = pickUnit(parcel.units, floor, door);
   // El geocodificador cae en la calle; para las capas por parcela usamos el centro catastral.

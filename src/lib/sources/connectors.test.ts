@@ -9,6 +9,21 @@ import { districtFromText, placspToEvent, parsePlacspEntries, boeItems } from "@
 import { osmKind } from "@/lib/ingest/jobs-pois";
 import { crossCheck, type DocResult } from "@/lib/ai/documents";
 import { aggregateByBarri, equipKind, transportKind } from "@/lib/ingest/jobs-bcn-extra";
+import { ringsAround, pickByNumber } from "./catastro";
+
+describe("Catastro: parcela cercana al punto del geocodificador", () => {
+  it("anillos alrededor a 10 m", () => {
+    const pts = ringsAround(41.39, 2.17, [10]);
+    expect(pts).toHaveLength(8);
+    expect((pts[2].lat - 41.39) * 111_320).toBeCloseTo(10, 1);
+  });
+  it("elige la parcela con el número buscado", () => {
+    const hits = [{ address: "CL SANT RAMON 22 BARCELONA" }, { address: "CL SANT RAMON 25 BARCELONA" }];
+    expect(pickByNumber(hits, "25")?.address).toContain("25");
+    expect(pickByNumber(hits, "2")).toBeUndefined();
+    expect(pickByNumber(hits, null)).toBe(hits[0]);
+  });
+});
 
 describe("Open Data BCN: equipamientos, transporte y barrios", () => {
   it("clasifica equipamientos por su filtro", () => {

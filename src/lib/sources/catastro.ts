@@ -115,12 +115,50 @@ export function parseRcCoor(xml: string): { parcelRef: string; address: string |
 }
 
 /** Referencia catastral de la parcela en un punto (WGS84). */
-export async function getParcelAt(lat: number, lon: number) {
+async function parcelExactlyAt(lat: number, lon: number) {
   const key = `${lat.toFixed(6)},${lon.toFixed(6)}`;
   return cached("catastro:rccoor", key, 24 * 30, async () => {
     const url = `${BASE}/OVCCoordenadas.asmx/Consulta_RCCOOR?SRS=EPSG:4326&Coordenada_X=${lon}&Coordenada_Y=${lat}`;
     return parseRcCoor(await fetchText("catastro", url));
   });
+}
+
+/** Puntos en anillos de 10, 20 y 32 m alrededor (el geocodificador suele caer en mitad de la calle). */
+export function ringsAround(lat: number, lon: number, radii = [10, 20, 32]): { lat: number; lon: number }[] {
+  const out: { lat: number; lon: number }[] = [];
+  const mLat = 1 / 111_320, mLon = 1 / (111_320 * Math.cos((lat * Math.PI) / 180));
+  for (const r of radii) for (let k = 0; k < 8; k++) {
+    const a = (k * Math.PI) / 4;
+    out.push({ lat: lat + r * Math.sin(a) * mLat, lon: lon + r * Math.cos(a) * mLon });
+  }
+  return out;
+}
+
+/** Entre parcelas candidatas, la que tiene el número buscado (evita elegir el edificio de enfrente). */
+export function pickByNumber<T extends { address: string | null }>(hits: T[], number?: string | null): T | undefined {
+  if (!number) return hits[0];
+  const re = new RegExp(`\\b0*${number.replace(/\D/g, "")}\\b`);
+  return hits.find((h) => h.address && re.test(h.address));
+}
+
+export async function getParcelAt(lat: number, lon: number, streetNumber?: string | null) {
+  let first: SourceError | null = null;
+  try {
+    const exact = await parcelExactlyAt(lat, lon);
+    if (!streetNumber || pickByNumber([exact], streetNumber)) return exact;
+  } catch (e) {
+    if (!(e instanceof SourceError) || !/NO HAY REFERENCIA/i.test(e.message)) throw e;
+    first = e;
+  }
+  const all: Awaited<ReturnType<typeof parcelExactlyAt>>[] = [];
+  for (const radius of [10, 20, 32]) {
+    const hits = (await Promise.all(ringsAround(lat, lon, [radius]).map((p) => parcelExactlyAt(p.lat, p.lon).catch(() => null)))).filter((h): h is NonNullable<typeof h> => !!h);
+    all.push(...hits);
+    const match = pickByNumber(hits, streetNumber);
+    if (match) return match;
+  }
+  if (all.length) return all[0];
+  throw first ?? new SourceError("catastro", "PARA ESAS COORDENADAS NO HAY REFERENCIA DISPONIBLE");
 }
 
 export function parseCpmrc(xml: string): { lat: number; lon: number } {
