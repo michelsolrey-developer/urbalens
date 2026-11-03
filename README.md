@@ -46,7 +46,7 @@ Formatos y nombres verificados contra los servicios reales el 3/11/2026 desde Ve
 | Grupo | Fuentes |
 |---|---|
 | `diario` | Bicing (GBFS), obras de la Generalitat y el Ajuntament (SODA `ybgg-dgi6`), PLACSP (ATOM), BOE (API sumario), DOGC (SODA `n6hn-rmy7`), ayudas BDNS, obras municipales (`obres`) |
-| `semanal-a` | Pisos turísticos, locales en planta baja, renta por barrio, precio de segunda mano por barrio |
+| `semanal-a` | Pisos turísticos, locales en planta baja, renta por barrio |
 | `semanal-b` | ZBE (GPKG), densidad de pisos turísticos por manzana (GPKG), ruido por tramo (GPKG), sensores de ruido, equipamientos municipales, estaciones de transporte |
 | `semanal-c` | OpenStreetMap (Overpass) y TMB (clave `TMB_APP_ID`/`TMB_APP_KEY`) |
 
@@ -69,4 +69,5 @@ Migraciones en `supabase/migrations` (aplicadas al proyecto `urbalens`).
 - AEMET: el mapeo de campos de normales se valida al añadir la clave.
 - Catálogo de patrimonio del AMB (`Catàleg_Trames`) no devolvió elementos en edificios catalogados conocidos: el informe enlaza a la consulta municipal en lugar de afirmar nada.
 - Potencial solar (IGN) y zonas inundables de la ACA: no se localizó un servicio público estable; quedan fuera.
+- Precio de segunda mano por barrio (`habitatges-2na-ma`): el último fichero del Ajuntament es de 2014, demasiado antiguo para mostrarlo; no se ingiere.
 - Barrios del explorador e índice de alquiler por barrio: siguen siendo ilustrativos.

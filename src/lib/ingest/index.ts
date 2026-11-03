@@ -4,7 +4,7 @@ import type { Job } from "./types";
 import { ingestHutDensity, ingestNoise, ingestNoiseSensors, ingestPremises, ingestTouristFlats, ingestZbe } from "./jobs-bcn";
 import { ingestBdns, ingestBicing, ingestBoe, ingestContractsCat, ingestDogc, ingestPlacsp } from "./jobs-feeds";
 import { ingestOsm, ingestTmb } from "./jobs-pois";
-import { ingestBcnEquipments, ingestIncome, ingestSecondHand, ingestTransports, ingestWorks } from "./jobs-bcn-extra";
+import { ingestBcnEquipments, ingestIncome, ingestTransports, ingestWorks } from "./jobs-bcn-extra";
 
 /** Todas las ingestas programadas. Cada grupo corre en su propia invocación del cron (máx. 300 s). */
 export const JOBS: Job[] = [
@@ -18,7 +18,6 @@ export const JOBS: Job[] = [
   { id: "opendata-bcn:transports", label: "Estaciones de metro, tren y tranvía (Ajuntament)", kind: "CKAN", group: "semanal-b", run: ingestTransports },
   { id: "opendata-bcn:obres", label: "Obras municipales en la vía pública (Ajuntament)", kind: "CKAN", group: "diario", run: ingestWorks },
   { id: "opendata-bcn:renda", label: "Renta disponible de los hogares por barrio (Ajuntament)", kind: "CKAN", group: "semanal-a", run: ingestIncome },
-  { id: "opendata-bcn:habitatges-2na-ma", label: "Precio de la vivienda de segunda mano por barrio (Ajuntament)", kind: "CKAN", group: "semanal-a", run: ingestSecondHand },
   { id: "osm:equipaments", label: "Equipamientos y transporte (OpenStreetMap)", kind: "API", group: "semanal-c", run: ingestOsm },
   { id: "tmb", label: "Estaciones de metro (TMB)", kind: "API", group: "semanal-c", run: ingestTmb },
   { id: "bicing", label: "Estaciones de Bicing (GBFS)", kind: "GBFS", group: "diario", run: ingestBicing },

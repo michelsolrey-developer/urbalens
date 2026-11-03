@@ -228,3 +228,23 @@ describe("Lector de documentos: cruces", () => {
     expect(crossCheck(doc("ite", { resultado: "desfavorable" }), {})[0].level).toBe("red");
   });
 });
+
+import { decodeText } from "./bcn-opendata";
+import { mapWork, rowPoint } from "@/lib/ingest/jobs-bcn-extra";
+
+describe("Open Data BCN: codificación y obras", () => {
+  it("UTF-16 con BOM (equipamientos)", () => {
+    const s = "register_id,name\n1,Escola";
+    const b = new Uint8Array(2 + s.length * 2); b[0] = 0xff; b[1] = 0xfe;
+    for (let i = 0; i < s.length; i++) b[2 + i * 2] = s.charCodeAt(i);
+    expect(decodeText(b).replace(/^﻿/, "")).toBe(s);
+  });
+  it("Latin-1 si no es UTF-8 válido", () => {
+    expect(decodeText(new Uint8Array([0x47, 0xf2, 0x74, 0x69, 0x63]))).toBe("Gòtic");
+  });
+  it("obra con geometría WKT", () => {
+    const r = { codi: "X1", titol: "Reurbanització del carrer", estat: "En execució", data_inici: "2026-03-01", geometria_wgs84: "LINESTRING (2.16 41.39, 2.18 41.39)" };
+    expect(rowPoint(r)).toEqual({ lat: 41.39, lon: 2.17 });
+    expect(mapWork(r, 0)).toMatchObject({ id: "bcn-obra:X1", event_date: "2026-03-01", status: "En execució" });
+  });
+});

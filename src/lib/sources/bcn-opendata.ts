@@ -25,10 +25,21 @@ export async function latestResource(datasetId: string, format: RegExp, name?: R
 
 export const latestCsv = (datasetId: string, name?: RegExp) => latestResource(datasetId, /csv/i, name);
 
+/** El portal mezcla UTF-8, UTF-16 (los equipamientos) y Latin-1 (estadísticas antiguas). */
+export function decodeText(b: Uint8Array): string {
+  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b);
+  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return new TextDecoder("latin1").decode(b); }
+}
+
+export async function downloadText(url: string): Promise<string> {
+  const b = new Uint8Array(await (await fetchRetry("opendata-bcn", url, { timeoutMs: 120_000 })).arrayBuffer());
+  return decodeText(b).replace(/^﻿/, "");
+}
+
 export async function downloadRows(url: string): Promise<Record<string, string>[]> {
-  const text = await (await fetchRetry("opendata-bcn", url, { timeoutMs: 120_000 })).text();
-  const parsed = Papa.parse<Record<string, string>>(text.replace(/^﻿/, ""), { header: true, skipEmptyLines: true });
-  return parsed.data;
+  const parsed = Papa.parse<Record<string, string>>(await downloadText(url), { header: true, skipEmptyLines: true, transformHeader: (h) => h.replace(/^﻿/, "").trim() });
+  return parsed.data.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === "string" ? v.replace(/^﻿/, "") : v])));
 }
 
 export async function downloadBytes(url: string): Promise<Uint8Array> {

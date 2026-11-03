@@ -234,17 +234,20 @@ export async function ingestDogc(db: Db, today = new Date()): Promise<JobResult>
 
 type BdnsRow = { id: number; numeroConvocatoria: string; descripcion: string; descripcionLeng?: string | null; fechaRecepcion: string; nivel1: string; nivel2: string; nivel3: string };
 
-export const BDNS_RELEVANT_REGION = /(CATALU|BARCELONA|ÀREA METROPOLITANA|AREA METROPOLITANA|ESTATAL)/i;
+export const BDNS_RELEVANT_REGION = /(CATALU|BARCELONA|ÀREA METROPOLITANA|AREA METROPOLITANA|ESTATAL|^ESTADO)/i;
 
 export async function ingestBdns(db: Db): Promise<JobResult> {
-  const terms = ["rehabilitacion vivienda", "rehabilitacion edificios", "eficiencia energetica vivienda", "ascensor", "alquiler vivienda"];
+  // La búsqueda de la BDNS es por frase exacta: palabras sueltas y filtro propio de tema y territorio.
+  const terms = ["rehabilitacion", "rehabilitació", "vivienda", "habitatge", "ascensor", "eficiencia energetica"];
+  const TOPIC = /rehabilit|habitatge|vivienda|edifici|ascensor|efici[eè]ncia|fa[çc]ana|fachada|lloguer|alquiler/i;
   const out = new Map<string, Record<string, unknown>>();
   for (const t of terms) {
-    const url = `https://www.infosubvenciones.es/bdnstrans/api/convocatorias/busqueda?descripcion=${encodeURIComponent(t)}&page=0&pageSize=50`;
+    const url = `https://www.infosubvenciones.es/bdnstrans/api/convocatorias/busqueda?descripcion=${encodeURIComponent(t)}&page=0&pageSize=200`;
     const json = (await (await fetchRetry("bdns", url, { timeoutMs: 40_000 })).json()) as { content: BdnsRow[] };
     for (const r of json.content ?? []) {
       const region = `${r.nivel1} ${r.nivel2} ${r.nivel3}`;
       if (!BDNS_RELEVANT_REGION.test(region) || (r.nivel1 === "LOCAL" && !/BARCELONA/i.test(region))) continue;
+      if (!TOPIC.test(`${r.descripcion} ${r.descripcionLeng ?? ""}`)) continue;
       out.set(String(r.id), {
         id: `bdns:${r.id}`, title: r.descripcionLeng || r.descripcion, organ: r.nivel3, level: r.nivel1, region: r.nivel2,
         published: r.fechaRecepcion, url: `https://www.infosubvenciones.es/bdnstrans/GE/es/convocatorias/${r.numeroConvocatoria}`,

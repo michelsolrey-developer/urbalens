@@ -42,7 +42,7 @@ export async function ingestOsm(db: Db): Promise<JobResult> {
   let json: { elements: OsmEl[] } | null = null, lastErr: unknown;
   for (const url of OVERPASS) {
     try {
-      const res = await fetchRetry("overpass", url, { method: "POST", body: new URLSearchParams({ data: q }), timeoutMs: 200_000, tries: 2 });
+      const res = await fetchRetry("overpass", url, { method: "POST", body: new URLSearchParams({ data: q }), timeoutMs: 200_000, tries: 4 });
       json = await res.json();
       break;
     } catch (e) { lastErr = e; }

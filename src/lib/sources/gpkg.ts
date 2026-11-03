@@ -7,10 +7,17 @@ import { parseGpkgGeometry, type Geom } from "./geo";
 
 /** Lee un GeoPackage (SQLite) en memoria y devuelve sus filas con la geometría ya decodificada. */
 export async function readGpkg(bytes: Uint8Array, opts: { table?: string; limit?: number } = {}) {
-  // Ruta construida en tiempo de ejecución para que el empaquetador no intente procesar el .wasm.
-  const require = createRequire(import.meta.url);
-  const dir = path.dirname(require.resolve("sql.js"));
-  const wasmBinary = fs.readFileSync(path.join(dir, ["sql-wasm", "wasm"].join(".")));
+  // En Vercel el .wasm se incluye con outputFileTracingIncludes bajo node_modules (relativo a cwd).
+  // La ruta se construye en tiempo de ejecución para que el empaquetador no intente procesarlo.
+  const file = ["sql-wasm", "wasm"].join(".");
+  const candidates = [path.join(process.cwd(), "node_modules", "sql.js", "dist", file)];
+  try {
+    const resolved = createRequire(import.meta.url).resolve("sql.js");
+    if (typeof resolved === "string") candidates.push(path.join(path.dirname(resolved), file));
+  } catch { /* en el bundle resolve puede no estar disponible */ }
+  const found = candidates.find((c) => fs.existsSync(c));
+  if (!found) throw new Error(`No se encuentra ${file} (${candidates.join(", ")})`);
+  const wasmBinary = fs.readFileSync(found);
   const SQL = await initSqlJs({ wasmBinary: wasmBinary.buffer.slice(wasmBinary.byteOffset, wasmBinary.byteOffset + wasmBinary.byteLength) as ArrayBuffer });
   const db = new SQL.Database(bytes);
   try {

@@ -1,11 +1,29 @@
 import "server-only";
 import { DATASETS, downloadRows, latestCsv, rowLatLon } from "@/lib/sources/bcn-opendata";
+import { parseWkt, roughCentroid, guessTransform } from "@/lib/sources/geo";
 import type { Db, JobResult } from "./types";
 import { upsertBatches } from "./types";
 
 const now = () => new Date().toISOString();
 const key = (row: Record<string, string>, ...re: RegExp[]) => { for (const r of re) { const k = Object.keys(row).find((x) => r.test(x)); if (k) return k; } return undefined; };
 const cols = (rows: Record<string, string>[]) => Object.keys(rows[0] ?? {}).slice(0, 30).join(", ");
+
+/** Coordenadas de una fila: columnas lat/lon o UTM, o la geometría WKT (geometria_wgs84 / geometria_etrs89). */
+export function rowPoint(r: Record<string, string>): { lat: number; lon: number } | null {
+  const ll = rowLatLon(r);
+  if (ll) return ll;
+  const k = Object.keys(r).find((x) => /geometr|wkt/i.test(x) && /^\s*(MULTI)?(POINT|LINESTRING|POLYGON)/i.test(r[x] ?? ""));
+  if (!k) return null;
+  const g = parseWkt(r[k]);
+  if (!g) return null;
+  const [x, y] = guessTransform(g)(roughCentroid(g));
+  return Number.isFinite(x) && Number.isFinite(y) ? { lat: y, lon: x } : null;
+}
+
+const DEFAULT_KIND: Record<string, string> = {
+  [DATASETS.equipEducation]: "escuela", [DATASETS.equipHealth]: "centro_salud",
+  [DATASETS.equipMarkets]: "mercado", [DATASETS.equipLibraries]: "biblioteca",
+};
 
 /* -------------------------------------------------------------------------- */
 /* Equipamientos municipales (formato común de Open Data BCN)                   */
@@ -32,19 +50,19 @@ async function equipJob(db: Db, dataset: string): Promise<JobResult> {
   for (const r of rows) {
     const id = idK ? r[idK] : undefined, name = nameK ? r[nameK] : undefined;
     if (!id || !name || out.has(id)) continue;
-    const kind = equipKind(dataset, filterK ? r[filterK] ?? "" : "");
-    const ll = rowLatLon(r);
+    const kind = equipKind(dataset, filterK ? r[filterK] ?? "" : "") ?? DEFAULT_KIND[dataset] ?? null;
+    const ll = rowPoint(r);
     if (!kind || !ll) continue;
     out.set(id, { id: `bcn-equip:${id}`, kind, name, lat: ll.lat, lon: ll.lon, geom: `SRID=4326;POINT(${ll.lon} ${ll.lat})`, source: `Open Data BCN · ${dataset}`, raw: { filter: filterK ? r[filterK] : null }, updated_at: now() });
   }
   await upsertBatches(db, "pois", [...out.values()]);
-  return { rows: out.size, detail: `${rows.length} filas · columnas: ${cols(rows)}` };
+  return { rows: out.size, detail: `${rows.length} filas${out.size ? "" : ` · columnas: ${cols(rows)}`}` };
 }
 
 export async function ingestBcnEquipments(db: Db): Promise<JobResult> {
   let total = 0; const details: string[] = [];
   for (const d of [DATASETS.equipEducation, DATASETS.equipHealth, DATASETS.equipMarkets, DATASETS.equipLibraries]) {
-    try { const r = await equipJob(db, d); total += r.rows; details.push(`${d}: ${r.rows}`); }
+    try { const r = await equipJob(db, d); total += r.rows; details.push(`${d}: ${r.rows} (${r.detail})`); }
     catch (e) { details.push(`${d}: error ${e instanceof Error ? e.message.slice(0, 120) : e}`); }
     await new Promise((r) => setTimeout(r, 3000)); // el portal penaliza las ráfagas
   }
@@ -88,20 +106,29 @@ export async function ingestWorks(db: Db): Promise<JobResult> {
   const res = await latestCsv(DATASETS.works);
   const rows = await downloadRows(res.url);
   if (!rows.length) return { rows: 0 };
-  const r0 = rows[0];
-  const titleK = key(r0, /descripci/i, /titol|títol/i, /^nom/i, /obra/i);
-  const startK = key(r0, /inici/i, /data/i);
-  const endK = key(r0, /final|fi_/i);
-  const idK = key(r0, /^id/i, /codi/i, /expedient/i);
-  const out = rows.flatMap((r, i) => {
-    const ll = rowLatLon(r);
-    const title = titleK ? r[titleK] : "";
-    if (!ll || !title) return [];
-    const date = startK ? (r[startK] ?? "").slice(0, 10) : null;
-    return [{ id: `bcn-obra:${idK ? r[idK] : i}`, kind: "licencia", title: title.slice(0, 300), description: endK && r[endK] ? `Hasta ${r[endK].slice(0, 10)}` : "Obra municipal en la vía pública", event_date: /^\d{4}-\d{2}-\d{2}$/.test(date ?? "") ? date : null, url: null, source: "Open Data BCN · obres", scope: "punto", geom: `SRID=4326;POINT(${ll.lon} ${ll.lat})`, raw: r }];
-  });
+  const out = rows.flatMap((r, i) => mapWork(r, i) ?? []);
   await upsertBatches(db, "urban_events", [...new Map(out.map((r) => [r.id, r])).values()]);
-  return { rows: out.length, detail: `columnas: ${cols(rows)}` };
+  return { rows: out.length, detail: `${rows.length} filas${out.length ? "" : ` · columnas: ${cols(rows)}`}` };
+}
+
+/**
+ * Columnas reales (obres, nov. 2026): codi, ubicacio, nom_districte, nom_barri, tipusobra, pressupost_licitacio,
+ * pressupost_adjudicacio, data_inici, data_fi, promotor, estat, titol, descripcio, url_web_obres, geometria_wgs84…
+ */
+export function mapWork(r: Record<string, string>, i: number) {
+  const ll = rowPoint(r);
+  const title = (r.titol || r.descripcio || "").trim();
+  if (!ll || !title) return null;
+  const d = (v?: string) => { const m = (v ?? "").match(/^(\d{4})-(\d{2})-(\d{2})|^(\d{2})\/(\d{2})\/(\d{4})/); return m ? (m[1] ? `${m[1]}-${m[2]}-${m[3]}` : `${m[6]}-${m[5]}-${m[4]}`) : null; };
+  const start = d(r.data_inici), end = d(r.data_fi);
+  const amount = Number(String(r.pressupost_adjudicacio || r.pressupost_licitacio || "").replace(/\./g, "").replace(",", ".")) || null;
+  return {
+    id: `bcn-obra:${r.codi || i}`, kind: "licencia", title: title.slice(0, 300),
+    description: [r.tipusobra, r.estat, r.ubicacio, end ? `hasta ${end}` : null].filter(Boolean).join(" · ") || "Obra municipal",
+    event_date: start, url: r.url_web_obres || null, source: "Ajuntament de Barcelona · obres", scope: "punto",
+    district: r.nom_districte || null, amount_eur: amount, status: r.estat || null,
+    geom: `SRID=4326;POINT(${ll.lon} ${ll.lat})`, raw: { codi: r.codi, promotor: r.promotor ?? null },
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -142,4 +169,3 @@ async function barriStatJob(db: Db, dataset: string, valueRe: RegExp, unit: stri
 }
 
 export const ingestIncome = (db: Db) => barriStatJob(db, DATASETS.householdIncome, /import|euros|renda|valor/i, "€/persona·año");
-export const ingestSecondHand = (db: Db) => barriStatJob(db, DATASETS.secondHandPrices, /preu|euros|import|valor/i, "€");
