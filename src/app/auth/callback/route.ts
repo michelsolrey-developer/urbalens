@@ -1,15 +1,21 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { claimAccountType } from "@/lib/accounts";
+import { landingFor, type AccountType } from "@/lib/accounts-core";
 
-/** Destino del enlace mágico de Supabase. */
+/**
+ * Destino del enlace mágico de Supabase. La primera vez fija el tipo de cuenta según la pestaña
+ * desde la que se entró; después lleva a cada tipo a su sitio.
+ */
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
-  const next = url.searchParams.get("next") ?? "/";
-  if (code) {
-    const supabase = await createClient();
-    await supabase.auth.exchangeCodeForSession(code);
-  }
-  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
-  return NextResponse.redirect(new URL(safeNext, url.origin));
+  const next = url.searchParams.get("next");
+  const tipo: AccountType = url.searchParams.get("tipo") === "agencia" ? "agencia" : "particular";
+  const supabase = await createClient();
+  if (code) await supabase.auth.exchangeCodeForSession(code);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.redirect(new URL("/login", url.origin));
+  const type = await claimAccountType(user.id, tipo);
+  return NextResponse.redirect(new URL(landingFor(type, next), url.origin));
 }

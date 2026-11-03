@@ -7,9 +7,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { DOC_LABEL, type DocKind } from "@/lib/agency/alerts";
 import { parseCrmCsv } from "@/lib/agency/import";
 import {
-  acceptInvite, addAssets, addDocument, canManage, createAgency, createApiKey, createShare, currentUser, getMembership,
+  acceptInvite, addAssets, addDocument, assertWritable, canManage, createAgency, createApiKey, createShare, currentUser, getMembership,
   HEX, inviteMember, normalizeOperation, recomputeAgency, requireMembership,
 } from "@/lib/agency/service";
+import { AGENCY_ONLY, claimAccountType } from "@/lib/accounts";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string; data?: Record<string, unknown> };
 
@@ -34,8 +35,9 @@ const AgencyForm = z.object({
 
 export async function createAgencyAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const user = await currentUser();
-  if (!user) redirect("/login?next=/panel/alta");
+  if (!user) redirect("/login?tipo=agencia&next=/panel/alta");
   if (await getMembership(user.id)) redirect("/panel");
+  if ((await claimAccountType(user.id, "agencia")) !== "agencia") return { error: AGENCY_ONLY };
   const parsed = AgencyForm.safeParse({ name: str(fd, "name"), brand_color: str(fd, "brand_color") || "#0F5B57", logo_url: str(fd, "logo_url"), website: str(fd, "website"), contact_email: str(fd, "contact_email"), contact_phone: str(fd, "contact_phone") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   try { await createAgency(user.id, parsed.data); } catch (e) { return { error: e instanceof Error ? e.message : "No se pudo crear la agencia." }; }
@@ -60,13 +62,16 @@ export async function addAssetAction(_: ActionState, fd: FormData): Promise<Acti
   const query = str(fd, "query");
   if (query.length < 5) return { error: "Escribe la dirección (calle y número) o la referencia catastral." };
   const isRc = /^[0-9A-Z]{14}([0-9A-Z]{6})?$/i.test(query.replace(/\s/g, ""));
-  const { ids } = await addAssets(m.agency.id, [{
+  let ids: string[];
+  try {
+  ({ ids } = await addAssets(m.agency.id, [{
     external_ref: str(fd, "external_ref") || null,
     address: isRc ? null : query, ref_catastral: isRc ? query : null,
     floor: str(fd, "floor") || null, door: str(fd, "door") || null,
     operation: normalizeOperation(str(fd, "operation")), price: numOrNull(str(fd, "price")), m2: numOrNull(str(fd, "m2")),
     title: str(fd, "title") || null,
-  }], { source: "manual", agentId: m.userId });
+  }], { source: "manual", agentId: m.userId }));
+  } catch (e) { return { error: e instanceof Error ? e.message : "No se pudo añadir el inmueble." }; }
   revalidatePath("/panel");
   redirect(`/panel/inmuebles/${ids[0]}?generar=1`);
 }
@@ -85,7 +90,9 @@ export async function importAction(_: ActionState, fd: FormData): Promise<Action
   const r = parseCrmCsv(str(fd, "csv"));
   if (!r.rows.length) return { error: "No hay filas válidas." };
   if (r.rows.length > 500) return { error: "Importa como máximo 500 inmuebles por vez." };
-  const { ids, skipped } = await addAssets(m.agency.id, r.rows, { source: "csv", agentId: m.userId });
+  let ids: string[], skipped: number;
+  try { ({ ids, skipped } = await addAssets(m.agency.id, r.rows, { source: "csv", agentId: m.userId })); }
+  catch (e) { return { error: e instanceof Error ? e.message : "No se pudo importar." }; }
   revalidatePath("/panel");
   return { ok: true, message: `${ids.length} inmuebles importados${skipped ? `, ${skipped} filas sin dirección` : ""}. Generando informes…`, data: { imported: ids.length } };
 }
@@ -100,6 +107,7 @@ export async function deleteAssetAction(fd: FormData) {
 
 export async function retryAssetAction(fd: FormData) {
   const m = await requireMembership("/panel");
+  assertWritable(m.agency);
   const id = str(fd, "id");
   await createAdminClient().from("agency_assets").update({ report_status: "pendiente", report_error: null }).eq("id", id).eq("agency_id", m.agency.id);
   redirect(`/panel/inmuebles/${id}?generar=1`);

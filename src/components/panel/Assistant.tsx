@@ -59,11 +59,11 @@ export function RichText({ text }: { text: string }) {
 const Shield = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 5 6v5.5c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6Z" /><path d="m9 12 2.2 2.2L15.5 10" /></svg>;
 const Send = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>;
 
-function Bubble({ who, children, wide }: { who: "user" | "bot"; children: React.ReactNode; wide?: boolean }) {
+export function Bubble({ who, children, wide }: { who: "user" | "bot"; children: React.ReactNode; wide?: boolean }) {
   return <div className={`as-msg ${who}${wide ? " wide" : ""}`}><div className="as-bubble">{children}</div></div>;
 }
 
-function Typing() {
+export function Typing() {
   return <span className="as-typing" aria-label="Escribiendo"><i /><i /><i /></span>;
 }
 

@@ -62,10 +62,10 @@ export default function AgenciesPage() {
             <h1 data-reveal style={d(0.08)}>Tu equipo de agentes de IA. <em>Tú, a vender.</em></h1>
             <p className="sub" data-reveal style={d(0.16)}>Urbalens pone a trabajar agentes de IA en cada inmueble de tu cartera: recopilan la información, crean el anuncio, lo publican en los portales y hacen el seguimiento. Con la fuente de cada dato y sin cambiar de CRM.</p>
             <div className="ag-cta" data-reveal style={d(0.24)}>
-              <Link className="btn acc" href="/panel/alta">Probar el piloto gratis</Link>
+              <Link className="btn acc" href="/panel/alta">Probar 30 días gratis</Link>
               <a className="btn ghost" href="#agentes">Conocer los agentes</a>
             </div>
-            <div className="lp-trust" data-reveal style={d(0.3)}><span>Se conecta a tu CRM</span><span>Tú apruebas antes de publicar</span><span>Piloto gratuito en Barcelona</span></div>
+            <div className="lp-trust" data-reveal style={d(0.3)}><span>Se conecta a tu CRM</span><span>Tú apruebas antes de publicar</span><span>30 días de prueba gratis</span></div>
           </div>
           <div className="lp-hero-art" data-reveal style={d(0.2)}><AgentConsole /></div>
         </section>
@@ -142,7 +142,7 @@ export default function AgenciesPage() {
             <div className="ag-wire" aria-hidden="true"><i /><i /><i /></div>
             <div className="ag-col">{PORTALS.map((c) => <span key={c}>{c}</span>)}</div>
           </div>
-          <p className="muted ag-note" data-reveal>La importación desde el CRM y la API ya están disponibles. La publicación en portales llega en el piloto. Idealista, Fotocasa y el resto de marcas pertenecen a sus propietarios.</p>
+          <p className="muted ag-note" data-reveal>La importación desde el CRM y la API ya están disponibles. La publicación en portales llegará próximamente. Idealista, Fotocasa y el resto de marcas pertenecen a sus propietarios.</p>
         </section>
 
         {/* IA nativa: principios + panel */}
@@ -167,8 +167,8 @@ export default function AgenciesPage() {
         {/* Cierre */}
         <section className="lp-final" data-reveal>
           <h2>Deja el papeleo <br />a tus agentes.</h2>
-          <p>Piloto gratuito para agencias de Barcelona. Importa tu cartera y en minutos tendrás cada expediente en marcha.</p>
-          <div className="row"><Link className="btn" href="/panel/alta">Probar el piloto gratis</Link><Link className="btn ghost" href="/panel">Entrar al panel</Link></div>
+          <p>30 días de prueba gratis, hasta 10 inmuebles. Importa tu cartera y en minutos tendrás cada expediente en marcha.</p>
+          <div className="row"><Link className="btn" href="/panel/alta">Probar 30 días gratis</Link><Link className="btn ghost" href="/login?tipo=agencia">Acceso agencias</Link></div>
         </section>
       </div>
     </>

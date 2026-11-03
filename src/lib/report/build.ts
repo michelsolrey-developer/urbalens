@@ -400,8 +400,11 @@ export function officialLinks(p: { parcelRef: string; ref: string }): Link[] {
 
 /* ------------------------------ Informe completo ------------------------------ */
 
-/** Crea y guarda un informe completo. Las fuentes que fallan quedan como «desconocido», nunca rompen el informe. */
-export async function createReport(input: ReportInput, userId: string | null) {
+/**
+ * Crea y guarda un informe completo. Las fuentes que fallan quedan como «desconocido», nunca rompen el informe.
+ * `unlocked: false` lo guarda como vista previa (particular sin cuenta o sin informes gratis).
+ */
+export async function createReport(input: ReportInput, userId: string | null, opts: { unlocked?: boolean } = {}) {
   const db = createAdminClient();
   const p = await resolveProperty(input);
   const { used, run } = tracker();
@@ -468,7 +471,7 @@ export async function createReport(input: ReportInput, userId: string | null) {
 
   const { data: rep, error } = await db
     .from("reports")
-    .insert({ property_id: prop.id, user_id: userId, kind: input.kind, status: "ready", input, sections, summary })
+    .insert({ property_id: prop.id, user_id: userId, kind: input.kind, status: "ready", input, sections, summary, unlocked_at: opts.unlocked === false ? null : new Date().toISOString() })
     .select("id")
     .single();
   if (error) throw new Error(error.message);

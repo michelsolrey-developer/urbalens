@@ -19,6 +19,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ chat }, { status: 201 });
   } catch (e) {
     console.error("assistant start", e);
-    return NextResponse.json({ error: friendlyError(e) }, { status: 502 });
+    return NextResponse.json({ error: e instanceof Error && e.message.startsWith("La prueba") ? e.message : friendlyError(e) }, { status: 502 });
   }
 }

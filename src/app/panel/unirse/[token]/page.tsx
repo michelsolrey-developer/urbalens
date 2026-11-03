@@ -25,7 +25,7 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
         <h1 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Únete a {agency?.name ?? "la agencia"} en Urbalens</h1>
         <p style={{ margin: 0 }}>La invitación es para <b>{inv.email}</b> como {inv.role === "admin" ? "administrador" : "agente"}.</p>
         {inv.accepted_at ? <p>Ya está aceptada. <Link href="/panel">Ir al panel</Link></p>
-          : !user ? <p><Link className="btn acc" href={`/login?next=/panel/unirse/${token}`}>Entrar con {inv.email}</Link></p>
+          : !user ? <p><Link className="btn acc" href={`/login?tipo=agencia&next=/panel/unirse/${token}`}>Entrar con {inv.email}</Link></p>
           : <form action={acceptInviteAction}><input type="hidden" name="token" value={token} /><button className="btn acc" type="submit">Aceptar invitación</button>{user.email?.toLowerCase() !== inv.email.toLowerCase() && <p className="muted" style={{ fontSize: 13 }}>Has entrado como {user.email}. Si no coincide, sal y entra con {inv.email}.</p>}</form>}
         {error && <p className="error" role="alert">{error}</p>}
       </div>

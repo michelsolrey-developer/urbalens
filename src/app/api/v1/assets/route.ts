@@ -27,7 +27,8 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Datos no válidos.", issues: parsed.error.issues.slice(0, 5) }, { status: 400 });
   const rows = "assets" in parsed.data ? parsed.data.assets : [parsed.data];
-  await addAssets(agencyId, rows, { source: "api", agentId: null });
+  try { await addAssets(agencyId, rows, { source: "api", agentId: null }); }
+  catch (e) { return NextResponse.json({ error: e instanceof Error ? e.message : "No se pudo dar de alta." }, { status: 402 }); }
   after(() => processPending(agencyId, 4).then(() => undefined));
   const base = origin(req);
   const out = await Promise.all(rows.map((r) => findAsset(agencyId, r.external_ref)));

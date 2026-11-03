@@ -1,11 +1,10 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { env } from "@/lib/env";
 import { createReport, resolveProperty } from "@/lib/report/build";
-import type { ReportSections, ReportSummary } from "@/lib/report/types";
-import { buildContext, isValidChoice, operationFromReport, SYSTEM_PROMPT, toCandidates, type Candidate, type ChatMessage } from "./assistant-core";
-import { addAssets, recomputeAlerts, type Membership } from "./service";
+import type { ReportSummary } from "@/lib/report/types";
+import { streamReportAnswer } from "@/lib/ai/report-chat";
+import { isValidChoice, operationFromReport, SYSTEM_PROMPT, toCandidates, type Candidate, type ChatMessage } from "./assistant-core";
+import { addAssets, assertWritable, recomputeAlerts, type Membership } from "./service";
 
 /**
  * Asistente del panel. Tres pasos:
@@ -48,6 +47,7 @@ export async function getChat(m: Membership, id: string): Promise<Chat | null> {
 
 /** Paso 1: dirección o referencia → finca y viviendas candidatas. Aún no hay vivienda fijada. */
 export async function startChat(m: Membership, query: string): Promise<Chat> {
+  assertWritable(m.agency);
   const p = await resolveProperty({ query, kind: "compra" });
   const candidates = toCandidates(p.units.length ? p.units : p.unit ? [p.unit] : []);
   const db = createAdminClient();
@@ -66,6 +66,7 @@ export async function startChat(m: Membership, query: string): Promise<Chat> {
 
 /** Paso 2: el agente confirma la referencia catastral. Generamos el informe de esa vivienda. */
 export async function verifyChat(m: Membership, chat: Chat, ref: string, kind: "compra" | "alquiler") {
+  assertWritable(m.agency);
   const r = ref.replace(/\s/g, "").toUpperCase();
   if (!isValidChoice(r, chat.candidates, chat.parcel_ref)) throw new Error("Esa referencia no corresponde a la finca encontrada.");
   const rep = await createReport({ query: r, kind }, m.userId);
@@ -74,15 +75,6 @@ export async function verifyChat(m: Membership, chat: Chat, ref: string, kind: "
   const { data, error } = await db.from("agency_chats").update({ ref_catastral: r, verified_at: now, report_id: rep.id, updated_at: now }).eq("id", chat.id).select(COLS).single();
   if (error) throw new Error(error.message);
   return data as Chat;
-}
-
-async function loadContext(reportId: string) {
-  const db = createAdminClient();
-  const { data: rep } = await db.from("reports").select("sections, summary, property_id").eq("id", reportId).single();
-  if (!rep) throw new Error("Informe no encontrado.");
-  const { data: prop } = await db.from("properties").select("address, ref_catastral, built_m2, year_built, floor, door, use").eq("id", rep.property_id).single();
-  if (!prop) throw new Error("Inmueble no encontrado.");
-  return { context: buildContext(prop, rep.sections as ReportSections, rep.summary as ReportSummary | null), summary: rep.summary as ReportSummary | null };
 }
 
 export async function reportSummary(reportId: string) {
@@ -94,57 +86,13 @@ export async function reportSummary(reportId: string) {
 /** Paso 3: respuesta en streaming de texto. Al terminar se guardan la pregunta y la respuesta. */
 export async function answerStream(chat: Chat, question: string): Promise<ReadableStream<Uint8Array>> {
   if (!chat.verified_at || !chat.report_id) throw new Error("Valida primero la referencia catastral de la vivienda.");
-  const { context } = await loadContext(chat.report_id);
-  const history = chat.messages.slice(-20);
-  const messages: Anthropic.Beta.BetaMessageParam[] = [
-    ...history.map((h) => ({ role: h.role, content: h.text })),
-    { role: "user", content: question },
-  ];
-
-  const client = new Anthropic({ apiKey: env.anthropicKey() });
-  const stream = client.beta.messages.stream({
-    model: env.anthropicModel(),
-    max_tokens: 8000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium" },
-    // El expediente no cambia en toda la conversación: va en el sistema y se cachea.
-    system: [
-      { type: "text", text: SYSTEM_PROMPT },
-      { type: "text", text: `<expediente>\n${context}\n</expediente>`, cache_control: { type: "ephemeral" } },
-    ],
-    messages,
-  });
-
-  const enc = new TextEncoder();
-  return new ReadableStream<Uint8Array>({
-    async start(ctrl) {
-      let text = "";
-      try {
-        for await (const ev of stream) {
-          if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {
-            text += ev.delta.text;
-            ctrl.enqueue(enc.encode(ev.delta.text));
-          }
-        }
-        const final = await stream.finalMessage();
-        if (final.stop_reason === "refusal") {
-          const note = "\n\nNo puedo responder a esta pregunta. Prueba a formularla de otra manera.";
-          text += note;
-          ctrl.enqueue(enc.encode(note));
-        }
-      } catch (e) {
-        console.error("assistant stream", e);
-        const note = text ? "\n\n(La respuesta se ha cortado. Vuelve a preguntar.)" : "No he podido responder ahora mismo. Vuelve a intentarlo en unos segundos.";
-        text += note;
-        ctrl.enqueue(enc.encode(note));
-      }
+  return streamReportAnswer({
+    reportId: chat.report_id, system: SYSTEM_PROMPT, history: chat.messages, question,
+    onDone: async (text) => {
       const at = new Date().toISOString();
-      const next: ChatMessage[] = [...chat.messages, { role: "user" as const, text: question, at }, { role: "assistant" as const, text: text.trim(), at }].slice(-MAX_TURNS);
+      const next: ChatMessage[] = [...chat.messages, { role: "user" as const, text: question, at }, { role: "assistant" as const, text, at }].slice(-MAX_TURNS);
       await createAdminClient().from("agency_chats").update({ messages: next, updated_at: at }).eq("id", chat.id);
-      ctrl.close();
     },
-    cancel() { stream.abort(); },
   });
 }
 

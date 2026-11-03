@@ -8,13 +8,14 @@ type Props = {
   agency: { name: string; logo_url: string | null; brand_color: string; plan: string };
   user: { email: string | null; role: string };
   counts: { assets: number; red: number; pending: number };
+  notice?: { level: "info" | "red"; text: string } | null;
   children: React.ReactNode;
 };
 
 const ROLE: Record<string, string> = { owner: "Propietario", admin: "Administrador", agent: "Agente" };
 
 /** Armazón del panel: barra lateral fija (desplegable en móvil) y barra superior con buscador. */
-export function AppChrome({ agency, user, counts, children }: Props) {
+export function AppChrome({ agency, user, counts, notice, children }: Props) {
   const path = usePathname();
   const sp = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -74,6 +75,7 @@ export function AppChrome({ agency, user, counts, children }: Props) {
           <Link href="/panel/inmuebles?nivel=red" className="app-icbtn" aria-label={`${counts.red} inmuebles con alertas`} title="Alertas"><IcAlert size={18} />{counts.red > 0 && <i>{counts.red > 99 ? "99+" : counts.red}</i>}</Link>
           <span className="app-hello">Hola, {(user.email ?? "").split("@")[0]}<span className="av" aria-hidden="true">{initial}</span></span>
         </header>
+        {notice && <div className={`app-notice ${notice.level}`} role="status"><span>{notice.text}</span><Link href="/precios#agencias">Ver planes</Link></div>}
         <main className="app-content">{children}</main>
       </div>
     </div>

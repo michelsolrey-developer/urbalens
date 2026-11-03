@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { currentUser } from "@/lib/agency/service";
+import { AGENCY_ONLY, claimAccountType, reportsLeft } from "@/lib/accounts";
+import { FREE_REPORTS } from "@/lib/accounts-core";
+import type { ReportSummary } from "@/lib/report/types";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Mi cuenta", robots: { index: false } };
+
+/** Área del particular: sus informes y lo que le queda de la cuenta de prueba. */
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ aviso?: string }> }) {
+  const user = await currentUser();
+  if (!user) redirect("/login?next=/cuenta");
+  if ((await claimAccountType(user.id, "particular")) === "agencia") redirect("/panel");
+  const { aviso } = await searchParams;
+  const db = createAdminClient();
+  const [left, { data: reports }] = await Promise.all([
+    reportsLeft(user.id),
+    db.from("reports").select("id, created_at, unlocked_at, summary, properties(address, ref_catastral)").eq("user_id", user.id).order("created_at", { ascending: false }).limit(50),
+  ]);
+
+  return (
+    <div className="wrap" style={{ paddingBottom: 56 }}>
+      {aviso === "particular" && <div className="card acc-notice" role="status">{AGENCY_ONLY}</div>}
+      <section className="hero" style={{ paddingBlock: "40px 18px" }}>
+        <div className="eyebrow">Mi cuenta · {user.email}</div>
+        <h1 style={{ fontSize: "clamp(36px,5.5vw,56px)" }}>Tus <em>informes.</em></h1>
+      </section>
+      <div className="acc-grid">
+        <div className="card acc-plan">
+          <div className="eyebrow">Cuenta de prueba</div>
+          <b className="num">{left} de {FREE_REPORTS}</b>
+          <span className="muted">informes completos disponibles</span>
+          <Link className="btn acc" href="/#informe">Crear un informe</Link>
+          <Link href="/precios" className="muted" style={{ fontSize: 13 }}>Ver planes</Link>
+          <form action="/auth/logout" method="post"><button type="submit" className="as-link" style={{ padding: 0 }}>Salir</button></form>
+        </div>
+        <div className="acc-list">
+          {reports?.length ? reports.map((r) => {
+            const p = (Array.isArray(r.properties) ? r.properties[0] : r.properties) as { address: string | null; ref_catastral: string } | null;
+            const s = r.summary as ReportSummary | null;
+            return (
+              <Link key={r.id} href={`/informe/${r.id}`} className="card acc-item">
+                <div>
+                  <b>{p?.address ?? p?.ref_catastral ?? "Informe"}</b>
+                  <span className="muted">Datos del {new Date(r.created_at).toLocaleDateString("es-ES")} · {r.unlocked_at ? "Completo" : "Vista previa"}</span>
+                </div>
+                {s && <span className="acc-lights"><i className="r">{s.red}</i><i className="a">{s.amber}</i><i className="g">{s.green}</i></span>}
+              </Link>
+            );
+          }) : (
+            <div className="card acc-empty"><p style={{ margin: 0 }}>Aún no has creado ningún informe.</p><Link className="btn acc" href="/#informe">Crear el primero</Link></div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -36,7 +36,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           </button>
           <nav className={`main${open ? " open" : ""}`} id="nav-main" aria-label="Principal">
             {NAV.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
-            <Link href="/panel" className="nav-cta ghost">Entrar</Link>
+            <Link href="/login" className="nav-cta ghost">Entrar</Link>
             <Link href="/#informe" className="nav-cta">Crear informe</Link>
           </nav>
         </div>

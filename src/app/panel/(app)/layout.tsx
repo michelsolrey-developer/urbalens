@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireMembership } from "@/lib/agency/service";
 import { AppChrome } from "@/components/panel/AppChrome";
+import { agencyAccess } from "@/lib/accounts-core";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +17,14 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     count((q) => q.eq("alert_level", "red")),
     count((q) => q.in("report_status", ["pendiente", "generando"])),
   ]);
+  // Aviso de la prueba gratuita: días que quedan y activos usados, o solo lectura si ha terminado.
+  const access = agencyAccess(m.agency);
+  const notice = access.plan !== "prueba" ? null
+    : access.expired ? { level: "red" as const, text: "La prueba gratuita ha terminado: el panel está en solo lectura. Elige un plan para seguir trabajando." }
+    : { level: "info" as const, text: `Prueba gratuita: ${access.daysLeft === 1 ? "queda 1 día" : `quedan ${access.daysLeft} días`} · ${assets} de ${access.assetLimit} inmuebles activos.` };
   return (
     <Suspense>
-      <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending }}>{children}</AppChrome>
+      <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending }} notice={notice}>{children}</AppChrome>
     </Suspense>
   );
 }

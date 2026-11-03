@@ -13,7 +13,7 @@ export type ReportRow = {
 };
 
 /** Cuerpo del informe. Se usa en /informe/[id] y en el enlace con la marca de la agencia (/r/[token]). */
-export function ReportView({ r, signedIn, shared = false, before }: { r: ReportRow; signedIn: boolean; shared?: boolean; before?: React.ReactNode }) {
+export function ReportView({ r, signedIn, shared = false, owner = true, before, after }: { r: ReportRow; signedIn: boolean; shared?: boolean; owner?: boolean; before?: React.ReactNode; after?: React.ReactNode }) {
   const p = (Array.isArray(r.properties) ? r.properties[0] : r.properties) as { ref_catastral: string; address: string | null; year_built: number | null; built_m2: number | null; use: string | null } | null;
   const s = r.sections as ReportSections;
   const sum = r.summary as ReportSummary;
@@ -27,7 +27,7 @@ export function ReportView({ r, signedIn, shared = false, before }: { r: ReportR
       {before}
       <div className="rep-head">
         <div>
-          <div className="eyebrow">Informe · {new Date(r.created_at).toLocaleDateString("es-ES")}{s.zona?.barri ? ` · ${s.zona.barri}, ${s.zona.district}` : ""}</div>
+          <div className="eyebrow">Informe · datos consultados el {new Date(r.created_at).toLocaleDateString("es-ES")}{s.zona?.barri ? ` · ${s.zona.barri}, ${s.zona.district}` : ""}</div>
           <h1>{p?.address ?? input.query}</h1>
           <div className="muted">Ref. catastral <span style={{ fontFamily: "var(--f-mono)", fontSize: 13 }}>{p?.ref_catastral}</span></div>
         </div>
@@ -52,7 +52,7 @@ export function ReportView({ r, signedIn, shared = false, before }: { r: ReportR
       </div>
 
       <nav className="jump" aria-label="Secciones del informe">
-        <a href="#edificio">El edificio</a><a href="#coste">Coste</a><a href="#alrededor">Alrededor</a>{!shared && <a href="#documentos">Documentos</a>}<a href="#riesgos">Terreno</a><a href="#entorno">Entorno</a><a href="#mercado">Mercado</a><a href="#historia">Historia</a><a href="#consultas">Consultas</a>
+        <a href="#edificio">El edificio</a><a href="#coste">Coste</a><a href="#alrededor">Alrededor</a>{!shared && owner && <a href="#documentos">Documentos</a>}<a href="#riesgos">Terreno</a><a href="#entorno">Entorno</a><a href="#mercado">Mercado</a><a href="#historia">Historia</a><a href="#consultas">Consultas</a>
       </nav>
 
       <section className="panel" id="edificio">
@@ -86,8 +86,8 @@ export function ReportView({ r, signedIn, shared = false, before }: { r: ReportR
         ) : <p className="muted">Aún no hay eventos cargados para esta zona.</p>}
       </section>
 
-      {!shared && (
-      <section className="panel" id="documentos">
+      {!shared && owner && (
+      <section className="panel no-print" id="documentos">
           <div className="panel-head"><span className="n">04</span><h2>Lector de documentos</h2></div>
           <p className="lead">Pega las actas, la ITE, la nota simple, el recibo del IBI o el certificado energético: extraemos los datos y los cruzamos con Catastro.</p>
           <ActasReader reportId={r.id} signedIn={!!user} />
@@ -150,6 +150,7 @@ export function ReportView({ r, signedIn, shared = false, before }: { r: ReportR
           )}
         </section>
       )}
+      {after}
     </div>
   );
 }

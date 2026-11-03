@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { answerStream } from "@/lib/agency/assistant";
+import { agencyAccess } from "@/lib/accounts-core";
+import { TRIAL_OVER } from "@/lib/agency/service";
 import { memberChat } from "../../auth";
 
 export const maxDuration = 120;
@@ -13,6 +15,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if ("error" in r) return r.error;
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Escribe una pregunta." }, { status: 400 });
+  if (!agencyAccess(r.m.agency).writable) return NextResponse.json({ error: TRIAL_OVER }, { status: 402 });
   if (!r.chat.verified_at) return NextResponse.json({ error: "Valida primero la referencia catastral de la vivienda." }, { status: 409 });
   try {
     const body = await answerStream(r.chat, parsed.data.message);

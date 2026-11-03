@@ -7,13 +7,15 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createReport, friendlyError } from "@/lib/report/build";
 import { crossCheck, extractDocument, type DocKind as AiDocKind } from "@/lib/ai/documents";
 import type { ReportSections } from "@/lib/report/types";
+import { agencyAccess, newAssetsCount, TRIAL_ASSETS, trialEnd } from "@/lib/accounts-core";
+import { claimAccountType, getAccountType, AGENCY_ONLY } from "@/lib/accounts";
 import { computeAlerts, docDates, worstLevel, type AgencyDoc, type DocKind, type Operation } from "./alerts";
 
-export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string };
+export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string; trial_ends_at: string | null };
 export type Role = "owner" | "admin" | "agent";
 export type Membership = { agency: Agency; role: Role; userId: string; email: string | null };
 
-const AGENCY_COLS = "id, name, slug, brand_color, logo_url, contact_email, contact_phone, website, plan";
+const AGENCY_COLS = "id, name, slug, brand_color, logo_url, contact_email, contact_phone, website, plan, trial_ends_at";
 
 /* ------------------------------ Sesión y pertenencia ------------------------------ */
 
@@ -34,13 +36,22 @@ export const getMembership = cache(async function getMembership(userId: string, 
 /** Para páginas del panel: sin sesión → login; sin agencia → alta. */
 export async function requireMembership(next = "/panel"): Promise<Membership> {
   const user = await currentUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  if (!user) redirect(`/login?tipo=agencia&next=${encodeURIComponent(next)}`);
+  // La plataforma de gestión es solo para cuentas de agencia.
+  if ((await getAccountType(user.id)) === "particular") redirect("/cuenta?aviso=particular");
   const m = await getMembership(user.id, user.email ?? null);
   if (!m) redirect("/panel/alta");
   return m;
 }
 
 export const canManage = (m: Membership) => m.role === "owner" || m.role === "admin";
+
+export const TRIAL_OVER = "La prueba gratuita de tu agencia ha terminado: el panel está en solo lectura. Elige un plan para seguir trabajando.";
+
+/** Las escrituras se bloquean cuando la prueba ha caducado (solo lectura). */
+export function assertWritable(agency: Pick<Agency, "plan" | "trial_ends_at">) {
+  if (!agencyAccess(agency).writable) throw new Error(TRIAL_OVER);
+}
 
 /* ------------------------------ Agencia ------------------------------ */
 
@@ -50,6 +61,7 @@ export function slugify(s: string) {
 
 export const HEX = /^#[0-9a-f]{6}$/i;
 
+/** Alta en autoservicio: la agencia empieza con la prueba gratuita (30 días, hasta 10 activos). */
 export async function createAgency(userId: string, input: { name: string; brand_color?: string; logo_url?: string | null; contact_email?: string | null; contact_phone?: string | null; website?: string | null }) {
   const db = createAdminClient();
   const base = slugify(input.name);
@@ -62,6 +74,7 @@ export async function createAgency(userId: string, input: { name: string; brand_
   const { data: agency, error } = await db.from("agencies").insert({
     name: input.name, slug, brand_color: input.brand_color && HEX.test(input.brand_color) ? input.brand_color : "#0F5B57",
     logo_url: input.logo_url || null, contact_email: input.contact_email || null, contact_phone: input.contact_phone || null, website: input.website || null, created_by: userId,
+    plan: "prueba", trial_ends_at: trialEnd(),
   }).select("id").single();
   if (error) throw new Error(error.message);
   const { error: e2 } = await db.from("agency_members").insert({ agency_id: agency.id, user_id: userId, role: "owner" });
@@ -83,6 +96,23 @@ export function normalizeOperation(v: unknown): Operation {
 
 export async function addAssets(agencyId: string, rows: AssetInput[], opts: { source: string; agentId: string | null }) {
   const db = createAdminClient();
+  const { data: ag } = await db.from("agencies").select("plan, trial_ends_at").eq("id", agencyId).single();
+  const access = agencyAccess({ plan: ag?.plan ?? "piloto", trial_ends_at: ag?.trial_ends_at ?? null });
+  if (!access.writable) throw new Error(TRIAL_OVER);
+  if (access.assetLimit !== null) {
+    const refs = rows.map((r) => r.external_ref?.trim()).filter((x): x is string => !!x);
+    const [{ count }, { data: existing }] = await Promise.all([
+      db.from("agency_assets").select("id", { count: "exact", head: true }).eq("agency_id", agencyId),
+      refs.length ? db.from("agency_assets").select("external_ref").eq("agency_id", agencyId).in("external_ref", refs) : Promise.resolve({ data: [] as { external_ref: string | null }[] }),
+    ]);
+    const incoming = newAssetsCount(rows, new Set((existing ?? []).map((e) => e.external_ref as string)));
+    const free = access.assetLimit - (count ?? 0);
+    if (incoming > free) {
+      throw new Error(free > 0
+        ? `Tu plan permite ${access.assetLimit} inmuebles activos y te quedan ${free}. Da de baja alguno o elige un plan mayor.`
+        : `Has llegado al máximo de ${access.assetLimit} inmuebles activos de tu plan${access.plan === "prueba" ? ` de prueba (${TRIAL_ASSETS})` : ""}. Da de baja alguno o elige un plan mayor.`);
+    }
+  }
   const clean = rows
     .map((r) => ({
       agency_id: agencyId,
@@ -120,6 +150,8 @@ export async function addAssets(agencyId: string, rows: AssetInput[], opts: { so
 /** Genera los informes pendientes de una agencia, de pocos en pocos para no pasar del tiempo de la función. */
 export async function processPending(agencyId: string, limit = 3) {
   const db = createAdminClient();
+  const { data: ag } = await db.from("agencies").select("plan, trial_ends_at").eq("id", agencyId).single();
+  if (ag && !agencyAccess(ag).writable) return { done: [], remaining: 0 };
   // Si una función murió a mitad, su inmueble vuelve a la cola a los 10 minutos.
   await db.from("agency_assets").update({ report_status: "pendiente" }).eq("agency_id", agencyId).eq("report_status", "generando").lt("updated_at", new Date(Date.now() - 600_000).toISOString());
   const { data: pending } = await db.from("agency_assets").select("id, address, ref_catastral, floor, door, operation, price, m2, agent_id").eq("agency_id", agencyId).eq("report_status", "pendiente").order("created_at").limit(limit);
@@ -176,6 +208,7 @@ export async function getAssetForMember(m: Membership, assetId: string) {
 const AI_KINDS: AiDocKind[] = ["ite", "nota_simple", "ibi", "deudas", "cedula", "cee"];
 
 export async function addDocument(m: Membership, assetId: string, kind: DocKind, text: string) {
+  assertWritable(m.agency);
   const asset = await getAssetForMember(m, assetId);
   if (!asset) throw new Error("Inmueble no encontrado.");
   const db = createAdminClient();
@@ -200,6 +233,7 @@ export async function addDocument(m: Membership, assetId: string, kind: DocKind,
 /* ------------------------------ Enlaces con marca ------------------------------ */
 
 export async function createShare(m: Membership, assetId: string, comment: string | null, agentName: string | null) {
+  assertWritable(m.agency);
   const asset = await getAssetForMember(m, assetId);
   if (!asset?.report_id) throw new Error("Este inmueble aún no tiene informe.");
   const token = randomBytes(12).toString("base64url");
@@ -214,6 +248,7 @@ export async function createShare(m: Membership, assetId: string, comment: strin
 export const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
 
 export async function createApiKey(m: Membership, name: string) {
+  assertWritable(m.agency);
   const key = `ul_${randomBytes(24).toString("base64url")}`;
   const db = createAdminClient();
   const { error } = await db.from("agency_api_keys").insert({ agency_id: m.agency.id, name: name.trim() || "CRM", prefix: key.slice(0, 10), key_hash: hashKey(key), created_by: m.userId });
@@ -239,6 +274,7 @@ export async function agencyFromApiKey(req: Request): Promise<string | null> {
  * entra con su email (enlace mágico) y queda unido a la agencia si el email coincide.
  */
 export async function inviteMember(m: Membership, email: string, role: "admin" | "agent", origin: string) {
+  assertWritable(m.agency);
   const db = createAdminClient();
   const { data: inv, error } = await db.from("agency_invites").insert({ agency_id: m.agency.id, email: email.trim().toLowerCase(), role, invited_by: m.userId }).select("token").single();
   if (error) throw new Error(error.message);
@@ -251,6 +287,7 @@ export async function acceptInvite(token: string, user: { id: string; email?: st
   if (!inv) return { ok: false as const, error: "Invitación no encontrada." };
   if (inv.accepted_at) return { ok: true as const, agencyId: inv.agency_id as string };
   if ((user.email ?? "").toLowerCase() !== String(inv.email).toLowerCase()) return { ok: false as const, error: `Esta invitación es para ${inv.email}. Entra con ese email.` };
+  if ((await claimAccountType(user.id, "agencia")) !== "agencia") return { ok: false as const, error: `${AGENCY_ONLY} Pide a la agencia que te invite con otro email.` };
   const { error } = await db.from("agency_members").upsert({ agency_id: inv.agency_id, user_id: user.id, role: inv.role }, { onConflict: "agency_id,user_id" });
   if (error) return { ok: false as const, error: error.message };
   await db.from("agency_invites").update({ accepted_at: new Date().toISOString() }).eq("id", inv.id);

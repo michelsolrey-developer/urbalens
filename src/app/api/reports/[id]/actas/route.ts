@@ -21,8 +21,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Datos no válidos." }, { status: 400 });
 
   const db = createAdminClient();
-  const { data: report } = await db.from("reports").select("id").eq("id", id).maybeSingle();
+  const { data: report } = await db.from("reports").select("id, user_id, unlocked_at").eq("id", id).maybeSingle();
   if (!report) return NextResponse.json({ error: "Informe no encontrado." }, { status: 404 });
+  // Solo quien creó el informe (los informes antiguos sin dueño siguen abiertos a cualquier cuenta).
+  if (!report.unlocked_at || (report.user_id && report.user_id !== user.id)) return NextResponse.json({ error: "Solo quien creó el informe puede usar el lector de documentos." }, { status: 403 });
 
   try {
     const actas = await extractActas(parsed.data.text);
