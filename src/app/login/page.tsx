@@ -13,7 +13,8 @@ function LoginForm() {
     e.preventDefault();
     setState("sending");
     const next = params.get("next") ?? "/";
-    const site = process.env.NEXT_PUBLIC_SITE_URL || window.location.origin;
+    // Volver al mismo sitio desde el que se pidió el enlace (vercel.app, preview o dominio propio).
+    const site = window.location.origin;
     const { error } = await createClient().auth.signInWithOtp({ email, options: { emailRedirectTo: `${site}/auth/callback?next=${encodeURIComponent(next)}` } });
     if (error) { setState("error"); setMsg(error.message); } else setState("sent");
   }
