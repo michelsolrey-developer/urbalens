@@ -130,3 +130,15 @@ export async function syncFeedAction(_: ActionState, fd: FormData): Promise<Acti
   revalidatePath("/panel");
   return { ok: true, message: `Feed leído: ${r.total} inmuebles, ${r.created} dados de alta o actualizados${r.duplicates ? `, ${r.duplicates} ya estaban (misma referencia catastral)` : ""}. Generando informes…`, data: { imported: r.created } };
 }
+
+/** Una persona confirma los datos sensibles que extrajo el lector de documentos. */
+export async function confirmDocumentAction(fd: FormData) {
+  const m = await requireMembership("/panel");
+  const id = str(fd, "id"), assetId = str(fd, "asset_id");
+  const db = createAdminClient();
+  const { data: doc } = await db.from("agency_documents").select("kind").eq("id", id).eq("agency_id", m.agency.id).maybeSingle();
+  if (!doc) return;
+  await db.from("agency_documents").update({ needs_review: false, reviewed_at: new Date().toISOString(), reviewed_by: m.userId }).eq("id", id);
+  await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "sistema", section: "documentacion", body: `Datos del documento confirmados por ${m.email ?? "la agencia"}.`, done_at: new Date().toISOString(), created_by: m.userId });
+  revalidatePath(`/panel/inmuebles/${assetId}`);
+}

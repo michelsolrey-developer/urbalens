@@ -7,6 +7,7 @@ import { getContact, LEAD_STATUS, ROLE_LABEL, type ContactRole } from "@/lib/age
 import { PanelShell } from "@/components/panel/PanelShell";
 import { ActivityForm, ContactForm, DeleteContactForm } from "@/components/panel/CrmForms";
 import { Timeline } from "@/components/panel/Timeline";
+import type { ActivityItem } from "@/lib/agency/activity";
 import { eur } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   const [{ data: links }, { data: leads }, { data: acts }] = await Promise.all([
     db.from("agency_asset_contacts").select("role, agency_assets(id, address, title, operation)").eq("contact_id", id),
     db.from("agency_leads").select("id, kind, status, budget, zone, needs, created_at, agency_assets(id, address, title)").eq("contact_id", id).order("created_at", { ascending: false }),
-    db.from("agency_activities").select("id, kind, body, due_at, done_at, created_at").eq("contact_id", id).order("created_at", { ascending: false }).limit(80),
+    db.from("agency_activities").select("id, kind, body, due_at, done_at, actor, section, created_at").eq("contact_id", id).order("created_at", { ascending: false }).limit(80),
   ]);
   const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] : x);
   return (
@@ -52,7 +53,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           <section className="card stack" style={{ padding: 18 }}>
             <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Actividad</h2>
             <ActivityForm contactId={c.id} back={`/panel/contactos/${c.id}`} />
-            <Timeline items={acts ?? []} back={`/panel/contactos/${c.id}`} />
+            <Timeline items={(acts ?? []) as ActivityItem[]} back={`/panel/contactos/${c.id}`} />
           </section>
         </div>
       </div>

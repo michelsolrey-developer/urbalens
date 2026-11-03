@@ -30,10 +30,14 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const to = toD.toISOString().slice(0, 10);
 
   const db = createAdminClient();
-  const [{ data: assets }, { data: docs }, { data: shares }] = await Promise.all([
-    db.from("agency_assets").select("id, title, address, ref_catastral, report_status, alert_level, alerts, created_at, updated_at").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(2000),
+  const [{ data: assets }, { data: docs }, { data: shares }, { data: agenda }, { data: openContracts }, { data: reviewDocs }] = await Promise.all([
+    db.from("agency_assets").select("id, title, address, ref_catastral, report_status, alert_level, alerts, created_at, updated_at, listing_generated:listing->>generated_at, listing_approved:listing->>approved_at").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(2000),
     db.from("agency_documents").select("asset_id, kind, expires_at, created_at").eq("agency_id", m.agency.id).gte("expires_at", from).lt("expires_at", to).order("created_at", { ascending: false }),
     db.from("agency_shares").select("views").eq("agency_id", m.agency.id).is("revoked_at", null),
+    // Agenda: visitas y tareas programadas del mes (las del equipo; lo hecho no aparece).
+    db.from("agency_activities").select("id, kind, body, due_at, asset_id, contact_id").eq("agency_id", m.agency.id).is("done_at", null).gte("due_at", from).lt("due_at", to).order("due_at"),
+    db.from("agency_contracts").select("asset_id").eq("agency_id", m.agency.id).eq("status", "borrador").not("body", "is", null),
+    db.from("agency_documents").select("asset_id").eq("agency_id", m.agency.id).eq("needs_review", true).is("reviewed_at", null),
   ]);
   const list = (assets ?? []) as A[];
   const name = (a: A) => a.title || a.address || a.ref_catastral || "Inmueble";
@@ -61,8 +65,28 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     const day = Number(String(d.expires_at).slice(8, 10));
     const slot = (days[day] ??= { count: 0, items: [] });
     slot.count++;
-    slot.items.push({ assetId: d.asset_id, label: `${DOC_LABEL[d.kind as DocKind] ?? d.kind} · ${name(byId.get(d.asset_id)!)}` });
+    slot.items.push({ href: `/panel/inmuebles/${d.asset_id}`, kind: "caducidad", label: `Caduca ${(DOC_LABEL[d.kind as DocKind] ?? d.kind).toLowerCase()} · ${name(byId.get(d.asset_id)!)}` });
   }
+  for (const t of agenda ?? []) {
+    const local = new Date(t.due_at as string).toLocaleString("sv-SE", { timeZone: "Europe/Madrid" });
+    const dayN = Number(local.slice(8, 10));
+    const slot = (days[dayN] ??= { count: 0, items: [] });
+    slot.count++;
+    const where = t.asset_id && byId.has(t.asset_id) ? ` · ${name(byId.get(t.asset_id)!)}` : "";
+    slot.items.push({ href: t.asset_id ? `/panel/inmuebles/${t.asset_id}` : t.contact_id ? `/panel/contactos/${t.contact_id}` : "/panel", kind: "agenda", label: `${t.kind === "visita" ? "Visita" : "Tarea"} ${local.slice(11, 16)} · ${t.body.slice(0, 60)}${where}` });
+  }
+
+  // Lo que han preparado los agentes de IA y espera revisión, resumido por inmueble.
+  const pendingBy = new Map<string, number>();
+  const bump = (id: string | null) => { if (id && byId.has(id)) pendingBy.set(id, (pendingBy.get(id) ?? 0) + 1); };
+  const listingsPending = ((assets ?? []) as (A & { listing_generated: string | null; listing_approved: string | null })[]).filter((a) => a.listing_generated && !a.listing_approved);
+  listingsPending.forEach((a) => bump(a.id));
+  (openContracts ?? []).forEach((c) => bump(c.asset_id));
+  (reviewDocs ?? []).forEach((d) => bump(d.asset_id));
+  const reviews: DashboardData["reviews"] = {
+    anuncios: listingsPending.length, contratos: openContracts?.length ?? 0, documentos: reviewDocs?.length ?? 0,
+    assets: [...pendingBy.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, count]) => ({ id, address: name(byId.get(id)!), count })),
+  };
 
   // Altas por mes, últimos 12 meses.
   const perMonth: DashboardData["perMonth"] = [];
@@ -88,6 +112,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       pending,
     },
     tasks,
+    reviews,
     month: { year, month, days },
     perMonth,
     levels,

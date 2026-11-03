@@ -4,7 +4,8 @@ import { IcAlert, IcCalendar, IcCheck, IcChevron, IcClock, IcDoc, IcEye, IcHome 
 export type DashboardData = {
   totals: { assets: number; complete: number; red: number; expiring: number; missing: number; views: number; shares: number; pending: number };
   tasks: { assetId: string; address: string; level: "red" | "amber"; text: string; kind: "falta" | "caduca" | "informe" | "otro" }[];
-  month: { year: number; month: number; days: Record<number, { count: number; items: { assetId: string; label: string }[] }> };
+  month: { year: number; month: number; days: Record<number, { count: number; items: { href: string; label: string; kind: "agenda" | "caducidad" }[] }> };
+  reviews: { anuncios: number; contratos: number; documentos: number; assets: { id: string; address: string; count: number }[] };
   perMonth: { label: string; value: number }[];
   levels: { red: number; amber: number; green: number; unknown: number };
   recent: { id: string; address: string; status: string; level: string; when: string }[];
@@ -66,7 +67,7 @@ function Calendar({ month }: { month: DashboardData["month"] }) {
   return (
     <>
       <div className="dc-cal-head">
-        <h2>Caducidades</h2>
+        <h2>Agenda y caducidades</h2>
         <div className="dc-month"><Link href={`/panel?mes=${key(prev)}`} aria-label="Mes anterior">‹</Link><span>{MONTHS[month.month][0].toUpperCase() + MONTHS[month.month].slice(1)} {month.year}</span><Link href={`/panel?mes=${key(next)}`} aria-label="Mes siguiente">›</Link></div>
       </div>
       <div className="dc-cal" role="grid" aria-label={`Documentos que caducan en ${MONTHS[month.month]} de ${month.year}`}>
@@ -74,15 +75,15 @@ function Calendar({ month }: { month: DashboardData["month"] }) {
         {cells.map((c, i) => {
           const hit = c.cur ? month.days[c.d] : undefined;
           return (
-            <span key={i} className={`dd${c.cur ? "" : " out"}${hit ? " hit" : ""}${c.cur && isToday(c.d) ? " today" : ""}`} title={hit ? hit.items.map((x) => x.label).join("\n") : undefined}>
+            <span key={i} className={`dd${c.cur ? "" : " out"}${hit ? " hit" : ""}${hit?.items.some((x) => x.kind === "agenda") ? " agenda" : ""}${c.cur && isToday(c.d) ? " today" : ""}`} title={hit ? hit.items.map((x) => x.label).join("\n") : undefined}>
               {c.d}{hit && hit.count > 1 && <i>{hit.count}</i>}
             </span>
           );
         })}
       </div>
       {list.length ? (
-        <ul className="dc-exp">{list.slice(0, 5).map((x, i) => <li key={i}><span className="day">{x.d}</span><Link href={`/panel/inmuebles/${x.assetId}`}>{x.label}</Link></li>)}{list.length > 5 && <li className="muted">y {list.length - 5} más este mes</li>}</ul>
-      ) : <p className="muted dc-empty">Ningún documento caduca este mes.</p>}
+        <ul className="dc-exp">{list.slice(0, 6).map((x, i) => <li key={i} className={x.kind}><span className="day">{x.d}</span><Link href={x.href}>{x.label}</Link></li>)}{list.length > 6 && <li className="muted">y {list.length - 6} más este mes</li>}</ul>
+      ) : <p className="muted dc-empty">Sin visitas, tareas ni caducidades este mes.</p>}
     </>
   );
 }
@@ -97,6 +98,16 @@ export function Dashboard({ d, name }: { d: DashboardData; name: string }) {
   return (
     <div className="dash">
       <div className="pg-head"><div><h1>Vista general</h1><p>Hola{name ? `, ${name}` : ""}. Esto es lo que necesita tu cartera hoy.</p></div><div className="pg-actions"><Link className="btn ghost" href="/panel/importar">Importar del CRM</Link><Link className="btn acc" href="/panel/inmuebles/nuevo">Añadir inmueble</Link></div></div>
+
+      {(d.reviews.anuncios + d.reviews.contratos + d.reviews.documentos) > 0 && (
+        <section className="dash-review" role="status">
+          <div>
+            <div className="eyebrow">Agentes de IA · pendiente de revisar</div>
+            <b>{[d.reviews.anuncios && `${d.reviews.anuncios} anuncio${d.reviews.anuncios === 1 ? "" : "s"}`, d.reviews.contratos && `${d.reviews.contratos} contrato${d.reviews.contratos === 1 ? "" : "s"}`, d.reviews.documentos && `${d.reviews.documentos} documento${d.reviews.documentos === 1 ? "" : "s"} con datos sensibles`].filter(Boolean).join(" · ")}</b>
+          </div>
+          <ul>{d.reviews.assets.map((a) => <li key={a.id}><Link href={`/panel/inmuebles/${a.id}`}>{a.address}</Link><span className="badge warn">{a.count}</span></li>)}</ul>
+        </section>
+      )}
 
       <div className="dks">
         <Kpi tone="blue" href="/panel/inmuebles" icon={<IcHome />} label="Expedientes completos" value={<>{t.complete} <small>de {t.assets}</small></>} />

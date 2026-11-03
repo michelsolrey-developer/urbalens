@@ -26,7 +26,7 @@ export async function contractFacts(assetId: string): Promise<Facts> {
   const db = createAdminClient();
   const { data: a } = await db.from("agency_assets").select("address, ref_catastral, report_id").eq("id", assetId).single();
   const [{ data: docs }, rep] = await Promise.all([
-    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted").eq("asset_id", assetId),
+    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted, needs_review, reviewed_at").eq("asset_id", assetId),
     a?.report_id ? db.from("reports").select("sections, properties(address, ref_catastral, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
   ]);
   const list = (docs ?? []) as AgencyDoc[];
@@ -43,7 +43,7 @@ export async function contractFacts(assetId: string): Promise<Facts> {
     built_m2: prop?.built_m2 ? Number(prop.built_m2) : null,
     cee_letter: ceeLetterFrom(list, s?.edificio?.find((c) => c.id === "cee")?.detail),
     cedula_ok: !!ced && (!cedExp || new Date(cedExp) > new Date()),
-    nota: nota ? { date: nota.issued_at ?? nota.created_at, titulares: nd.numero_titulares ?? null, cargas: nd.cargas ?? [] } : null,
+    nota: nota ? { date: nota.issued_at ?? nota.created_at, titulares: nd.numero_titulares ?? null, cargas: nd.cargas ?? [], reviewed: !(nota as AgencyDoc & { needs_review?: boolean; reviewed_at?: string | null }).needs_review || !!(nota as AgencyDoc & { reviewed_at?: string | null }).reviewed_at } : null,
     deudas_ok: latest.has("deudas"), ibi_ok: latest.has("ibi"),
     zona_tensionada: !!s?.mercado?.some((m) => /tensionad/i.test(m.label) && /s[ií]/i.test(m.value)),
   };
@@ -164,7 +164,7 @@ Sustituye cada {{variable}} por su valor de <datos>. Las partes están en _parte
     body, notes_for_agent: [...qa, ...notes].join("\n"), checks, generated_at: now, updated_at: now, checklist: {},
     start_date: rental?.inicio ?? null, end_date: end, monthly_rent: rental?.renta_mensual ?? null,
   }).eq("id", c.id);
-  await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: c.asset_id, kind: "sistema", body: `El agente de contratos ha redactado el ${c.kind === "alquiler" ? "contrato de alquiler" : "contrato de arras"}.`, created_by: m.userId });
+  await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: c.asset_id, kind: "sistema", actor: "ia", section: "contrato", done_at: new Date().toISOString(), body: `El agente de contratos ha redactado el ${c.kind === "alquiler" ? "contrato de alquiler" : "contrato de arras"}.`, created_by: m.userId });
 }
 
 /** Edición manual del texto por la agencia (solo en borrador). */
@@ -189,7 +189,7 @@ export async function validateContract(m: Membership, c: ContractRow, checked: R
   if (!canGenerate(checks)) throw new Error("Han aparecido comprobaciones en rojo desde que se generó: revísalas.");
   const now = new Date().toISOString();
   await createAdminClient().from("agency_contracts").update({ status: "validado", checklist: { ...checked, _por: m.email, _version: c.template_version }, validated_by: m.userId, validated_at: now, checks, updated_at: now }).eq("id", c.id);
-  await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: c.asset_id, kind: "sistema", body: `Contrato de ${c.kind} validado por ${m.email ?? "la agencia"} (plantilla ${c.template_version}).`, created_by: m.userId });
+  await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: c.asset_id, kind: "sistema", actor: "sistema", section: "contrato", done_at: new Date().toISOString(), body: `Contrato de ${c.kind} validado por ${m.email ?? "la agencia"} (plantilla ${c.template_version}).`, created_by: m.userId });
   await recomputeAlerts(c.asset_id);
 }
 
@@ -198,6 +198,6 @@ export async function setContractStatus(m: Membership, c: ContractRow, status: "
   const patch: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
   if (status === "borrador") Object.assign(patch, { validated_at: null, validated_by: null, checklist: {} });
   await createAdminClient().from("agency_contracts").update(patch).eq("id", c.id).eq("agency_id", m.agency.id);
-  await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: c.asset_id, kind: "sistema", body: `Contrato de ${c.kind}: ${status === "borrador" ? "vuelve a borrador" : status}.`, created_by: m.userId });
+  await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: c.asset_id, kind: "sistema", actor: "sistema", section: "contrato", done_at: new Date().toISOString(), body: `Contrato de ${c.kind}: ${status === "borrador" ? "vuelve a borrador" : status}.`, created_by: m.userId });
   await recomputeAlerts(c.asset_id);
 }

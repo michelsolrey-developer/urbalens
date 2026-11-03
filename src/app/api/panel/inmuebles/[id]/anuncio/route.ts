@@ -29,7 +29,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const out = await generateListing(a.report_id, { operation: a.operation, price: a.price ? Number(a.price) : null, m2: a.m2 ? Number(a.m2) : null, title: a.title, floor: a.floor, door: a.door, ceeLetter, notes: notes?.slice(0, 1500) ?? null });
     const listing: Listing = { ...out, warnings: listingWarnings({ ceeLetter, advertisedM2: a.m2 ? Number(a.m2) : null, catastroM2: prop?.built_m2 ? Number(prop.built_m2) : null, price: a.price ? Number(a.price) : null }), generated_at: new Date().toISOString(), approved_at: null, approved_by: null };
     await db.from("agency_assets").update({ listing, updated_at: new Date().toISOString() }).eq("id", a.id);
-    await db.from("agency_activities").insert({ agency_id: r.m.agency.id, asset_id: a.id, kind: "sistema", body: "El agente de anuncios ha preparado un anuncio nuevo.", created_by: r.m.userId });
+    await db.from("agency_activities").insert({ agency_id: r.m.agency.id, asset_id: a.id, kind: "sistema", actor: "ia", section: "anuncio", done_at: new Date().toISOString(), body: "El agente de anuncios ha preparado un anuncio nuevo.", created_by: r.m.userId });
     return NextResponse.json({ listing });
   } catch (e) {
     console.error("listing", e);
@@ -52,6 +52,6 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const listing: Listing = { ...prev, ...texts, approved_at: approve ? new Date().toISOString() : null, approved_by: approve ? r.m.userId : null };
   const db = createAdminClient();
   await db.from("agency_assets").update({ listing, updated_at: new Date().toISOString() }).eq("id", r.asset.id);
-  if (approve) await db.from("agency_activities").insert({ agency_id: r.m.agency.id, asset_id: r.asset.id, kind: "sistema", body: `Anuncio aprobado por ${r.m.email ?? "la agencia"}.`, created_by: r.m.userId });
+  if (approve) await db.from("agency_activities").insert({ agency_id: r.m.agency.id, asset_id: r.asset.id, kind: "sistema", actor: "sistema", section: "anuncio", done_at: new Date().toISOString(), body: `Anuncio aprobado por ${r.m.email ?? "la agencia"}.`, created_by: r.m.userId });
   return NextResponse.json({ listing });
 }

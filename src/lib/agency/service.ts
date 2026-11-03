@@ -8,8 +8,9 @@ import { createReport, friendlyError } from "@/lib/report/build";
 import { crossCheck, extractDocument, type DocKind as AiDocKind } from "@/lib/ai/documents";
 import type { ReportSections } from "@/lib/report/types";
 import { agencyAccess, newAssetsCount, TRIAL_ASSETS, trialEnd } from "@/lib/accounts-core";
+import { isSensitiveDoc } from "./activity";
 import { claimAccountType, getAccountType, AGENCY_ONLY } from "@/lib/accounts";
-import { computeAlerts, docDates, worstLevel, type AgencyDoc, type ContractLite, type DocKind, type Operation } from "./alerts";
+import { computeAlerts, DOC_LABEL, docDates, worstLevel, type AgencyDoc, type ContractLite, type DocKind, type Operation } from "./alerts";
 
 export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string; trial_ends_at: string | null };
 export type Role = "owner" | "admin" | "agent";
@@ -150,6 +151,12 @@ export async function addAssets(agencyId: string, rows: AssetInput[], opts: { so
     if (error) throw new Error(error.message);
     ids.push(...(data ?? []).map((d) => d.id as string));
   }
+  // Registro automático de lo que entra solo desde el CRM (no necesita revisión).
+  if (ids.length && opts.source !== "manual") {
+    const origin = opts.source === "feed" ? "el feed XML del CRM" : opts.source === "api" ? "la API del CRM" : opts.source === "csv" ? "la importación CSV" : "el asistente";
+    const at = new Date().toISOString();
+    await db.from("agency_activities").insert(ids.map((id) => ({ agency_id: agencyId, asset_id: id, kind: "sistema", actor: "sistema", section: "importacion", body: `Alta o actualización desde ${origin}.`, done_at: at, created_by: opts.agentId })));
+  }
   return { ids, skipped: rows.length - clean.length, duplicates };
 }
 
@@ -173,6 +180,7 @@ export async function processPending(agencyId: string, limit = 3) {
       }, a.agent_id);
       const { data: rep } = await db.from("reports").select("property_id").eq("id", r.id).single();
       await db.from("agency_assets").update({ report_id: r.id, property_id: rep?.property_id ?? null, report_status: "listo", report_error: null, updated_at: new Date().toISOString() }).eq("id", a.id);
+      await db.from("agency_activities").insert({ agency_id: agencyId, asset_id: a.id, kind: "sistema", actor: "ia", section: "informe", body: "Informe generado cruzando las fuentes oficiales.", done_at: new Date().toISOString(), created_by: a.agent_id });
       done.push({ id: a.id, ok: true });
     } catch (e) {
       await db.from("agency_assets").update({ report_status: "error", report_error: friendlyError(e), updated_at: new Date().toISOString() }).eq("id", a.id);
@@ -231,8 +239,11 @@ export async function addDocument(m: Membership, assetId: string, kind: DocKind,
   } else {
     summary = text.slice(0, 280);
   }
-  const { error } = await db.from("agency_documents").insert({ agency_id: m.agency.id, asset_id: assetId, kind, issued_at: issued, expires_at: expires, summary, extracted, checks, uploaded_by: m.userId });
+  // Datos monetarios, personales o financieros: quedan pendientes de revisión antes de usarse.
+  const needsReview = isSensitiveDoc(kind, ((extracted as { datos?: Record<string, unknown> } | null)?.datos) ?? {});
+  const { error } = await db.from("agency_documents").insert({ agency_id: m.agency.id, asset_id: assetId, kind, issued_at: issued, expires_at: expires, summary, extracted, checks, uploaded_by: m.userId, needs_review: needsReview });
   if (error) throw new Error(error.message);
+  await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "ia", section: "documentacion", body: `Leído: ${DOC_LABEL[kind] ?? kind}${needsReview ? " (pendiente de revisar: tiene datos sensibles)" : ""}.`, done_at: new Date().toISOString(), created_by: m.userId });
   await recomputeAlerts(assetId);
   return { checks, summary, expires };
 }

@@ -36,7 +36,7 @@ export type ContractData = RentalData | DepositData;
 export type Facts = {
   address: string | null; ref_catastral: string | null; built_m2: number | null;
   cee_letter: string | null; cedula_ok: boolean;
-  nota: { date: string | null; titulares: number | null; cargas: { tipo: string; importe: number | null; entidad: string | null }[] } | null;
+  nota: { date: string | null; titulares: number | null; cargas: { tipo: string; importe: number | null; entidad: string | null }[]; reviewed?: boolean } | null;
   deudas_ok: boolean; ibi_ok: boolean; zona_tensionada: boolean;
 };
 
@@ -79,6 +79,7 @@ export function contractChecks(kind: ContractKind, data: ContractData, facts: Fa
   const out: Check[] = [];
   if (!facts.ref_catastral) out.push({ level: "red", code: "rc", text: "El inmueble no tiene referencia catastral confirmada: genera su informe primero." });
   if (!facts.cee_letter) out.push({ level: "red", code: "cee", text: "Falta el certificado energético: es obligatorio para vender o alquilar." });
+  if (facts.nota && facts.nota.reviewed === false) out.push({ level: "red", code: "nota-revision", text: "Confirma los datos que el lector extrajo de la nota simple (titulares y cargas) antes de usarlos en el contrato." });
   if (!facts.cedula_ok) out.push({ level: "red", code: "cedula", text: "Falta la cédula de habitabilidad vigente: en Cataluña se exige para alquilar o transmitir la vivienda (salvo excepciones que debe valorar un profesional)." });
 
   if (kind === "alquiler") {

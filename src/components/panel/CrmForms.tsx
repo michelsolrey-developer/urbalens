@@ -121,9 +121,9 @@ export function ActivityForm({ contactId, assetId, leadId, back }: { contactId?:
       <input type="hidden" name="back" value={back} />
       <div className="form-grid">
         <label className="field">Tipo<select className="input" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}><option value="nota">Nota</option><option value="llamada">Llamada</option><option value="email">Correo</option><option value="whatsapp">WhatsApp</option><option value="visita">Visita</option><option value="tarea">Tarea</option></select></label>
-        {(kind === "tarea" || kind === "visita") && <label className="field">Fecha<input className="input" type="datetime-local" name="due_at" /></label>}
+        {(kind === "tarea" || kind === "visita") && <label className="field">Fecha (si es futura, queda en la agenda)<input className="input" type="datetime-local" name="due_at" /></label>}
       </div>
-      <textarea className="input" name="body" rows={2} required placeholder={kind === "tarea" ? "Llamar para confirmar la visita…" : "Qué ha pasado…"} />
+      <textarea className="input txt" name="body" rows={2} required placeholder={kind === "tarea" ? "Llamar para confirmar la visita…" : "Qué ha pasado…"} />
       <div><Submit pending="Guardando…">Añadir</Submit></div>
       <Msg s={s} />
     </form>

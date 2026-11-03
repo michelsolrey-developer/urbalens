@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normEmail, normPhone } from "./automations";
 import { assertWritable, type Membership } from "./service";
+import { initialDoneAt, type Actor } from "./activity";
 
 /**
  * CRM propio de Urbalens: contactos, su relación con los inmuebles, leads y actividad.
@@ -94,7 +95,7 @@ export async function exportContact(m: Membership, id: string) {
   const [{ data: assets }, { data: leads }, { data: activities }] = await Promise.all([
     db.from("agency_asset_contacts").select("role, created_at, agency_assets(address, ref_catastral, operation)").eq("contact_id", id),
     db.from("agency_leads").select("kind, status, budget, zone, needs, source, created_at, updated_at").eq("contact_id", id),
-    db.from("agency_activities").select("kind, body, due_at, done_at, created_at").eq("contact_id", id).order("created_at"),
+    db.from("agency_activities").select("kind, body, due_at, done_at, actor, section, created_at").eq("contact_id", id).order("created_at"),
   ]);
   return { exportado_el: new Date().toISOString(), responsable: m.agency.name, contacto: contact, inmuebles: assets ?? [], oportunidades: leads ?? [], actividad: activities ?? [] };
 }
@@ -130,7 +131,7 @@ export async function createLead(m: Pick<Membership, "agency" | "userId">, i: { 
     source: i.source ?? "manual", assigned_to: m.userId,
   }).select("id").single();
   if (error) throw new Error(error.message);
-  await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: i.contact_id, asset_id: i.asset_id ?? null, lead_id: data.id, kind: "sistema", body: `Nueva oportunidad (${i.source ?? "manual"}).`, created_by: m.userId });
+  await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: i.contact_id, asset_id: i.asset_id ?? null, lead_id: data.id, kind: "sistema", actor: "sistema", section: "crm", done_at: new Date().toISOString(), body: `Nueva oportunidad (${i.source ?? "manual"}).`, created_by: m.userId });
   return data.id as string;
 }
 
@@ -141,13 +142,19 @@ export async function setLeadStatus(m: Membership, leadId: string, status: LeadS
   if (!lead) throw new Error("Oportunidad no encontrada.");
   await db.from("agency_leads").update({ status, lost_reason: status === "perdido" ? lostReason?.trim() || null : null, updated_at: new Date().toISOString() }).eq("id", leadId);
   const label = LEAD_STATUS.find(([k]) => k === status)?.[1] ?? status;
-  await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: lead.contact_id, asset_id: lead.asset_id, lead_id: leadId, kind: "sistema", body: `Estado: ${label}${status === "perdido" && lostReason ? ` · ${lostReason}` : ""}.`, created_by: m.userId });
+  await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: lead.contact_id, asset_id: lead.asset_id, lead_id: leadId, kind: "sistema", actor: "sistema", section: "crm", done_at: new Date().toISOString(), body: `Estado: ${label}${status === "perdido" && lostReason ? ` · ${lostReason}` : ""}.`, created_by: m.userId });
 }
 
 /* ------------------------------ Actividad ------------------------------ */
 
-export async function addActivity(m: Pick<Membership, "agency" | "userId">, i: { contact_id?: string | null; asset_id?: string | null; lead_id?: string | null; kind: string; body: string; due_at?: string | null }) {
-  const { error } = await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, contact_id: i.contact_id ?? null, asset_id: i.asset_id ?? null, lead_id: i.lead_id ?? null, kind: i.kind, body: i.body.slice(0, 4000), due_at: i.due_at ?? null, created_by: m.userId });
+export async function addActivity(m: Pick<Membership, "agency" | "userId">, i: { contact_id?: string | null; asset_id?: string | null; lead_id?: string | null; kind: string; body: string; due_at?: string | null; actor?: Actor; section?: string | null }) {
+  // Lo manual que ya ha pasado queda hecho; solo una visita o tarea futura queda en la agenda.
+  const auto = i.kind === "sistema";
+  const { error } = await createAdminClient().from("agency_activities").insert({
+    agency_id: m.agency.id, contact_id: i.contact_id ?? null, asset_id: i.asset_id ?? null, lead_id: i.lead_id ?? null,
+    kind: i.kind, body: i.body.slice(0, 4000), due_at: i.due_at ?? null, done_at: initialDoneAt(i.kind, i.due_at ?? null),
+    actor: i.actor ?? (auto ? "sistema" : "persona"), section: i.section ?? (auto ? "crm" : null), created_by: m.userId,
+  });
   if (error) throw new Error(error.message);
 }
 

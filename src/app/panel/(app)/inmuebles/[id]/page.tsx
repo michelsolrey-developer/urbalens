@@ -20,6 +20,8 @@ import { unlinkContactAction } from "@/app/panel/crm-actions";
 import { DocRequestPanel, ListingPanel, ReplyPanel } from "@/components/panel/AssetAutomations";
 import { ActivityForm, LinkContactForm } from "@/components/panel/CrmForms";
 import { Timeline } from "@/components/panel/Timeline";
+import { pendingReviews, type ActivityItem } from "@/lib/agency/activity";
+import { confirmDocumentAction } from "@/app/panel/crm-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Expediente", robots: { index: false } };
@@ -37,7 +39,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   if (!a) notFound();
   const db = createAdminClient();
   const [{ data: docs }, { data: shares }, report] = await Promise.all([
-    db.from("agency_documents").select("id, kind, issued_at, expires_at, summary, checks, extracted, created_at").eq("asset_id", id).order("created_at", { ascending: false }),
+    db.from("agency_documents").select("id, kind, issued_at, expires_at, summary, checks, extracted, created_at, needs_review, reviewed_at").eq("asset_id", id).order("created_at", { ascending: false }),
     db.from("agency_shares").select("id, token, agent_name, views, revoked_at, created_at").eq("asset_id", id).order("created_at", { ascending: false }),
     a.report_id ? db.from("reports").select("id, summary, properties(ref_catastral, address, year_built, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
   ]);
@@ -46,7 +48,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
     assetContacts(m.agency.id, id),
     listContracts(m.agency.id, id),
     db.from("agency_contacts").select("id, full_name, email").eq("agency_id", m.agency.id).order("full_name").limit(500),
-    db.from("agency_activities").select("id, kind, body, due_at, done_at, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(40),
+    db.from("agency_activities").select("id, kind, body, due_at, done_at, actor, section, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(120),
     a.property_id || a.ref_catastral
       ? db.from("agency_assets").select("id, title, address, external_ref").eq("agency_id", m.agency.id).neq("id", id).or([a.property_id ? `property_id.eq.${a.property_id}` : null, a.ref_catastral ? `ref_catastral.eq.${a.ref_catastral}` : null].filter(Boolean).join(","))
       : Promise.resolve({ data: [] as { id: string; title: string | null; address: string | null; external_ref: string | null }[] }),
@@ -55,6 +57,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const missing = missingDocs(a.operation as Operation, (docs ?? []) as AgencyDoc[]);
   const where = prop?.address || a.address || "el inmueble";
   const docMsg = docRequestMessage({ agency: m.agency.name, agent: m.email?.split("@")[0] ?? null, owner: owner?.full_name ?? null, address: where, items: missing });
+  const reviews = pendingReviews(a.id, { listing: a.listing as Listing | null, contracts, docs: docs ?? [], docLabel: (k) => DOC_LABEL[k as DocKind] ?? k });
   const alerts = (a.alerts ?? []) as Alert[];
   const list = checklist(a.operation as Operation, (docs ?? []) as AgencyDoc[]);
   const sum = report?.summary as ReportSummary | undefined;
@@ -65,6 +68,12 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   return (
     <PanelShell m={m} current="">
       <p style={{ margin: "0 0 8px" }}><Link href="/panel/inmuebles">← Cartera</Link></p>
+      {reviews.length > 0 && (
+        <div className="review-bar" role="status">
+          <b>{reviews.length === 1 ? "1 tarea de los agentes de IA pendiente de revisar" : `${reviews.length} tareas de los agentes de IA pendientes de revisar`}</b>
+          <ul>{reviews.map((r) => <li key={r.href + r.label}><Link href={r.href}>{r.label}</Link></li>)}</ul>
+        </div>
+      )}
       <div className="rep-head" style={{ paddingTop: 0 }}>
         <div>
           <div className="eyebrow">{OP[a.operation ?? "venta"]}{a.external_ref ? ` · Ref. ${a.external_ref}` : ""}</div>
@@ -114,7 +123,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           <DocumentForm assetId={a.id} initialKind={sp.doc} key={sp.doc ?? "doc"} />
 
           {!!docs?.length && (
-            <section className="card" style={{ padding: 18 }}>
+            <section className="card" style={{ padding: 18 }} id="documentos">
               <h2 style={{ fontFamily: "var(--f-display)", margin: "0 0 10px" }}>Documentos leídos</h2>
               <ul className="doclist">{docs.map((d) => (
                 <li key={d.id}>
@@ -122,6 +131,13 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
                     <b>{DOC_LABEL[d.kind as DocKind]}</b> <span className="muted" style={{ fontSize: 13 }}>· {new Date(d.created_at).toLocaleDateString("es-ES")}{d.issued_at ? ` · emitido ${d.issued_at}` : ""}{d.expires_at ? ` · caduca ${d.expires_at}` : ""}</span>
                     {d.summary && <p style={{ margin: "4px 0 0", fontSize: 13.5 }}>{d.summary}</p>}
                     {((d.checks ?? []) as { level: string; text: string }[]).map((c, i) => <div key={i} style={{ fontSize: 13 }}><span className={`dot ${c.level}`} style={{ marginRight: 6 }} />{c.text}</div>)}
+                    {d.needs_review && !d.reviewed_at && (
+                      <div className="doc-review">
+                        <span className="chip warn"><i />Pendiente de revisar: datos sensibles</span>
+                        <ul>{(((d.extracted as { campos?: { etiqueta: string; valor: string }[] } | null)?.campos) ?? []).map((f) => <li key={f.etiqueta}><span className="muted">{f.etiqueta}</span> <b>{f.valor}</b></li>)}</ul>
+                        <form action={confirmDocumentAction}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="asset_id" value={a.id} /><button className="btn acc" type="submit" style={{ padding: "7px 12px" }}>Confirmar datos</button></form>
+                      </div>
+                    )}
                   </div>
                   <form action={deleteDocumentAction}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="asset_id" value={a.id} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>Quitar</button></form>
                 </li>
@@ -131,6 +147,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         </div>
 
         <div className="stack">
+          <div id="anuncio" />
           <ListingPanel assetId={a.id} initial={(a.listing ?? null) as Listing | null} hasReport={!!a.report_id} />
           <DocRequestPanel message={docMsg} items={missing.length} email={owner?.email ?? null} phone={owner?.phone ?? null} subject={`Documentación de ${where}`} />
           <ReplyPanel assetId={a.id} />
@@ -147,7 +164,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           </section>
 
           <section className="card stack" style={{ padding: 18 }}>
-            <div className="auto-head"><div><div className="eyebrow">Agente de contratos · IA</div><h2>Contratos</h2></div></div>
+            <div className="auto-head" id="contratos"><div><div className="eyebrow">Agente de contratos · IA</div><h2>Contratos</h2></div></div>
             {contracts.length ? <ul className="doclist">{contracts.map((c) => (
               <li key={c.id}><Link href={`/panel/inmuebles/${a.id}/contratos/${c.id}`}><b>{c.kind === "alquiler" ? "Alquiler de vivienda" : "Arras"}</b></Link><span className="muted" style={{ fontSize: 13 }}>{c.status} · {new Date(c.updated_at).toLocaleDateString("es-ES")}</span></li>
             ))}</ul> : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>El agente redacta el contrato con los datos del expediente y lo comprueba; tú lo revisas y lo validas.</p>}
@@ -194,7 +211,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           <section className="card stack" style={{ padding: 18 }}>
             <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Actividad</h2>
             <ActivityForm assetId={a.id} back={`/panel/inmuebles/${a.id}`} />
-            <Timeline items={acts ?? []} back={`/panel/inmuebles/${a.id}`} />
+            <Timeline items={(acts ?? []) as ActivityItem[]} back={`/panel/inmuebles/${a.id}`} docsComplete={missing.length === 0} />
           </section>
 
           {canManage(m) && (
