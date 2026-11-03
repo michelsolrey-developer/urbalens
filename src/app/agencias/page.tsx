@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Para inmobiliarias" };
 
@@ -15,7 +16,11 @@ export default function AgenciesPage() {
         <div className="card"><div className="eyebrow">Alertas</div><h3>Nada caduca sin avisar.</h3><p>Cédulas, certificados e ITE con fecha. Te avisamos antes de que se caiga una firma.</p></div>
         <div className="card"><div className="eyebrow">Informes</div><h3>Con tu marca, sin maquillaje.</h3><p>Datos verificados que no se editan, con tus comentarios firmados aparte.</p></div>
       </div>
-      <p className="muted">Escríbenos a <span style={{ userSelect: "all" }}>agencias@urbalens.com</span> para entrar en el piloto.</p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <Link className="btn acc" href="/panel/alta">Crear cuenta de agencia</Link>
+        <Link className="btn ghost" href="/panel">Entrar al panel</Link>
+        <span className="muted" style={{ fontSize: 13 }}>Piloto gratuito para agencias de Barcelona.</span>
+      </div>
     </div>
   );
 }
