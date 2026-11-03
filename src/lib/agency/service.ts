@@ -1,10 +1,8 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
-import { createClient as createSbClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { env } from "@/lib/env";
 import { createReport, friendlyError } from "@/lib/report/build";
 import { crossCheck, extractDocument, type DocKind as AiDocKind } from "@/lib/ai/documents";
 import type { ReportSections } from "@/lib/report/types";
@@ -232,15 +230,15 @@ export async function agencyFromApiKey(req: Request): Promise<string | null> {
 
 /* ------------------------------ Equipo ------------------------------ */
 
+/**
+ * Crea una invitación y devuelve su enlace para compartirlo (email, WhatsApp…). Al abrirlo, el agente
+ * entra con su email (enlace mágico) y queda unido a la agencia si el email coincide.
+ */
 export async function inviteMember(m: Membership, email: string, role: "admin" | "agent", origin: string) {
   const db = createAdminClient();
   const { data: inv, error } = await db.from("agency_invites").insert({ agency_id: m.agency.id, email: email.trim().toLowerCase(), role, invited_by: m.userId }).select("token").single();
   if (error) throw new Error(error.message);
-  // Enlace mágico de Supabase: crea la cuenta si no existe y lleva directo a aceptar la invitación.
-  const anon = createSbClient(env.supabaseUrl(), env.supabasePublishableKey(), { auth: { persistSession: false } });
-  const next = `/panel/unirse/${inv.token}`;
-  const { error: e2 } = await anon.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`, shouldCreateUser: true } });
-  return { link: `${origin}${next}`, emailed: !e2, emailError: e2?.message ?? null };
+  return { link: `${origin}/panel/unirse/${inv.token}` };
 }
 
 export async function acceptInvite(token: string, user: { id: string; email?: string | null }) {
