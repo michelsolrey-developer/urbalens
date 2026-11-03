@@ -88,7 +88,7 @@ nav.main a:hover { color: var(--ink); background: var(--soft); }
 .light.r b { color: var(--no); } .light.a b { color: var(--warn); } .light.g b { color: var(--ok); }
 .issues { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .issues li { display: grid; grid-template-columns: auto 1fr; gap: 10px; font-size: 14px; }
-.dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: var(--line); }
+.dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: var(--line); }
 .dot.red { background: var(--no); } .dot.amber { background: var(--warn); } .dot.green { background: var(--ok); }
 .jump { display: flex; gap: 6px; flex-wrap: wrap; padding-block: 18px 0; border-bottom: 1px solid var(--line); }
 .jump a { text-decoration: none; color: var(--muted); padding: 8px 10px; font-size: 14px; }
@@ -158,3 +158,43 @@ footer.site { border-top: 1px solid var(--line); padding-block: 28px 50px; color
   .search .extra { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Panel de agencias */
+.pnl-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-block: 22px 8px; }
+.pnl-head .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pnl-head .brand img { width: 36px; height: 36px; object-fit: contain; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
+.pnl-head .brand .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.pnl-head h1 { font-family: var(--f-display); font-size: 32px; margin: 0; line-height: 1.1; }
+.pnl-nav { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.pnl-nav a { text-decoration: none; color: var(--muted); font-size: 14px; padding: 9px 12px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.pnl-nav a[aria-current="page"] { color: var(--ink); border-color: var(--accent); }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.kpi { padding: 14px 16px; display: grid; gap: 2px; }
+.kpi b { font-family: var(--f-display); font-size: 34px; line-height: 1; }
+.kpi span { font-size: 13px; color: var(--muted); }
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 680px; }
+.tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl a { text-decoration: none; }
+.tbl .addr { font-weight: 500; color: var(--ink); }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.toolbar .input { flex: 1 1 220px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.stack { display: grid; gap: 12px; }
+.two { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.doclist { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.doclist li { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; flex-wrap: wrap; }
+.doclist li > div { min-width: 0; }
+.copy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.copy code { font-family: var(--f-mono); font-size: 12.5px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; flex: 1 1 260px; min-width: 0; }
+.ok-msg { color: var(--ok); font-size: 14px; }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+
+/* Informe con la marca de la agencia */
+.brandbar { border-bottom: 3px solid var(--brand, var(--accent)); background: var(--surface); }
+.brandbar .wrap { display: flex; align-items: center; gap: 14px; padding-block: 14px; flex-wrap: wrap; }
+.brandbar img { height: 40px; max-width: 160px; object-fit: contain; }
+.brandbar .who { margin-left: auto; font-size: 13px; color: var(--muted); text-align: right; }
+.agent-note { border-left: 3px solid var(--brand, var(--accent)); padding: 14px 16px; }
