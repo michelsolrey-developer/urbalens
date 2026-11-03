@@ -1,0 +1,23 @@
+/* Iconos de trazo (24×24, currentColor) dibujados para el panel. */
+const P = (d: React.ReactNode) => function Icon({ size = 20 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>;
+};
+
+export const IcGrid = P(<><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" /><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" /></>);
+export const IcHome = P(<><path d="M3.5 10.5 12 4l8.5 6.5" /><path d="M5.5 9v10.5h13V9" /><path d="M10 19.5v-5h4v5" /></>);
+export const IcAlert = P(<><path d="M12 4 2.8 19.5h18.4Z" /><path d="M12 10v4.5" /><circle cx="12" cy="17" r=".6" fill="currentColor" /></>);
+export const IcPlus = P(<><path d="M12 5v14M5 12h14" /></>);
+export const IcUpload = P(<><path d="M12 15V4" /><path d="m7.5 8.5 4.5-4.5 4.5 4.5" /><path d="M4.5 15v4.5h15V15" /></>);
+export const IcShare = P(<><circle cx="18" cy="5.5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="18.5" r="2.5" /><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1" /></>);
+export const IcUsers = P(<><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 19.5c.8-3.3 3.4-5 6.5-5s5.7 1.7 6.5 5" /><path d="M16 5.2a3.3 3.3 0 0 1 0 6.6M18 14.6c1.8.7 3 2.4 3.5 4.9" /></>);
+export const IcBrush = P(<><path d="M14.5 4.5 19.5 9.5 11 18l-5-5Z" /><path d="M6 13c-2 0-3 1.5-3 3.5V19h2.5C7.5 19 9 18 9 16" /></>);
+export const IcGlobe = P(<><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5S9.5 6.1 12 3.5Z" /></>);
+export const IcLogout = P(<><path d="M14.5 4.5h-9v15h9" /><path d="M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5" /></>);
+export const IcSearch = P(<><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></>);
+export const IcMenu = P(<><path d="M4 7h16M4 12h16M4 17h16" /></>);
+export const IcDoc = P(<><path d="M6.5 3.5h7l4 4v13h-11Z" /><path d="M13.5 3.5v4h4M9 12.5h6M9 16h6" /></>);
+export const IcClock = P(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>);
+export const IcCheck = P(<><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>);
+export const IcEye = P(<><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></>);
+export const IcChevron = P(<path d="m9.5 6 6 6-6 6" />);
+export const IcCalendar = P(<><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>);

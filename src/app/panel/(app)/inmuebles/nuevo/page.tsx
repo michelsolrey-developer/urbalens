@@ -11,7 +11,6 @@ export default async function NewAssetPage() {
   return (
     <PanelShell m={m} current="/panel/inmuebles/nuevo">
       <div style={{ maxWidth: 820 }}>
-        <p className="lead">Con la dirección o la referencia catastral generamos el informe del inmueble y abrimos su expediente.</p>
         <AssetForm />
       </div>
     </PanelShell>

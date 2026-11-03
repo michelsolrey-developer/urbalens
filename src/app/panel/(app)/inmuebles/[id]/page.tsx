@@ -10,7 +10,7 @@ import { PanelShell } from "@/components/panel/PanelShell";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
 import { DocumentForm, ShareForm } from "@/components/panel/Forms";
 import { CopyField } from "@/components/panel/CopyField";
-import { deleteAssetAction, deleteDocumentAction, retryAssetAction, revokeShareAction } from "../../actions";
+import { deleteAssetAction, deleteDocumentAction, retryAssetAction, revokeShareAction } from "@/app/panel/actions";
 import { eur } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +43,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
 
   return (
     <PanelShell m={m} current="">
-      <p style={{ margin: "0 0 8px" }}><Link href="/panel">← Cartera</Link></p>
+      <p style={{ margin: "0 0 8px" }}><Link href="/panel/inmuebles">← Cartera</Link></p>
       <div className="rep-head" style={{ paddingTop: 0 }}>
         <div>
           <div className="eyebrow">{OP[a.operation ?? "venta"]}{a.external_ref ? ` · Ref. ${a.external_ref}` : ""}</div>

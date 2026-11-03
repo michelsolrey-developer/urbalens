@@ -5,7 +5,7 @@ import { requireMembership } from "@/lib/agency/service";
 import type { Alert } from "@/lib/agency/alerts";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
-import { refreshAlertsAction } from "./actions";
+import { refreshAlertsAction } from "@/app/panel/actions";
 import { eur } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -25,20 +25,16 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   if (sp.nivel && ["red", "amber", "green", "unknown"].includes(sp.nivel)) q = q.eq("alert_level", sp.nivel);
   if (sp.op && OP[sp.op]) q = q.eq("operation", sp.op);
   if (sp.q) q = q.or(`address.ilike.%${sp.q.replace(/[%,()]/g, "")}%,external_ref.ilike.%${sp.q.replace(/[%,()]/g, "")}%,title.ilike.%${sp.q.replace(/[%,()]/g, "")}%`);
-  const [{ data: rows }, { data: all }, { count: shares }] = await Promise.all([
+  const [{ data: rows }, { data: all }] = await Promise.all([
     q,
     db.from("agency_assets").select("alert_level, report_status, alerts").eq("agency_id", m.agency.id),
-    db.from("agency_shares").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id).is("revoked_at", null),
   ]);
   const list = (rows ?? []) as Row[];
   const stats = all ?? [];
   const pending = stats.filter((a) => a.report_status === "pendiente" || a.report_status === "generando").length;
-  const red = stats.filter((a) => a.alert_level === "red").length;
-  const expiring = stats.filter((a) => (a.alerts as Alert[]).some((x) => /^(caduca|caducado)-/.test(x.code))).length;
-  const missing = stats.filter((a) => (a.alerts as Alert[]).some((x) => /^falta-/.test(x.code))).length;
 
   return (
-    <PanelShell m={m} current="/panel">
+    <PanelShell m={m} current="/panel/inmuebles">
       <ProcessQueue pending={pending} />
       {stats.length === 0 ? (
         <div className="card" style={{ padding: 24 }}>
@@ -48,14 +44,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
         </div>
       ) : (
         <>
-          <div className="kpis">
-            <div className="card kpi"><b className="num">{stats.length}</b><span>Inmuebles en cartera</span></div>
-            <div className="card kpi"><b className="num" style={{ color: red ? "var(--no)" : undefined }}>{red}</b><span>Con alertas bloqueantes</span></div>
-            <div className="card kpi"><b className="num">{missing}</b><span>Con documentos que faltan</span></div>
-            <div className="card kpi"><b className="num">{expiring}</b><span>Con documentos caducados o por caducar</span></div>
-            <div className="card kpi"><b className="num">{shares ?? 0}</b><span>Informes compartidos activos</span></div>
-          </div>
-          <form className="toolbar" action="/panel">
+          <form className="toolbar" action="/panel/inmuebles">
             <input className="input" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar por dirección, referencia o título" aria-label="Buscar" />
             <select className="input" name="nivel" defaultValue={sp.nivel ?? ""} aria-label="Estado" style={{ flex: "0 1 180px" }}><option value="">Todos los estados</option><option value="red">Bloqueante</option><option value="amber">Atención</option><option value="green">Listo</option><option value="unknown">Sin informe</option></select>
             <select className="input" name="op" defaultValue={sp.op ?? ""} aria-label="Operación" style={{ flex: "0 1 160px" }}><option value="">Venta y alquiler</option><option value="venta">Venta</option><option value="alquiler">Alquiler</option><option value="alquiler_temporada">Temporada</option></select>

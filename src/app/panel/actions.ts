@@ -160,6 +160,7 @@ export async function revokeShareAction(fd: FormData) {
   const m = await requireMembership("/panel");
   await createAdminClient().from("agency_shares").update({ revoked_at: new Date().toISOString() }).eq("id", str(fd, "id")).eq("agency_id", m.agency.id);
   revalidatePath(`/panel/inmuebles/${str(fd, "asset_id")}`);
+  revalidatePath("/panel/compartidos");
 }
 
 /* ------------------------------ Equipo ------------------------------ */

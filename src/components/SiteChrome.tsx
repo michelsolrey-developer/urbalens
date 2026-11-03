@@ -24,7 +24,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => setOpen(false), [path]);
   // El panel y los informes con la marca de una agencia llevan su propio armazón.
-  if (path.startsWith("/panel") || path.startsWith("/r/")) return <>{children}</>;
+  if ((path.startsWith("/panel") && !path.startsWith("/panel/alta") && !path.startsWith("/panel/unirse")) || path.startsWith("/r/")) return <>{children}</>;
 
   return (
     <>

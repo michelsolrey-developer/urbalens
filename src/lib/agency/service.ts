@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -16,18 +17,19 @@ const AGENCY_COLS = "id, name, slug, brand_color, logo_url, contact_email, conta
 
 /* ------------------------------ Sesión y pertenencia ------------------------------ */
 
-export async function currentUser() {
+/** Una sola consulta por petición aunque layout y página la pidan. */
+export const currentUser = cache(async function currentUser() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   return user;
-}
+});
 
-export async function getMembership(userId: string, email: string | null = null): Promise<Membership | null> {
+export const getMembership = cache(async function getMembership(userId: string, email: string | null = null): Promise<Membership | null> {
   const db = createAdminClient();
   const { data } = await db.from("agency_members").select(`role, agencies(${AGENCY_COLS})`).eq("user_id", userId).order("created_at").limit(1).maybeSingle();
   const agency = (Array.isArray(data?.agencies) ? data?.agencies[0] : data?.agencies) as Agency | undefined;
   return data && agency ? { agency, role: data.role as Role, userId, email } : null;
-}
+});
 
 /** Para páginas del panel: sin sesión → login; sin agencia → alta. */
 export async function requireMembership(next = "/panel"): Promise<Membership> {

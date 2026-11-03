@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { canManage, requireMembership } from "@/lib/agency/service";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { AgencyForm, ApiKeyForm } from "@/components/panel/Forms";
-import { revokeApiKeyAction } from "../actions";
+import { revokeApiKeyAction } from "@/app/panel/actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Marca e integración", robots: { index: false } };

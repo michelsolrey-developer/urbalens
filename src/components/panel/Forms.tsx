@@ -97,7 +97,7 @@ export function ImportForm() {
       <div className="stack">
         <Msg s={res} />
         <ProcessQueue pending={Number(res.data?.imported ?? 0)} />
-        <p><Link href="/panel">Ver la cartera</Link></p>
+        <p><Link href="/panel/inmuebles">Ver la cartera</Link></p>
       </div>
     );
   }

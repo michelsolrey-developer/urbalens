@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { canManage, requireMembership } from "@/lib/agency/service";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { InviteForm } from "@/components/panel/Forms";
-import { removeMemberAction } from "../actions";
+import { removeMemberAction } from "@/app/panel/actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Equipo", robots: { index: false } };
