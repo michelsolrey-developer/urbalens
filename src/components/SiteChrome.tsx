@@ -8,7 +8,7 @@ const NAV = [
   ["/explorar", "Encuentra tu zona"],
   ["/alquiler", "Alquiler"],
   ["/agencias", "Para agencias"],
-  ["/#precios", "Precios"],
+  ["/precios", "Precios"],
 ] as const;
 
 /** Cabecera y pie de la web pública. El panel de agencias tiene su propio armazón. */

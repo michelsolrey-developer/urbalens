@@ -157,13 +157,14 @@ export default async function Home() {
         <section className="lp-sec" id="precios">
           <div className="lp-sec-head" data-reveal>
             <div className="eyebrow">Precios</div>
-            <h2>Paga solo cuando <em>vas en serio.</em></h2>
+            <h2>Paga solo por <em>lo que analizas.</em></h2>
           </div>
           <div className="grid3" style={{ paddingTop: 0 }}>
-            <div className="card price" data-reveal><div className="eyebrow">Explorar</div><div className="amt">0 €</div><ul><li>Encuentra tu zona</li><li>Comprobador de alquiler</li></ul></div>
-            <div className="card price hl" data-reveal style={{ "--d": ".08s" } as React.CSSProperties}><div className="eyebrow">Un piso</div><div className="amt">39 €</div><ul><li>Informe completo</li><li>Lector de actas y documentos</li><li>Español o inglés</li></ul></div>
-            <div className="card price" data-reveal style={{ "--d": ".16s" } as React.CSSProperties}><div className="eyebrow">Mientras buscas</div><div className="amt">29 €<span className="muted" style={{ fontSize: 14, fontFamily: "var(--f-body)" }}> /mes</span></div><ul><li>Informes ilimitados</li><li>Comparador y alertas</li></ul></div>
+            <div className="card price" data-reveal><div className="eyebrow">Un piso · pago único</div><div className="amt">9,99 €</div><ul><li>Informe completo con fuente en cada dato</li><li>Lector de actas y documentos</li></ul></div>
+            <div className="card price hl" data-reveal style={{ "--d": ".08s" } as React.CSSProperties}><div className="eyebrow">Mensual</div><div className="amt">19,99 €<span className="muted" style={{ fontSize: 14, fontFamily: "var(--f-body)" }}> /mes</span></div><ul><li>Hasta 3 pisos al mes</li><li>Ideal si alquilas</li></ul></div>
+            <div className="card price" data-reveal style={{ "--d": ".16s" } as React.CSSProperties}><div className="eyebrow">Plus</div><div className="amt">29,99 €<span className="muted" style={{ fontSize: 14, fontFamily: "var(--f-body)" }}> /mes</span></div><ul><li>Pisos ilimitados</li><li>Ideal si compras</li></ul></div>
           </div>
+          <p className="muted" data-reveal style={{ fontSize: 13.5, margin: "12px 0 0" }}>IVA incluido. Nota simple del Registro aparte, 12,99 €. <Link href="/precios">Ver todos los planes, también para inmobiliarias →</Link></p>
         </section>
 
         {/* Preguntas */}

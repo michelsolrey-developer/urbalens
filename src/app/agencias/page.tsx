@@ -47,7 +47,7 @@ const FAQ = [
   ["¿Tengo que dejar mi CRM?", "No. Urbalens es un complemento: importa la cartera desde el CRM por CSV o se conecta por API, y tu equipo sigue trabajando donde ya trabaja."],
   ["¿Puede la IA equivocarse en un anuncio?", "Por eso el agente de anuncios solo usa datos verificados con su fuente y nunca publica sin tu aprobación. Si un dato no consta, no lo pone."],
   ["¿Qué pasa con los documentos de mis clientes?", "Los agentes extraen fechas, importes y datos del inmueble. No guardamos nombres, DNI ni datos de contacto de las personas que aparecen en ellos."],
-  ["¿Cuánto cuesta?", "Estamos abriendo un piloto gratuito con agencias de Barcelona. Al terminar el piloto acordaremos el precio con cada agencia según el tamaño de su cartera."],
+  ["¿Cuánto cuesta?", "Depende de los inmuebles activos en tu cartera, en venta o en alquiler: Lite, hasta 10 activos, por 199 €/mes; Growth, hasta 50 activos, por 399 €/mes; y Plus, para más de 50 activos, con precio a medida. Precios sin IVA. La nota simple del Registro se paga aparte, 12,99 € por nota."],
 ];
 
 export default function AgenciesPage() {
@@ -153,7 +153,7 @@ export default function AgenciesPage() {
             <div className="ag-principles">
               {PRINCIPLES.map(([t, p]) => <div key={t}><b>{t}</b><p>{p}</p></div>)}
             </div>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><Link className="btn" href="/panel/alta">Crear cuenta de agencia</Link><Link className="btn ghost" href="/panel">Entrar al panel</Link></div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><Link className="btn" href="/panel/alta">Crear cuenta de agencia</Link><Link className="btn ghost" href="/precios#agencias">Ver precios</Link></div>
           </div>
           <div data-reveal style={d(0.12)}><AgencyShowcase /></div>
         </section>
