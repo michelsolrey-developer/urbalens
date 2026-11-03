@@ -1,0 +1,68 @@
+# Estado del proyecto · nota de traspaso
+
+Actualizado el 3 de noviembre de 2026, después del commit 341c9e0. Esta nota sirve para retomar el trabajo en otra sesión sin depender del historial de la conversación. Las reglas de trabajo están en `CLAUDE.md`, que hay que leer primero.
+
+## Qué hay en producción
+
+- **Despliegue:** Vercel, proyecto `urbalens`. Cada push a `main` despliega en producción. Mientras no haya dominio, la web se sirve en `urbalens-pied.vercel.app`.
+- **Base de datos:** Supabase, proyecto `urbalens` (kpnzyraggcpyjxfheyiy), con PostGIS y RLS. Todas las migraciones de `supabase/migrations/` están aplicadas.
+- **Landing** (`src/app/page.tsx`, `src/app/landing.css`, `src/components/landing/`):
+  - Toma la estructura y las animaciones de legalcap.ai y de inmovilla.com.
+  - El revelado progresivo usa IntersectionObserver.
+  - También hay franja de fuentes en movimiento, pasos con la maqueta fija, cifras que cuentan hacia arriba y pestañas que rotan solas.
+  - Se respeta `prefers-reduced-motion`.
+- **Informe de piso** (`src/lib/report/build.ts` y `src/components/ReportView.tsx`):
+  - Cruza todas las fuentes y cita de dónde sale cada dato.
+  - La lectura de documentos con IA está en `src/lib/ai/documents.ts`.
+- **Panel de agencias**:
+  - Las páginas están en `src/app/panel/(app)/` y el armazón en `src/components/panel/AppChrome.tsx`, al estilo de inmocms (barra lateral y barra superior).
+  - `/panel` es la vista general: tarjetas KPI, tareas de hoy, calendario de caducidades y gráficos.
+  - `/panel/inmuebles` es la cartera y `/panel/compartidos` los enlaces enviados.
+  - Importar, equipo y ajustes tienen su propia página. Alta y unirse están fuera del grupo y conservan la cabecera pública.
+  - La lógica está en `src/lib/agency/`: alertas, importación del CRM, servicio y API.
+- **API para CRM:** `/api/v1/assets` y `/api/v1/assets/[ref]`, con autenticación por clave de agencia. En la base de datos solo se guarda el hash de la clave.
+- **Informe con la marca de la agencia:** `/r/[token]`, con contador de visitas.
+
+## Ingesta de fuentes
+
+- Los trabajos están registrados en `src/lib/ingest/index.ts`.
+- Se ejecutan con 4 crons (`vercel.json`) por grupos: `diario`, `semanal-a`, `semanal-b` y `semanal-c`.
+- El estado de cada fuente queda en la tabla `source_status` y se puede ver en `/fuentes`.
+
+Estado a 3 de noviembre de 2026:
+
+| Fuente | Estado |
+|---|---|
+| Open Data BCN: pisos turísticos, locales, ruido, ZBE, equipamientos, transportes, obras, renta | OK |
+| Bicing, contratación Generalitat, PLACSP, BOE, BDNS | OK |
+| `opendata-bcn:habitatges-2na-ma` (precio segunda mano) | 0 filas: el CSV no tiene columnas reconocibles («2014, Dte., Barris»). Hay que adaptar el lector a este formato. |
+| `dogc` | 0 filas: hay que revisar el filtro de la consulta SODA. |
+| `osm:equipaments` | Falla con HTTP 429 de Overpass. Falta rotar entre servidores o reintentar más espaciado. |
+| `tmb` | La última ejecución fue antes de añadir `TMB_APP_ID` y `TMB_APP_KEY` en Vercel. Hay que volver a lanzar el grupo `semanal-c` y comprobarlo. |
+
+Fallos conocidos de las fuentes:
+
+- **Open Data BCN (CKAN):** limita la frecuencia de peticiones. Hay que pedir los datos de uno en uno, con reintentos (`fetchRetry`). Algunos CSV vienen en UTF-16 o Latin-1.
+- **Catálogo de Socrata:** el catálogo global no sirve. Hay que usar `/api/catalog/v1` del propio dominio (analisi.transparenciacatalunya.cat).
+- **Inundabilidad (SNCZI):** 999 y -9999 significan «sin dato». Barcelona no tiene cobertura, así que el informe lo indica y enlaza a la ACA.
+- **AEMET:** los nombres de los campos de normales climatológicas no están verificados. El código los detecta por patrón y el bloque de clima solo se muestra si consigue leerlos. Falta revisar `source_cache` con clave `aemet-normales` después de generar un informe real.
+- **GeoPackage:** se lee con sql.js. La ruta al wasm se construye en tiempo de ejecución desde `process.cwd()`, porque Turbopack no debe empaquetarlo.
+
+## Pendiente
+
+1. Comprobar TMB después de lanzar `semanal-c`, y que la vista de transporte del informe lo usa.
+2. Hacer que OSM no falle con el 429 de Overpass.
+3. Adaptar el lector del precio de vivienda de segunda mano y revisar el filtro del DOGC.
+4. Verificar los campos de AEMET con un informe real.
+5. Probar el panel con una sesión real de agencia, incluidos los flujos de inicio de sesión e invitación. Hasta ahora solo se ha probado con datos de ejemplo y por API.
+6. Dominio (lo comprará Michel): añadirlo en Vercel y poner las URL de redirección en Supabase Auth (Site URL y Redirect URLs, incluida `/auth/callback`).
+7. Más adelante: extensión de Chrome para agentes, que lea la ficha del portal y abra el expediente.
+
+## Cómo trabajar
+
+- **Antes de cada commit:** `npm run typecheck` y `npm test`. Si cambian rutas o dependencias, también `npm run build`.
+- **Si `tsc` falla con tipos que ya no existen:** borra `.next/types` y `.next/dev`. Suele pasar después de mover rutas o de arrancar `next dev`.
+- **Pruebas locales del panel:** necesitan una sesión de Supabase. Para ver la interfaz basta con una página temporal que pinte `AppChrome` y `Dashboard` con datos de ejemplo; esa página no se sube.
+- **`AGENTS.md`:** lo regenera `next dev`. Se deja en el repo.
+- **Secretos:** solo en las variables de entorno de Vercel (`vercel env pull .env.local` para trabajar en local). Nunca en el código ni en el chat.
+- **Producto:** Urbalens da información con fuente, nunca asesoramiento jurídico. Los textos de la interfaz van en español. De los documentos subidos no se guardan nombres de personas ni DNI.
