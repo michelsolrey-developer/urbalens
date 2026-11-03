@@ -10,6 +10,18 @@ import { osmKind } from "@/lib/ingest/jobs-pois";
 import { crossCheck, type DocResult } from "@/lib/ai/documents";
 import { aggregateByBarri, equipKind, transportKind } from "@/lib/ingest/jobs-bcn-extra";
 import { ringsAround, pickByNumber } from "./catastro";
+import { cleanAddress, addressVariants } from "./geocode";
+
+describe("Geocodificador: erratas y direcciones con planta o CP", () => {
+  it("limpia la dirección", () => {
+    expect(cleanAddress("Carrrer del Taulat 57, Bajo, 08005, Barcelona")).toBe("Carrer del Taulat 57");
+    expect(cleanAddress("Carrer de Verdi 34, 3º 1ª")).toBe("Carrer de Verdi 34");
+    expect(cleanAddress("Calle Mallorca 401, pral, Barcelona")).toBe("Calle Mallorca 401");
+  });
+  it("prueba sin el tipo de vía como último recurso", () => {
+    expect(addressVariants("Carrrer del Taulat 57, 08005, Barcelona")).toEqual(["Carrrer del Taulat 57, 08005, Barcelona", "Carrer del Taulat 57", "Taulat 57"]);
+  });
+});
 
 describe("Catastro: parcela cercana al punto del geocodificador", () => {
   it("anillos alrededor a 10 m", () => {
