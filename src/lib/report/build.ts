@@ -94,7 +94,7 @@ async function buildingChecks(p: ResolvedProperty, input: ReportInput, run: Run,
     const same = (f?: string | null, d?: string | null) => !!p.unit && !!normFloor(p.unit.floor) && normFloor(f) === normFloor(p.unit.floor) && normFloor(d) === normFloor(p.unit.door);
     const thisOne = huts.some((h) => same(h.floor, h.door)) || regHuts.some((h) => same(h.floor, h.door));
     const floors = [...new Set(huts.map((h) => h.floor).filter(Boolean))].sort();
-    const units = p.units.length || undefined;
+    const units = p.units.length > 1 ? p.units.length : undefined; // edificios sin división horizontal en Catastro: 1
     checks.push({
       id: "huts",
       title: "Pisos turísticos en el edificio",
@@ -232,7 +232,17 @@ async function buildingChecks(p: ResolvedProperty, input: ReportInput, run: Run,
 async function riskChecks(p: ResolvedProperty, run: Run): Promise<Check[]> {
   const out: Check[] = [];
   const [flood, geo] = await Promise.all([run("SNCZI · MITECO / IGN", () => floodAt(p.lat, p.lon)), run("ICGC · riscos geològics", () => geoRiskAt(p.lat, p.lon))]);
-  if (flood) {
+  if (flood && !flood.covered) {
+    out.push({
+      id: "inundacion",
+      title: "Zona inundable",
+      level: "unknown",
+      detail: "La cartografía estatal (SNCZI) no tiene datos en este punto: Barcelona pertenece a las cuencas internas de Cataluña, que cartografía la Agència Catalana de l'Aigua.",
+      source: "SNCZI · MITECO / IGN",
+      url: "https://aca.gencat.cat/",
+      ask: "Pregunta si ha habido entradas de agua en garaje o bajos, sobre todo cerca de rieras.",
+    });
+  } else if (flood) {
     const high = flood.fluvialT10 || flood.fluvialT100;
     const any = high || flood.fluvialT500 || flood.marineT100 || flood.marineT500;
     out.push({
@@ -277,7 +287,7 @@ async function environment(p: ResolvedProperty, district: string | null, run: Ru
     district ? run("Mossos d'Esquadra · fets penals", () => crimeForDistrict(district)) : Promise.resolve(null),
     run("Open Data BCN · ZBE y densitat HUT", async () => ((await db.rpc("zones_at", { p_lat: p.lat, p_lon: p.lon })).data ?? []) as { kind: string; name: string | null; props: Record<string, unknown> }[]),
     run("OpenStreetMap · Bicing · TMB", async () => ((await db.rpc("pois_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 800 })).data ?? []) as { kind: string; name: string; distance_m: number }[]),
-    run("AEMET OpenData", () => climateNormals()),
+    process.env.AEMET_API_KEY ? run("AEMET OpenData", () => climateNormals()) : Promise.resolve(null),
   ]);
 
   if (noise?.length) {

@@ -55,12 +55,14 @@ describe("Open Data BCN: equipamientos, transporte y barrios", () => {
 // Respuestas reales capturadas el 3/11/2026 desde Vercel (cdg1).
 
 describe("SNCZI (GeoServer, ráster)", () => {
-  it("dentro de zona: GRAY_INDEX con valor", () => {
-    expect(parseGrayIndex("Results for FeatureType 'x:FluvialT100_IM':\n----\nGRAY_INDEX = 999.0\n----\n")).toBe(999);
-  });
-  it("fuera de zona: valor sin dato", () => {
-    expect(parseGrayIndex("GRAY_INDEX = -3.4028234663852886E38")).toBeNull();
+  it("valor real", () => {
+    expect(parseGrayIndex("GRAY_INDEX = 1.25")).toBe(1.25);
     expect(parseGrayIndex("GRAY_INDEX = 0.0")).toBe(0);
+  });
+  it("marcadores sin dato (999 también aparece en el cauce del Besòs)", () => {
+    expect(parseGrayIndex("Results for FeatureType 'x:FluvialT100_IM':\n----\nGRAY_INDEX = 999.0\n----\n")).toBeNull();
+    expect(parseGrayIndex("GRAY_INDEX = -3.4028234663852886E38")).toBeNull();
+    expect(parseGrayIndex("GRAY_INDEX = -9999")).toBeNull();
   });
 });
 

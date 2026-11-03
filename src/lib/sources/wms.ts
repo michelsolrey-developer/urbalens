@@ -39,12 +39,16 @@ export const WMS = {
 
 // ---------- Parsers (puros, con tests) ----------
 
-/** Servicios ráster de GeoServer (SNCZI): «GRAY_INDEX = 999.0». Sin dato = -3.4E38. */
+/**
+ * Servicios ráster de GeoServer (SNCZI): «GRAY_INDEX = …». Valores sin dato verificados el 3/11/2026 en
+ * el Eixample, el cauce del Besòs y el del Llobregat: 999 (T10, T100), -3.4E38 (T500) y -9999 (marina).
+ */
 export function parseGrayIndex(text: string): number | null {
-  const m = text.match(/GRAY_INDEX\s*=\s*(-?[\d.]+(?:E[-+]?\d+)?)/i);
+  const m = text.match(/GRAY_INDEX\s*[=:]\s*(-?[\d.]+(?:E[-+]?\d+)?)/i);
   if (!m) return null;
   const v = Number(m[1]);
-  return Number.isFinite(v) && v > -1e30 ? v : null;
+  if (!Number.isFinite(v) || v < -1e30 || v === 999 || v === -9999) return null;
+  return v;
 }
 
 /** ArcGIS (AMB): <FIELDS A="…" B="…"></FIELDS> por cada elemento. */
@@ -76,17 +80,16 @@ export function parseIcgcRisk(text: string): { code: string; description: string
 
 // ---------- Consultas de alto nivel ----------
 
-export type FloodResult = { fluvialT10: boolean; fluvialT100: boolean; fluvialT500: boolean; marineT100: boolean; marineT500: boolean };
+/** `covered` es falso si ninguna capa tiene dato en el punto: la cartografía estatal no lo cubre. */
+export type FloodResult = { covered: boolean; fluvialT10: boolean; fluvialT100: boolean; fluvialT500: boolean; marineT100: boolean; marineT500: boolean };
 
 export async function floodAt(lat: number, lon: number): Promise<FloodResult> {
-  return cached("snczi", `${lat.toFixed(5)},${lon.toFixed(5)}`, 24 * 90, async () => {
+  return cached("snczi-v2", `${lat.toFixed(5)},${lon.toFixed(5)}`, 24 * 90, async () => {
     const L = WMS.snczi.layers;
-    const q = async (layer: string) => {
-      const v = parseGrayIndex(await wmsFeatureInfo({ source: "snczi", url: WMS.snczi.url, layers: layer, lat, lon, radiusDeg: 0.0001 }));
-      return v != null && v > 0;
-    };
-    const [a, b, c, d, e] = await Promise.all([q(L.T10), q(L.T100), q(L.T500), q(L.M100), q(L.M500)]);
-    return { fluvialT10: a, fluvialT100: b, fluvialT500: c, marineT100: d, marineT500: e };
+    const q = async (layer: string) => parseGrayIndex(await wmsFeatureInfo({ source: "snczi", url: WMS.snczi.url, layers: layer, lat, lon, radiusDeg: 0.0001 }));
+    const v = await Promise.all([q(L.T10), q(L.T100), q(L.T500), q(L.M100), q(L.M500)]);
+    const inside = (x: number | null) => x != null && x > 0;
+    return { covered: v.some((x) => x != null), fluvialT10: inside(v[0]), fluvialT100: inside(v[1]), fluvialT500: inside(v[2]), marineT100: inside(v[3]), marineT500: inside(v[4]) };
   });
 }
 
