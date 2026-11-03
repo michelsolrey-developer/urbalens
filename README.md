@@ -19,6 +19,23 @@ Conoce dónde vas a vivir y encuentra tu lugar ideal. Información pública de b
 | `POST /api/reports/[id]/documents` | Lector de ITE, nota simple, IBI, deudas, cédula y certificado energético (requiere sesión) |
 | `GET /api/cron/ingest?group=…` | Ingestas programadas (Vercel Cron, `Bearer CRON_SECRET`); `?only=id1,id2` lanza fuentes concretas |
 
+## Plataforma para agencias (`/panel`)
+
+Add-on del CRM, no un CRM: la agencia sigue en su CRM y Urbalens mantiene la información verificada de cada inmueble.
+
+| Ruta | Qué es |
+|---|---|
+| `/panel/alta` | Alta de la agencia: nombre, color, logotipo y contacto |
+| `/panel` | Cartera: indicadores, filtros y la alerta más urgente de cada inmueble |
+| `/panel/inmuebles/nuevo` · `/panel/importar` | Alta manual o importación del CSV del CRM (cabeceras en castellano, catalán o inglés) |
+| `/panel/inmuebles/[id]` | Expediente: alertas, documentos requeridos y caducidades, lector de documentos, informe y enlaces con marca |
+| `/panel/equipo` · `/panel/unirse/[token]` | Invitaciones por enlace y roles (propietario, administrador, agente) |
+| `/panel/ajustes` | Marca y claves de API |
+| `/r/[token]` | Informe compartido con la marca de la agencia y el comentario firmado del agente; los datos no son editables |
+| `/api/v1/assets` | API del CRM: `POST` alta/actualización por `external_ref` (1–100), `GET` cartera; `/api/v1/assets/{ref}`: `GET` estado y alertas, `DELETE` baja |
+
+Caducidades (`src/lib/agency/alerts.ts`): certificado energético 10 años (5 si G), cédula 15, ITE 10; nota simple y certificado de deudas se recomiendan de menos de 90 y 30 días. Los informes se generan en cola (`/api/panel/process`, y en segundo plano tras cada llamada a la API).
+
 ## Fuentes conectadas
 
 Formatos y nombres verificados contra los servicios reales el 3/11/2026 desde Vercel (cdg1). Los tests usan esas respuestas.
