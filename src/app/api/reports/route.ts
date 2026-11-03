@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createReport, friendlyError } from "@/lib/report/build";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const Body = z.object({
   query: z.string().trim().min(5).max(200),

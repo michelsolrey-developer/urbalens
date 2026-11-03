@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="site">
           <div className="wrap">
             Urbalens ordena información pública oficial (Catastro, Open Data BCN, Generalitat, MITECO…) con la fuente de cada dato.
-            Es información, no asesoramiento jurídico.
+            Es información, no asesoramiento jurídico. <Link href="/fuentes">Ver todas las fuentes</Link>.
           </div>
         </footer>
       </body>

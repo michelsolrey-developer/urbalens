@@ -1,27 +1,38 @@
 import "server-only";
 import Papa from "papaparse";
-import { fetchText } from "./http";
+import { fetchRetry } from "./http";
 import { utm31ToWgs84 } from "./utm";
 
-/** Open Data BCN (CKAN). Licencia CC BY 4.0. */
+/** Open Data BCN (CKAN). Licencia CC BY 4.0. El portal limita ráfagas: siempre en serie y con reintentos. */
 const CKAN = "https://opendata-ajuntament.barcelona.cat/data/api/3/action";
 
-type Resource = { url: string; format: string; name: string; created?: string; last_modified?: string };
+export type Resource = { url: string; format: string; name: string; created?: string; last_modified?: string };
 
-/** Devuelve el recurso CSV más reciente de un dataset. */
-export async function latestCsv(datasetId: string): Promise<Resource> {
-  const json = JSON.parse(await fetchText("opendata-bcn", `${CKAN}/package_show?id=${encodeURIComponent(datasetId)}`, { timeoutMs: 20_000 }));
-  const res = (json.result?.resources ?? []) as Resource[];
-  const csvs = res.filter((r) => /csv/i.test(r.format) || /\.csv(\.zip)?$/i.test(r.url)).filter((r) => !/\.zip$/i.test(r.url));
-  if (!csvs.length) throw new Error(`El dataset ${datasetId} no tiene CSV`);
-  csvs.sort((a, b) => String(b.last_modified ?? b.created ?? b.name).localeCompare(String(a.last_modified ?? a.created ?? a.name)));
-  return csvs[0];
+export async function packageResources(datasetId: string): Promise<Resource[]> {
+  const res = await fetchRetry("opendata-bcn", `${CKAN}/package_show?id=${encodeURIComponent(datasetId)}`, { timeoutMs: 90_000 });
+  const json = await res.json();
+  return (json.result?.resources ?? []) as Resource[];
 }
 
+const newest = (list: Resource[]) => [...list].sort((a, b) => String(b.last_modified ?? b.created ?? b.name).localeCompare(String(a.last_modified ?? a.created ?? a.name)))[0];
+
+/** Recurso más reciente de un formato (CSV, GPKG, GeoJSON…), opcionalmente filtrado por nombre. */
+export async function latestResource(datasetId: string, format: RegExp, name?: RegExp): Promise<Resource> {
+  const res = (await packageResources(datasetId)).filter((r) => (format.test(r.format) || format.test(r.url)) && !/\.zip$/i.test(r.url) && (!name || name.test(r.name) || name.test(r.url)));
+  if (!res.length) throw new Error(`El dataset ${datasetId} no tiene recursos ${format}`);
+  return newest(res);
+}
+
+export const latestCsv = (datasetId: string, name?: RegExp) => latestResource(datasetId, /csv/i, name);
+
 export async function downloadRows(url: string): Promise<Record<string, string>[]> {
-  const text = await fetchText("opendata-bcn", url, { timeoutMs: 60_000 });
+  const text = await (await fetchRetry("opendata-bcn", url, { timeoutMs: 120_000 })).text();
   const parsed = Papa.parse<Record<string, string>>(text.replace(/^﻿/, ""), { header: true, skipEmptyLines: true });
   return parsed.data;
+}
+
+export async function downloadBytes(url: string): Promise<Uint8Array> {
+  return new Uint8Array(await (await fetchRetry("opendata-bcn", url, { timeoutMs: 200_000 })).arrayBuffer());
 }
 
 const pick = (row: Record<string, string>, ...patterns: RegExp[]) => {
@@ -35,11 +46,11 @@ const pick = (row: Record<string, string>, ...patterns: RegExp[]) => {
 /** Saca lat/lon de una fila, ya venga en grados o en UTM ETRS89 31N (habitual en Open Data BCN). */
 export function rowLatLon(row: Record<string, string>): { lat: number; lon: number } | null {
   const num = (v?: string) => (v == null ? NaN : Number(String(v).replace(",", ".")));
-  const lat = num(pick(row, /^lat/i, /latitud/i));
-  const lon = num(pick(row, /^lon/i, /^lng/i, /longitud/i));
+  const lat = num(pick(row, /^lat/i, /latitud/i, /4326.?lat/i));
+  const lon = num(pick(row, /^lon/i, /^lng/i, /longitud/i, /4326.?lon/i));
   if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return { lat, lon };
-  const x = num(pick(row, /utm.?x/i, /^x$/i, /coord.?x/i, /etrs89.?x/i));
-  const y = num(pick(row, /utm.?y/i, /^y$/i, /coord.?y/i, /etrs89.?y/i));
+  const x = num(pick(row, /utm.?x/i, /^x$/i, /coord.?x/i, /etrs89.?x/i, /25831.?x/i));
+  const y = num(pick(row, /utm.?y/i, /^y$/i, /coord.?y/i, /etrs89.?y/i, /25831.?y/i));
   if (Number.isFinite(x) && Number.isFinite(y) && x > 100_000 && y > 4_000_000) return utm31ToWgs84(x, y);
   return null;
 }
@@ -108,4 +119,18 @@ export function normFloor(f?: string | null): string {
 export const DATASETS = {
   touristFlats: "habitatges-us-turistic",
   premises: "cens-locals-planta-baixa-act-economica",
+  hutDensity: "densitat-huts",
+  noiseFacades: "facanes-mapa-estrategic-soroll",
+  noiseStreets: "tramer-mapa-estrategic-soroll",
+  noiseSensors: "xarxasoroll-equipsmonitor-instal",
+  zbe: "zbe-ambit",
+  works: "obres",
+  transports: "transports",
+  equipEducation: "equipament-educacio",
+  equipHealth: "equipament-sanitat",
+  equipMarkets: "equipament-mercats-i-centres-comercials",
+  equipLibraries: "culturailleure-bibliotequesimuseus",
+  greenSpaces: "espais-verds-publics",
+  secondHandPrices: "habitatges-2na-ma",
+  householdIncome: "renda-disponible-llars-bcn",
 };

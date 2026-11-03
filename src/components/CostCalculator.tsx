@@ -41,13 +41,13 @@ function Chart({ rows }: { rows: CostRow[] }) {
   );
 }
 
-export function CostCalculator({ initialPrice, usefulM2 }: { initialPrice: number; usefulM2: number }) {
+export function CostCalculator({ initialPrice, usefulM2, eurPerKwh, kwhPerM2Year, energyNote }: { initialPrice: number; usefulM2: number; eurPerKwh?: number; kwhPerM2Year?: number; energyNote?: string }) {
   const [price, setPrice] = useState(initialPrice);
   const [years, setYears] = useState(10);
-  const [kwh, setKwh] = useState(0.2);
+  const [kwh, setKwh] = useState(eurPerKwh ? Math.round(eurPerKwh * 1000) / 1000 : 0.2);
   const [infl, setInfl] = useState(2.5);
   const [community, setCommunity] = useState(60);
-  const c = useMemo(() => computeCost({ price, usefulM2, years, eurPerKwh: kwh, inflationPct: infl, communityMonthly: community }), [price, usefulM2, years, kwh, infl, community]);
+  const c = useMemo(() => computeCost({ price, usefulM2, years, eurPerKwh: kwh, kwhPerM2Year, inflationPct: infl, communityMonthly: community }), [price, usefulM2, years, kwh, kwhPerM2Year, infl, community]);
 
   return (
     <div className="split">
@@ -69,7 +69,7 @@ export function CostCalculator({ initialPrice, usefulM2 }: { initialPrice: numbe
           <tr><td>Notaría, registro y gestoría</td><td>{eur(c.closing)}</td></tr>
           {CATS.map(([k, l]) => <tr key={k}><td>{l}</td><td>{eur(c.running[k])}</td></tr>)}
         </tbody></table>
-        {c.assumptions.length > 0 && <ul className="muted" style={{ fontSize: 12.5, paddingLeft: 18 }}>{c.assumptions.map((a) => <li key={a}>{a}</li>)}</ul>}
+        {(c.assumptions.length > 0 || energyNote) && <ul className="muted" style={{ fontSize: 12.5, paddingLeft: 18 }}>{energyNote && <li>{energyNote}</li>}{c.assumptions.map((a) => <li key={a}>{a}</li>)}</ul>}
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ export function CheckList({ checks }: { checks: Check[] }) {
           <div key={c.id} className={`card check ${c.level}`}>
             <div className="top"><h4>{c.title}</h4><span className={`chip ${cls}`}><i />{label}</span></div>
             <p>{c.detail}</p>
-            <div className="src">Fuente: {c.source}</div>
+            <div className="src">Fuente: {c.source}{c.url && <> · <a href={c.url} target="_blank" rel="noopener noreferrer">Consultar</a></>}</div>
             {c.ask && <div className="ask"><b>Pregunta en la visita:</b> {c.ask}</div>}
           </div>
         );

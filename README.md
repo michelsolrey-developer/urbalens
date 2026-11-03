@@ -2,31 +2,55 @@
 
 Conoce dónde vas a vivir y encuentra tu lugar ideal. Información pública de barrios, edificios y pisos de Barcelona, ordenada y explicada, con la fuente de cada dato.
 
-**Stack:** Next.js 16 (App Router) en Vercel · Supabase (Postgres + PostGIS, Auth, RLS) · Anthropic (lector de actas).
+**Stack:** Next.js 16 (App Router) en Vercel · Supabase (Postgres + PostGIS, Auth, RLS) · Anthropic (lector de documentos).
 
-## Qué hace esta versión
+## Rutas
 
 | Ruta | Qué es |
 |---|---|
 | `/` | Portada y buscador: dirección o referencia catastral → informe |
-| `/informe/[id]` | Informe: edificio, coste a 10 años, alrededor, lector de actas, terreno |
+| `/informe/[id]` | Informe: edificio, coste, alrededor, documentos, terreno, entorno, mercado, historia, consultas oficiales |
 | `/explorar` | Encuentra tu zona según prioridades y presupuesto |
 | `/alquiler` | ¿Es legal este alquiler? (zona tensionada, temporada, gran tenedor) |
-| `/login` | Entrada con enlace mágico (Supabase Auth) |
-| `/agencias` | Presentación del canal B2B |
+| `/fuentes` | Estado de cada fuente: última carga, registros y errores |
+| `/login` · `/agencias` | Enlace mágico · canal B2B |
 | `POST /api/reports` | Genera y guarda un informe |
-| `POST /api/reports/[id]/actas` | Extrae obras, derramas y deudas de unas actas (requiere sesión) |
-| `GET /api/cron/ingest` | Ingesta semanal de Open Data BCN (Vercel Cron, protegido con `CRON_SECRET`) |
+| `POST /api/reports/[id]/actas` | Lector de actas (requiere sesión) |
+| `POST /api/reports/[id]/documents` | Lector de ITE, nota simple, IBI, deudas, cédula y certificado energético (requiere sesión) |
+| `GET /api/cron/ingest?group=…` | Ingestas programadas (Vercel Cron, `Bearer CRON_SECRET`); `?only=id1,id2` lanza fuentes concretas |
 
-## Cómo se genera un informe
+## Fuentes conectadas
 
-1. **Identificar el inmueble.** Dirección → coordenadas (Nominatim) → parcela catastral (`Consulta_RCCOOR`) → inmuebles de la parcela (`Consulta_DNPRC`) → piso por planta y puerta. Con referencia catastral se va directo.
-2. **Edificio.** Pisos turísticos y locales en planta baja (tablas ingeridas de Open Data BCN, consulta espacial con PostGIS), fecha de ITE (Decret 67/2015 + año de Catastro), superficie del anuncio frente a Catastro, uso catastral y catálogo de patrimonio (WMS del AMB).
-3. **Riesgos.** Zona inundable (WMS del SNCZI) y sismicidad (NCSE-02).
-4. **Alrededor.** Eventos a 500 m de la tabla `urban_events` (planeamiento, licitaciones, licencias).
-5. **Coste.** ITP, gastos de compra, IBI al 0,66%, comunidad, energía y derramas, con supuestos explícitos.
+Formatos y nombres verificados contra los servicios reales el 3/11/2026 desde Vercel (cdg1). Los tests usan esas respuestas.
 
-Cada fuente que falla queda como «Sin dato»: nunca rompe el informe. Las respuestas de Catastro y del geocodificador se guardan en `source_cache`.
+**En vivo, en cada informe** (`src/lib/sources/`, con caché en `source_cache`):
+
+| Fuente | Qué aporta | Módulo |
+|---|---|---|
+| Catastro OVC | Inmueble, plantas, puertas, superficie, año, coordenadas | `catastro.ts` |
+| Catastro INSPIRE (WFS) | Plantas sobre y bajo rasante, uso y superficie del edificio | `catastro-inspire.ts` |
+| ICAEN · certificados energéticos (SODA `j6ii-t3w2`) | Letra y consumo del piso y del edificio; código del informe ITE | `cee.ts` |
+| Registre de Turisme (SODA `t2h3-cgys`) | Pisos turísticos por referencia catastral (sin datos personales) | `turisme.ts` |
+| SNCZI (WMS) | Inundación fluvial T10/T100/T500 y marina T100/T500 | `wms.ts` |
+| ICGC (WMS) | Riesgos geológicos (`G6MP_PA`) y ortofotos 1945–hoy | `wms.ts` |
+| AMB refundido (WMS) | Calificación urbanística (`QU_Trames`) y expedientes de planeamiento con ficha municipal (`Expedients_Linies`) | `wms.ts` |
+| XVPCA (SODA `tasf-thgu`) | NO₂ y PM10 de la estación más cercana, 30 días | `air.ts` |
+| Mossos (SODA `qnyt-emjc`) | Hechos penales por área policial (= distrito) | `crime.ts` |
+| Incasòl (SODA `qww9-bvhh`) | Alquiler medio de contratos nuevos | `market.ts` |
+| Generalitat (SODA `fftm-v9b6`) | Zona de mercado residencial tensionado | `market.ts` |
+| ESIOS · PVPC | Precio de la electricidad €/kWh | `pvpc.ts` |
+| AEMET (clave `AEMET_API_KEY`) | Normales climatológicas | `aemet.ts` |
+
+**Ingestas programadas** (`src/lib/ingest/`, estado en `source_status` y en `/fuentes`):
+
+| Grupo | Fuentes |
+|---|---|
+| `diario` | Bicing (GBFS), obras de la Generalitat y el Ajuntament (SODA `ybgg-dgi6`), PLACSP (ATOM), BOE (API sumario), DOGC (SODA `n6hn-rmy7`), ayudas BDNS, obras municipales (`obres`) |
+| `semanal-a` | Pisos turísticos, locales en planta baja, renta por barrio, precio de segunda mano por barrio |
+| `semanal-b` | ZBE (GPKG), densidad de pisos turísticos por manzana (GPKG), ruido por tramo (GPKG), sensores de ruido, equipamientos municipales, estaciones de transporte |
+| `semanal-c` | OpenStreetMap (Overpass) y TMB (clave `TMB_APP_ID`/`TMB_APP_KEY`) |
+
+**Solo enlace** (sin acceso abierto automatizable): cédula de habitabilidad, valor de referencia, nota simple, información urbanística de Barcelona, RPUCat, MUC, índice de referencia del alquiler, SERPAVI, Notariado, PRTR, CSN radón, EGMS.
 
 ## Puesta en marcha
 
@@ -34,21 +58,15 @@ Cada fuente que falla queda como «Sin dato»: nunca rompe el informe. Las respu
 cp .env.example .env.local   # rellena las claves
 npm install
 npm run dev
-npm test                     # tests de cálculos y conectores
+npm test                     # 52 tests: cálculos, conectores y parsers con respuestas reales
 ```
 
-Base de datos: las migraciones están en `supabase/migrations` (ya aplicadas al proyecto `urbalens`). Los barrios de ejemplo están en `supabase/seed/neighborhoods.sql`.
+Migraciones en `supabase/migrations` (aplicadas al proyecto `urbalens`).
 
-Primera carga de datos de referencia (tras desplegar):
+## Pendiente de verificar
 
-```bash
-SITE=https://urbalens.com CRON_SECRET=xxx npm run ingest
-```
-
-## Pendiente de verificar antes de producción
-
-- Nombres de capa de los WMS (`src/lib/sources/wms.ts`): confirmar con `GetCapabilities`.
-- Columnas de los CSV de Open Data BCN (`src/lib/sources/bcn-opendata.ts`): el mapeo detecta columnas por patrón; revisar el resultado de la primera ingesta.
-- Barrios e índice de alquiler: hoy son ilustrativos (`metrics_source = 'ilustrativo'`); sustituir por ruido, pisos turísticos, equipamientos, fianzas del Incasòl e índice oficial.
-- Geocodificación: Nominatim sirve para el MVP; para volumen, cambiar a un geocodificador propio o al del ICGC.
-- Pagos (Stripe), PDF del informe y plataforma B2B: siguientes iteraciones.
+- Open Data BCN devolvía 500/502 durante la conexión: las columnas del ruido por tramo, densidad HUT por manzana, equipamientos, transportes, obras, renta y segunda mano se detectan por patrón. La primera ingesta deja las columnas reales en `/fuentes`; revisar y ajustar si alguna queda en 0.
+- AEMET: el mapeo de campos de normales se valida al añadir la clave.
+- Catálogo de patrimonio del AMB (`Catàleg_Trames`) no devolvió elementos en edificios catalogados conocidos: el informe enlaza a la consulta municipal en lugar de afirmar nada.
+- Potencial solar (IGN) y zonas inundables de la ACA: no se localizó un servicio público estable; quedan fuera.
+- Barrios del explorador e índice de alquiler por barrio: siguen siendo ilustrativos.

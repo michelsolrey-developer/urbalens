@@ -2,19 +2,27 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getByRef, getCoordsByRef, getParcelAt, pickUnit, normalizeRc, RC_REGEX, type CatastroUnit } from "@/lib/sources/catastro";
 import { geocode, splitFloorDoor } from "@/lib/sources/geocode";
-import { wmsFeatureInfo, WMS } from "@/lib/sources/wms";
+import { floodAt, geoRiskAt, orthoUrl, ORTO_YEARS, plansAt, zoningAt } from "@/lib/sources/wms";
 import { SourceError } from "@/lib/sources/http";
 import { normFloor } from "@/lib/sources/bcn-opendata";
+import { buildingRatings, certificatesForParcel, pickUnitCertificate, type CeeRecord } from "@/lib/sources/cee";
+import { tourismForParcel, isActive } from "@/lib/sources/turisme";
+import { getInspireBuilding, USE_LABEL, type InspireBuilding } from "@/lib/sources/catastro-inspire";
+import { airNear, AIR_GUIDES } from "@/lib/sources/air";
+import { crimeForDistrict } from "@/lib/sources/crime";
+import { pvpcEurKwh } from "@/lib/sources/pvpc";
+import { rentBarcelona, housingAreas } from "@/lib/sources/market";
+import { climateNormals } from "@/lib/sources/aemet";
 import { iteCheck } from "./ite";
 import { computeCost } from "./cost";
 import { summarize } from "./summary";
-import type { Check, ReportInput, ReportSections } from "./types";
+import type { Check, FutureItem, Link, Metric, Nearby, ReportInput, ReportSections } from "./types";
 
 export type ResolvedProperty = {
   ref: string;            // 20 si se identificó el piso, 14 si solo el edificio
   parcelRef: string;
   address: string;
-  lat: number;
+  lat: number;            // centro de la parcela según Catastro (o geocodificador si falla)
   lon: number;
   unit: CatastroUnit | null;
   units: CatastroUnit[];  // todos los inmuebles de la parcela (para elegir piso)
@@ -36,27 +44,56 @@ export async function resolveProperty(input: ReportInput): Promise<ResolvedPrope
   const { parcelRef, address } = await getParcelAt(g.lat, g.lon);
   const parcel = await getByRef(parcelRef);
   const unit = pickUnit(parcel.units, floor, door);
-  return { ref: unit?.ref ?? parcelRef, parcelRef, address: address ?? g.label, lat: g.lat, lon: g.lon, unit, units: parcel.units };
+  // El geocodificador cae en la calle; para las capas por parcela usamos el centro catastral.
+  const centre = await getCoordsByRef(parcelRef).catch(() => ({ lat: g.lat, lon: g.lon }));
+  return { ref: unit?.ref ?? parcelRef, parcelRef, address: address ?? g.label, lat: centre.lat, lon: centre.lon, unit, units: parcel.units };
 }
 
-const NIGHTLIFE = /\bbars?\b|restaura|karaoke/i;
+/** Ejecuta una fuente sin dejar que su fallo rompa el informe, y anota si respondió. */
+function tracker() {
+  const used: { source: string; ok: boolean }[] = [];
+  async function run<T>(source: string, fn: () => Promise<T>): Promise<T | null> {
+    try {
+      const v = await fn();
+      used.push({ source, ok: true });
+      return v;
+    } catch {
+      used.push({ source, ok: false });
+      return null;
+    }
+  }
+  return { used, run };
+}
+type Run = ReturnType<typeof tracker>["run"];
 
-async function buildingChecks(p: ResolvedProperty, input: ReportInput): Promise<Check[]> {
+const NIGHTLIFE = /\bbars?\b|restaura|karaoke/i;
+const RATING_LEVEL: Record<string, Check["level"]> = { A: "green", B: "green", C: "green", D: "amber", E: "amber", F: "red", G: "red" };
+
+/* ------------------------------ 01 · Edificio ------------------------------ */
+
+async function buildingChecks(p: ResolvedProperty, input: ReportInput, run: Run, ctx: { cee: CeeRecord[] | null; inspire: InspireBuilding | null }): Promise<Check[]> {
   const db = createAdminClient();
   const checks: Check[] = [];
-  const year = p.unit?.yearBuilt ?? p.units.find((u) => u.yearBuilt)?.yearBuilt;
+  const inspireYear = ctx.inspire?.built ? Number(ctx.inspire.built.slice(0, 4)) : undefined;
+  const year = p.unit?.yearBuilt ?? p.units.find((u) => u.yearBuilt)?.yearBuilt ?? inspireYear;
 
-  // Pisos turísticos en el mismo edificio (≈ 20 m del centro de parcela)
-  const { count: hutTotal } = await db.from("tourist_flats").select("id", { count: "exact", head: true });
-  if (!hutTotal) {
-    checks.push({ id: "huts", title: "Pisos turísticos en el edificio", level: "unknown", detail: "Datos aún no cargados (ejecuta la ingesta).", source: "Open Data BCN" });
-  } else {
-    const { data: huts } = await db.rpc("tourist_flats_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 20 });
-    const list = (huts ?? []) as { floor: string | null; door: string | null }[];
-    const n = list.length;
+  // Pisos turísticos: censo municipal + Registre de Turisme de Catalunya
+  const [huts, registry] = await Promise.all([
+    run("Open Data BCN · habitatges d'ús turístic", async () => {
+      const { count } = await db.from("tourist_flats").select("id", { count: "exact", head: true });
+      if (!count) throw new Error("sin datos");
+      const { data } = await db.rpc("tourist_flats_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 25 });
+      return (data ?? []) as { floor: string | null; door: string | null }[];
+    }),
+    run("Registre de Turisme de Catalunya", () => tourismForParcel(p.parcelRef)),
+  ]);
+  if (huts) {
+    const regHuts = (registry ?? []).filter((e) => /habitatges d.ús turístic/i.test(e.type ?? "") && isActive(e));
+    const n = Math.max(huts.length, regHuts.length);
+    const same = (f?: string | null, d?: string | null) => !!p.unit && !!normFloor(p.unit.floor) && normFloor(f) === normFloor(p.unit.floor) && normFloor(d) === normFloor(p.unit.door);
+    const thisOne = huts.some((h) => same(h.floor, h.door)) || regHuts.some((h) => same(h.floor, h.door));
+    const floors = [...new Set(huts.map((h) => h.floor).filter(Boolean))].sort();
     const units = p.units.length || undefined;
-    const thisOne = !!p.unit && !!normFloor(p.unit.floor) && list.some((h) => normFloor(h.floor) === normFloor(p.unit!.floor) && normFloor(h.door) === normFloor(p.unit!.door));
-    const floors = [...new Set(list.map((h) => h.floor).filter(Boolean))].sort();
     checks.push({
       id: "huts",
       title: "Pisos turísticos en el edificio",
@@ -64,21 +101,22 @@ async function buildingChecks(p: ResolvedProperty, input: ReportInput): Promise<
       detail: thisOne
         ? "Este piso consta con licencia de vivienda de uso turístico."
         : n ? `${n} vivienda(s) de uso turístico con licencia${units ? ` en un edificio de ${units} inmuebles` : ""}${floors.length ? ` (planta ${floors.join(", ")})` : ""}.` : "Ninguna vivienda turística con licencia en el edificio.",
-      source: "Open Data BCN · habitatges d'ús turístic",
+      source: registry ? "Open Data BCN · Registre de Turisme de Catalunya" : "Open Data BCN · habitatges d'ús turístic",
       ask: thisOne ? "Pregunta si la licencia se transmite con la compra y si está al día." : n ? "¿Ha habido quejas en la comunidad? ¿Hay acuerdos de la junta sobre pisos turísticos?" : undefined,
     });
+  } else {
+    checks.push({ id: "huts", title: "Pisos turísticos en el edificio", level: "unknown", detail: "Datos aún no cargados.", source: "Open Data BCN" });
   }
 
-  // Locales en planta baja: cruce exacto por parcela catastral; si no hay, por proximidad.
-  const { count: premTotal } = await db.from("ground_floor_premises").select("id", { count: "exact", head: true });
-  if (premTotal) {
+  // Locales en planta baja: cruce exacto por parcela; si no hay, por proximidad
+  const prem = await run("Open Data BCN · cens de locals en planta baixa", async () => {
     type Prem = { activity: string | null; activity_group: string | null; nightlife?: boolean; vacant?: boolean };
     const { data: inParcel } = await db.rpc("premises_in_parcel", { p_parcel_ref: p.parcelRef });
-    let prem = (inParcel ?? []) as Prem[];
-    if (!prem.length) {
-      const { data: near } = await db.rpc("premises_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 15 });
-      prem = (near ?? []) as Prem[];
-    }
+    let list = (inParcel ?? []) as Prem[];
+    if (!list.length) list = ((await db.rpc("premises_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 15 })).data ?? []) as Prem[];
+    return list;
+  });
+  if (prem) {
     const active = prem.filter((x) => !x.vacant);
     const night = active.filter((x) => x.nightlife || /musical|discoteca|pub\b|actuaci/i.test(x.activity ?? ""));
     const food = active.filter((x) => !night.includes(x) && NIGHTLIFE.test(x.activity ?? ""));
@@ -96,7 +134,41 @@ async function buildingChecks(p: ResolvedProperty, input: ReportInput): Promise<
     });
   }
 
-  checks.push(iteCheck(year));
+  // Inspección técnica (ITE) + lo que declaran los certificadores
+  const ite = iteCheck(year);
+  // Los certificadores anotan el código del informe ITE registrado del edificio.
+  const iteCodes = [...new Set((ctx.cee ?? []).map((c) => c.iteReport).filter((v): v is string => !!v && /^[A-Z0-9]{6,}$/i.test(v) && !/^0+X+$|^X+$|^0+$/i.test(v)))];
+  if (iteCodes.length && ite.level !== "unknown") {
+    ite.detail += ` Consta un informe ITE registrado (código ${iteCodes[0]}) en los certificados energéticos del edificio.`;
+    ite.ask = "Pide el informe ITE con ese código y la lista de deficiencias y plazos.";
+  }
+  checks.push(ite);
+
+  // Certificado energético
+  if (ctx.cee) {
+    const mine = pickUnitCertificate(ctx.cee, p.unit?.floor ?? input.floor, p.unit?.door ?? input.door);
+    const dist = buildingRatings(ctx.cee);
+    const distText = Object.entries(dist).sort().map(([k, v]) => `${v} ${k}`).join(", ");
+    if (mine?.rating) {
+      checks.push({
+        id: "cee",
+        title: "Certificado energético",
+        level: RATING_LEVEL[mine.rating] ?? "unknown",
+        detail: `Letra ${mine.rating} (${mine.primaryKwhM2 ?? "—"} kWh/m²·año de energía primaria no renovable), registrado el ${mine.date}.${distText ? ` En el edificio: ${distText}.` : ""}`,
+        source: "ICAEN · Dades Obertes de Catalunya",
+        ask: RATING_LEVEL[mine.rating] !== "green" ? "Pregunta por ventanas, aislamiento y sistema de calefacción: es lo que más mueve la letra." : undefined,
+      });
+    } else {
+      checks.push({
+        id: "cee",
+        title: "Certificado energético",
+        level: "unknown",
+        detail: ctx.cee.length ? `No hay certificado registrado para este piso. En el edificio hay ${ctx.cee.length} (${distText}).` : "No hay certificados registrados en el edificio.",
+        source: "ICAEN · Dades Obertes de Catalunya",
+        ask: "El certificado es obligatorio para vender o alquilar: pide la etiqueta y el número de registro.",
+      });
+    }
+  }
 
   // Superficie: Catastro (construida) frente al anuncio
   const built = p.unit?.builtM2;
@@ -118,42 +190,207 @@ async function buildingChecks(p: ResolvedProperty, input: ReportInput): Promise<
     checks.push({ id: "uso", title: "Uso catastral", level: "red", detail: `El Catastro lo registra como «${p.unit.use}», no como vivienda.`, source: "Catastro", ask: "Pregunta en el Ayuntamiento si tiene licencia de primera ocupación como vivienda." });
   }
 
-  checks.push({ id: "cedula", title: "Cédula de habitabilidad", level: "unknown", detail: "Compruébala con la referencia catastral en el buscador de la Agència de l'Habitatge o sube la cédula.", source: "Agència de l'Habitatge de Catalunya" });
-
-  // Catálogo de patrimonio (AMB)
-  try {
-    const info = await wmsFeatureInfo({ source: "amb-patrimoni", ...WMS.patrimonioAmb, lat: p.lat, lon: p.lon });
-    checks.push({ id: "patrimonio", title: "Edificio catalogado", level: info ? "amber" : "green", detail: info ? "La parcela aparece en el catálogo de patrimonio: limita obras en fachada y elementos protegidos." : "No aparece en el catálogo de patrimonio.", source: "Catálogo de patrimonio · AMB" });
-  } catch {
-    checks.push({ id: "patrimonio", title: "Edificio catalogado", level: "unknown", detail: "Servicio no disponible ahora.", source: "Catálogo de patrimonio · AMB" });
+  // Edificio según Catastro INSPIRE
+  if (ctx.inspire) {
+    const b = ctx.inspire;
+    const parts = [
+      b.floorsAbove != null ? `${b.floorsAbove} plantas sobre rasante` : null,
+      b.floorsBelow ? `${b.floorsBelow} bajo rasante` : null,
+      b.grossM2 ? `${b.grossM2.toLocaleString("es-ES")} m² construidos en total` : null,
+      b.use ? `uso principal ${USE_LABEL[b.use] ?? b.use}` : null,
+    ].filter(Boolean);
+    if (parts.length) checks.push({ id: "inspire", title: "El edificio en Catastro", level: "green", detail: `${parts.join(", ")}.`, source: "Catastro INSPIRE · edificios" });
   }
+
+  // Calificación urbanística de la parcela
+  const zoning = await run("AMB · refós de planejament (qualificacions)", () => zoningAt(p.lat, p.lon));
+  if (zoning) {
+    const main = zoning.find((z) => !z.system) ?? zoning[0];
+    const systems = zoning.filter((z) => z.system && !/viari/i.test(z.description));
+    if (main) {
+      checks.push({
+        id: "calificacion",
+        title: "Calificación urbanística",
+        level: systems.length || main.system ? "red" : "green",
+        detail: main.system
+          ? `La parcela está calificada como sistema (${main.code}, ${main.description}): suelo destinado a uso público, posible afectación.`
+          : `Clave ${main.code}: ${main.description}.${systems.length ? ` Parte de la parcela está afectada por ${systems.map((s) => `${s.code} (${s.description})`).join(", ")}.` : ""}`,
+        source: "AMB · refós del planejament metropolità",
+        ask: systems.length || main.system ? "Pide un certificado de compatibilidad urbanística: una afectación puede implicar expropiación." : undefined,
+      });
+    }
+  }
+
+  checks.push({ id: "cedula", title: "Cédula de habitabilidad", level: "unknown", detail: "Pide la cédula vigente o compruébala con la referencia catastral en la Agència de l'Habitatge.", source: "Agència de l'Habitatge de Catalunya", url: "https://habitatge.gencat.cat/ca/ambits/rehabilitacio/requisits-dels-habitatges/cedula-dhabitabilitat/" });
+  checks.push({ id: "patrimonio", title: "Protección patrimonial", level: "unknown", detail: "Consulta si el edificio está en el catálogo de patrimonio: limita obras en fachada y elementos protegidos.", source: "Ajuntament de Barcelona · informació urbanística", url: "https://ajuntament.barcelona.cat/informaciourbanistica/cerca/ca/" });
   return checks;
 }
 
-async function riskChecks(p: ResolvedProperty): Promise<Check[]> {
+/* ------------------------------ 05 · Terreno ------------------------------ */
+
+async function riskChecks(p: ResolvedProperty, run: Run): Promise<Check[]> {
   const out: Check[] = [];
-  try {
-    const info = await wmsFeatureInfo({ source: "snczi", ...WMS.inundacionEstatal, lat: p.lat, lon: p.lon });
-    out.push({ id: "inundacion", title: "Zona inundable", level: info ? "red" : "green", detail: info ? "La parcela está en una zona inundable cartografiada." : "Fuera de las zonas inundables cartografiadas.", source: "SNCZI · MITECO / IGN" });
-  } catch {
-    out.push({ id: "inundacion", title: "Zona inundable", level: "unknown", detail: "Servicio no disponible ahora.", source: "SNCZI · MITECO / IGN" });
+  const [flood, geo] = await Promise.all([run("SNCZI · MITECO / IGN", () => floodAt(p.lat, p.lon)), run("ICGC · riscos geològics", () => geoRiskAt(p.lat, p.lon))]);
+  if (flood) {
+    const high = flood.fluvialT10 || flood.fluvialT100;
+    const any = high || flood.fluvialT500 || flood.marineT100 || flood.marineT500;
+    out.push({
+      id: "inundacion",
+      title: "Zona inundable",
+      level: high ? "red" : any ? "amber" : "green",
+      detail: high
+        ? `Dentro de la zona inundable fluvial de ${flood.fluvialT10 ? "10" : "100"} años de periodo de retorno.`
+        : any ? `Dentro de zona inundable ${flood.fluvialT500 ? "fluvial de 500 años" : "por el mar"} (baja probabilidad).` : "Fuera de las zonas inundables cartografiadas (fluviales y marinas).",
+      source: "SNCZI · MITECO / IGN",
+      ask: any ? "Pregunta al seguro por la prima y si ha habido entradas de agua en garaje o bajos." : undefined,
+    });
+  } else out.push({ id: "inundacion", title: "Zona inundable", level: "unknown", detail: "Servicio no disponible ahora.", source: "SNCZI · MITECO / IGN" });
+
+  if (geo) {
+    const none = /NO_OBS/i.test(geo.code) || /no observada/i.test(geo.description);
+    out.push({ id: "geologico", title: "Riesgos geológicos", level: none ? "green" : "amber", detail: none ? "Sin peligrosidad geológica observada (desprendimientos, deslizamientos, hundimientos)." : `${geo.description}.`, source: "ICGC · Mapa de prevenció de riscos geològics" });
   }
   out.push({ id: "sismo", title: "Peligrosidad sísmica", level: "green", detail: "Barcelona: aceleración sísmica básica 0,04 g (baja).", source: "Norma NCSE-02" });
+  out.push({ id: "radon", title: "Radón", level: "unknown", detail: "Dato municipal: consulta la zona en el mapa del potencial de radón del CSN y el anejo del CTE DB-HS6.", source: "Consejo de Seguridad Nuclear", url: "https://www.csn.es/mapa-del-potencial-de-radon-en-espana" });
+  out.push({ id: "terreno", title: "Movimiento del terreno", level: "unknown", detail: "Desplazamientos del suelo medidos por satélite (Sentinel-1). Consulta el punto en el visor europeo.", source: "Copernicus · EGMS", url: "https://egms.land.copernicus.eu/" });
   return out;
 }
 
-async function futureEvents(p: ResolvedProperty): Promise<ReportSections["futuro"]> {
+/* --------------------------- 06 · Entorno y cerca --------------------------- */
+
+const POI_LABEL: Record<string, string> = {
+  metro: "Metro", tren: "Tren", tranvia: "Tranvía", bicing: "Bicing", escuela: "Escuela", escuela_infantil: "Escuela infantil",
+  centro_salud: "Centro de salud", hospital: "Hospital", farmacia: "Farmacia", mercado: "Mercado", supermercado: "Supermercado",
+  parque: "Parque", biblioteca: "Biblioteca", polideportivo: "Polideportivo",
+};
+
+async function environment(p: ResolvedProperty, district: string | null, run: Run): Promise<{ checks: Check[]; nearby: Nearby[] }> {
   const db = createAdminClient();
-  const { data } = await db.rpc("events_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 500 });
-  return (data ?? []).map((e: { title: string; description: string | null; event_date: string | null; url: string | null; source: string; distance_m: number }) => ({
-    title: e.title, detail: e.description ?? "", date: e.event_date, url: e.url, source: e.source, distanceM: Math.round(e.distance_m),
-  }));
+  const checks: Check[] = [];
+  const [noise, air, crime, zones, pois, climate] = await Promise.all([
+    run("Open Data BCN · mapa estratègic de soroll", async () => {
+      const { data } = await db.rpc("noise_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 40 });
+      return (data ?? []) as { lden: number | null; ln: number | null; distance_m: number }[];
+    }),
+    run("XVPCA · qualitat de l'aire", () => airNear(p.lat, p.lon)),
+    district ? run("Mossos d'Esquadra · fets penals", () => crimeForDistrict(district)) : Promise.resolve(null),
+    run("Open Data BCN · ZBE y densitat HUT", async () => ((await db.rpc("zones_at", { p_lat: p.lat, p_lon: p.lon })).data ?? []) as { kind: string; name: string | null; props: Record<string, unknown> }[]),
+    run("OpenStreetMap · Bicing · TMB", async () => ((await db.rpc("pois_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 800 })).data ?? []) as { kind: string; name: string; distance_m: number }[]),
+    run("AEMET OpenData", () => climateNormals()),
+  ]);
+
+  if (noise?.length) {
+    const lden = Math.max(...noise.map((n) => Number(n.lden ?? 0)));
+    const ln = Math.max(...noise.map((n) => Number(n.ln ?? 0)));
+    checks.push({
+      id: "ruido", title: "Ruido en la calle",
+      level: lden >= 65 || ln >= 55 ? "red" : lden >= 55 || ln >= 45 ? "amber" : "green",
+      detail: `Lden ${Math.round(lden)} dB${ln ? `, noche ${Math.round(ln)} dB` : ""} en el tramo de calle más cercano. La OMS recomienda menos de 53 dB (Lden) y 45 dB de noche por tráfico.`,
+      source: "Ajuntament de Barcelona · Mapa estratègic de soroll",
+      ask: lden >= 55 ? "Pregunta por la orientación de los dormitorios y el tipo de ventanas." : undefined,
+    });
+  }
+  if (air) {
+    const no2 = air.no2 ?? 0, pm = air.pm10 ?? 0;
+    checks.push({
+      id: "aire", title: "Calidad del aire",
+      level: no2 > AIR_GUIDES.no2.eu || pm > AIR_GUIDES.pm10.eu ? "red" : no2 > AIR_GUIDES.no2.who * 2 || pm > AIR_GUIDES.pm10.who * 2 ? "amber" : "green",
+      detail: `Estación ${air.station} (a ${(air.distanceM / 1000).toFixed(1)} km). Media de ${air.days} días: NO₂ ${air.no2 ?? "—"} µg/m³, PM10 ${air.pm10 ?? "—"} µg/m³. Guía OMS anual: 10 y 15; límite UE: 40.`,
+      source: "Generalitat · XVPCA",
+    });
+  }
+  if (crime) {
+    const trend = crime.prevKnown ? Math.round(((crime.known - crime.prevKnown) / crime.prevKnown) * 100) : null;
+    checks.push({
+      id: "seguridad", title: "Seguridad del distrito",
+      level: crime.rank <= 2 ? "amber" : "green",
+      detail: `${crime.known.toLocaleString("es-ES")} hechos penales conocidos en ${crime.year} en el área policial de ${district}${trend != null ? ` (${trend >= 0 ? "+" : ""}${trend}% respecto a ${crime.prevYear})` : ""}. Es el ${crime.rank}.º de ${crime.of} distritos por volumen. Dato de distrito, no de calle.`,
+      source: "Mossos d'Esquadra · Dades Obertes",
+    });
+  }
+  for (const z of zones ?? []) {
+    if (z.kind === "zbe") checks.push({ id: "zbe", title: "Zona de Bajas Emisiones", level: "green", detail: "Dentro de la ZBE Rondes: los vehículos sin etiqueta ambiental no pueden circular los días laborables de 7 a 20 h.", source: "Ajuntament de Barcelona · ZBE" });
+    if (z.kind === "hut_density") {
+      const pct = Number(Object.entries(z.props).find(([k]) => /perc|pct|%|densitat/i.test(k))?.[1]);
+      if (Number.isFinite(pct)) checks.push({ id: "huts-manzana", title: "Pisos turísticos en la manzana", level: pct >= 10 ? "red" : pct >= 4 ? "amber" : "green", detail: `${pct.toFixed(1)}% de las viviendas de la manzana son de uso turístico (estudio municipal).`, source: "Open Data BCN · densitat d'HUTs per illa" });
+    }
+  }
+  if (climate) checks.push({ id: "clima", title: "Clima", level: "green", detail: `Temperatura media ${climate.tempAvg} °C; máximas de agosto ${climate.tempMaxSummer} °C; ${climate.rainMm} mm de lluvia al año (normales 1991-2020).`, source: "AEMET OpenData" });
+
+  const nearest = new Map<string, Nearby>();
+  for (const x of pois ?? []) if (!nearest.has(x.kind) && POI_LABEL[x.kind]) nearest.set(x.kind, { kind: x.kind, label: POI_LABEL[x.kind], name: x.name, distanceM: Math.round(x.distance_m) });
+  const order = Object.keys(POI_LABEL);
+  return { checks, nearby: [...nearest.values()].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)) };
 }
+
+/* ------------------------- 03 · Lo que va a pasar ------------------------- */
+
+async function futureEvents(p: ResolvedProperty, district: string | null, run: Run): Promise<FutureItem[]> {
+  const db = createAdminClient();
+  const [near, inDistrict, plans] = await Promise.all([
+    run("Eventos urbanos (500 m)", async () => ((await db.rpc("events_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 500 })).data ?? []) as { title: string; description: string | null; event_date: string | null; url: string | null; source: string; distance_m: number }[]),
+    district ? run("Licitaciones y boletines", async () => ((await db.rpc("events_in_district", { p_district: district, p_limit: 12 })).data ?? []) as { title: string; description: string | null; event_date: string | null; url: string | null; source: string; amount_eur: number | null; scope: string }[]) : Promise.resolve(null),
+    run("AMB · expedients del refós", () => plansAt(p.lat, p.lon)),
+  ]);
+  const cutoff = new Date().getFullYear() - 12;
+  const out: FutureItem[] = [];
+  for (const pl of (plans ?? []).filter((x) => Number((x.approved ?? x.published ?? "0").slice(0, 4)) >= cutoff).slice(0, 6)) {
+    out.push({ title: pl.name, detail: `Planeamiento aprobado${pl.approved ? ` el ${pl.approved}` : ""} que afecta a la parcela`, date: pl.approved, url: pl.url, source: "AMB · refós del planejament", distanceM: 0, scope: "parcela" });
+  }
+  for (const e of near ?? []) out.push({ title: e.title, detail: e.description ?? "", date: e.event_date, url: e.url, source: e.source, distanceM: Math.round(e.distance_m), scope: "punto" });
+  for (const e of inDistrict ?? []) out.push({ title: e.title, detail: e.description ?? "", date: e.event_date, url: e.url, source: e.source, distanceM: null, scope: e.scope as FutureItem["scope"], amountEur: e.amount_eur });
+  return out;
+}
+
+/* ------------------------------ Mercado y coste ------------------------------ */
+
+async function market(run: Run, barri: { code: string | null; name: string | null }): Promise<{ metrics: Metric[]; eurPerKwh?: number }> {
+  const db = createAdminClient();
+  const [rent, areas, pvpc, stats] = await Promise.all([
+    run("Incasòl · fiances de lloguer", () => rentBarcelona()),
+    run("Generalitat · àrees de política d'habitatge", () => housingAreas()),
+    run("Red Eléctrica · PVPC", () => pvpcEurKwh()),
+    barri.code ? run("Open Data BCN · estadístiques per barri", async () => ((await db.from("barri_stats").select("dataset, period, value, unit, source").eq("barri_code", String(Number(barri.code) || barri.code)).order("period", { ascending: false })).data ?? [])) : Promise.resolve(null),
+  ]);
+  const m: Metric[] = [];
+  const stat = (dataset: string) => (stats ?? []).find((s) => s.dataset === dataset);
+  const price2 = stat("habitatges-2na-ma"), income = stat("renda-disponible-llars-bcn");
+  if (price2) m.push({ label: `Precio de la vivienda de segunda mano · ${barri.name}`, value: `${Math.round(Number(price2.value)).toLocaleString("es-ES")} ${price2.unit ?? "€"}`, source: price2.source, note: `Periodo ${price2.period}.` });
+  if (income) m.push({ label: `Renta disponible de los hogares · ${barri.name}`, value: `${Math.round(Number(income.value)).toLocaleString("es-ES")} ${income.unit ?? "€"}`, source: income.source, note: `Periodo ${income.period}.` });
+  if (rent) {
+    const ch = rent.prev ? Math.round(((rent.eur - rent.prev.eur) / rent.prev.eur) * 100) : null;
+    m.push({ label: "Alquiler medio de los contratos nuevos (Barcelona)", value: `${Math.round(rent.eur).toLocaleString("es-ES")} €/mes`, source: "Incasòl · fianzas depositadas", note: `${rent.period}${rent.contracts ? `, ${rent.contracts.toLocaleString("es-ES")} contratos` : ""}${ch != null ? `; ${ch >= 0 ? "+" : ""}${ch}% interanual` : ""}.` });
+  }
+  if (areas?.tensioned) m.push({ label: "Zona de mercado residencial tensionado", value: "Sí", source: "Generalitat · àrees de política d'habitatge", note: `${areas.tensioned}: el alquiler de vivienda habitual está limitado al índice de referencia.` });
+  if (pvpc) m.push({ label: "Precio de la electricidad (PVPC)", value: `${pvpc.eurKwh.toFixed(3).replace(".", ",")} €/kWh`, source: "Red Eléctrica · ESIOS", note: `Media del término de energía ${pvpc.from} a ${pvpc.to}, sin potencia ni impuestos.` });
+  return { metrics: m, eurPerKwh: pvpc?.eurKwh };
+}
+
+/* ------------------------------ Enlaces oficiales ------------------------------ */
+
+export function officialLinks(p: { parcelRef: string; ref: string }): Link[] {
+  const rc = p.ref.length >= 14 ? p.ref : p.parcelRef;
+  return [
+    { label: "Ficha del inmueble en la Sede del Catastro", url: `https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCListaBienes.aspx?rc1=${rc.slice(0, 7)}&rc2=${rc.slice(7, 14)}`, note: "Consulta descriptiva y gráfica, gratuita." },
+    { label: "Valor de referencia (base mínima del ITP)", url: "https://www1.sedecatastro.gob.es/Accesos/SECAccvr.aspx", note: "Requiere identificarse. Si supera el precio, el ITP se calcula sobre él." },
+    { label: "Nota simple del Registro de la Propiedad", url: "https://www.registradores.org/", note: "Titular, cargas e hipotecas. Unos 10 €." },
+    { label: "Información urbanística de Barcelona", url: "https://ajuntament.barcelona.cat/informaciourbanistica/cerca/ca/", note: "Planes en tramitación y fichas de planeamiento." },
+    { label: "Registro de Planeamiento Urbanístico de Cataluña", url: "https://dtes.gencat.cat/rpucportal/AppJava/cercaExpedient.do?reqCode=load", note: "Expedientes aprobados por la Generalitat." },
+    { label: "Mapa Urbanístico de Cataluña", url: "http://dtes.gencat.cat/muc-visor/AppJava/home.do", note: "Planeamiento vigente sintetizado." },
+    { label: "Índice de referencia del alquiler", url: "https://agenciahabitatge.gencat.cat/indexdelloguer/", note: "Precio de referencia por dirección y superficie." },
+    { label: "Sistema estatal de referencia del alquiler (SERPAVI)", url: "https://serpavi.mivau.gob.es/", note: "Índice estatal por sección censal." },
+    { label: "Portal Estadístico del Notariado", url: "https://penotariado.com/", note: "Precio medio de compraventas escrituradas por zona." },
+    { label: "Instalaciones industriales contaminantes (PRTR)", url: "https://prtr-es.es/", note: "Emisiones declaradas de industrias cercanas." },
+  ];
+}
+
+/* ------------------------------ Informe completo ------------------------------ */
 
 /** Crea y guarda un informe completo. Las fuentes que fallan quedan como «desconocido», nunca rompen el informe. */
 export async function createReport(input: ReportInput, userId: string | null) {
   const db = createAdminClient();
   const p = await resolveProperty(input);
+  const { used, run } = tracker();
 
   const { data: prop, error: propErr } = await db
     .from("properties")
@@ -176,13 +413,44 @@ export async function createReport(input: ReportInput, userId: string | null) {
     .single();
   if (propErr) throw new Error(propErr.message);
 
-  const [edificio, riesgos, futuro] = await Promise.all([buildingChecks(p, input), riskChecks(p), futureEvents(p)]);
-  const sections: ReportSections = { edificio, riesgos, futuro, mercado: [] };
+  const [zone, cee, inspire] = await Promise.all([
+    run("Barrio y distrito", async () => ((await db.rpc("barri_at", { p_lat: p.lat, p_lon: p.lon })).data?.[0] ?? null) as { barri: string; barri_code: string; district: string } | null),
+    run("ICAEN · certificats energètics", () => certificatesForParcel(p.parcelRef)),
+    run("Catastro INSPIRE", () => getInspireBuilding(p.parcelRef)),
+  ]);
+  const district = zone?.district ?? null;
+
+  const [edificio, riesgos, futuro, env, mk] = await Promise.all([
+    buildingChecks(p, input, run, { cee, inspire }),
+    riskChecks(p, run),
+    futureEvents(p, district, run),
+    environment(p, district, run),
+    market(run, { code: zone?.barri_code ?? null, name: zone?.barri ?? null }),
+  ]);
+
+  const { data: subs } = await db.from("subsidies").select("title, organ, published, url").order("published", { ascending: false }).limit(6);
+  const mine = cee ? pickUnitCertificate(cee, p.unit?.floor ?? input.floor, p.unit?.door ?? input.door) : null;
+  const kwh = mine?.primaryKwhM2 ?? undefined;
+
+  const sections: ReportSections = {
+    edificio,
+    riesgos,
+    futuro,
+    mercado: mk.metrics,
+    entorno: env.checks,
+    cerca: env.nearby,
+    historia: ORTO_YEARS.map((o) => ({ year: o.year, url: orthoUrl(o.layer, p.lat, p.lon) })),
+    consultas: officialLinks(p),
+    ayudas: (subs ?? []).map((s) => ({ title: s.title, organ: s.organ, date: s.published, url: s.url })),
+    energia: { eurPerKwh: mk.eurPerKwh, kwhPerM2Year: kwh, note: [kwh ? `Consumo del certificado energético del piso: ${kwh} kWh/m²·año.` : null, mk.eurPerKwh ? "Precio de la electricidad: PVPC medio de la última semana." : null].filter(Boolean).join(" ") || undefined },
+    zona: { barri: zone?.barri ?? null, district },
+    fuentes: used,
+  };
   const useful = p.unit?.builtM2 ? Math.round(p.unit.builtM2 * 0.85) : 70;
   if (input.kind === "compra" && input.price) {
-    sections.coste = computeCost({ price: input.price, usefulM2: useful });
+    sections.coste = computeCost({ price: input.price, usefulM2: useful, kwhPerM2Year: kwh, eurPerKwh: mk.eurPerKwh });
   }
-  const summary = summarize([...edificio, ...riesgos]);
+  const summary = summarize([...edificio, ...riesgos, ...env.checks]);
 
   const { data: rep, error } = await db
     .from("reports")

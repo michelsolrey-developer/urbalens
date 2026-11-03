@@ -8,13 +8,27 @@ export type Check = {
   source: string;
   /** Pregunta concreta para la visita o para el vendedor. */
   ask?: string;
+  url?: string;
 };
+
+export type FutureItem = { title: string; detail: string; date: string | null; url: string | null; source: string; distanceM: number | null; scope?: "punto" | "distrito" | "ciudad" | "parcela"; amountEur?: number | null };
+export type Metric = { label: string; value: string; source: string; note?: string };
+export type Nearby = { kind: string; label: string; name: string; distanceM: number };
+export type Link = { label: string; url: string; note: string };
 
 export type ReportSections = {
   edificio: Check[];
   riesgos: Check[];
-  futuro: { title: string; detail: string; date: string | null; url: string | null; source: string; distanceM: number }[];
-  mercado: { label: string; value: string; source: string }[];
+  futuro: FutureItem[];
+  mercado: Metric[];
+  entorno?: Check[];
+  cerca?: Nearby[];
+  historia?: { year: string; url: string }[];
+  consultas?: Link[];
+  ayudas?: { title: string; organ: string | null; date: string | null; url: string | null }[];
+  energia?: { eurPerKwh?: number; kwhPerM2Year?: number; note?: string };
+  zona?: { barri: string | null; district: string | null };
+  fuentes?: { source: string; ok: boolean }[];
   coste?: import("./cost").CostResult;
 };
 

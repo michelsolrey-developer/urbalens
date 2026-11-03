@@ -24,6 +24,31 @@ export async function fetchText(source: string, url: string, init: RequestInit &
   }
 }
 
+const RETRY = new Set([429, 502, 503, 504]);
+
+/** Para ingestas: reintenta con espera creciente cuando el servidor está saturado (Open Data BCN da 503). */
+export async function fetchRetry(source: string, url: string, init: RequestInit & { timeoutMs?: number; tries?: number } = {}): Promise<Response> {
+  const { timeoutMs = 60_000, tries = 4, ...rest } = init;
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { ...rest, signal: ctl.signal, cache: "no-store" });
+      if (res.ok) return res;
+      if (!RETRY.has(res.status)) throw new SourceError(source, `HTTP ${res.status} en ${url}`);
+      last = new SourceError(source, `HTTP ${res.status} en ${url}`);
+    } catch (e) {
+      last = e;
+      if (e instanceof SourceError && !/HTTP (429|50[234])/.test(e.message)) throw e;
+    } finally {
+      clearTimeout(t);
+    }
+    await new Promise((r) => setTimeout(r, 2_000 * 2 ** i));
+  }
+  throw last instanceof Error ? last : new SourceError(source, String(last));
+}
+
 /**
  * Caché en Supabase (tabla source_cache) para no repetir llamadas a Catastro u otras
  * fuentes con el mismo inmueble. `ttlHours` controla la frescura.
