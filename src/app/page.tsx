@@ -65,7 +65,7 @@ export default async function Home() {
             <h1 data-reveal style={{ "--d": ".08s" } as React.CSSProperties}>Conoce dónde vas a vivir. <em>Encuentra tu lugar ideal.</em></h1>
             <p className="sub" data-reveal style={{ "--d": ".16s" } as React.CSSProperties}>Escribe una dirección y cruzamos más de 20 fuentes oficiales: el edificio, el barrio, lo que va a cambiar alrededor y lo que te costará vivir ahí.</p>
             <div data-reveal style={{ "--d": ".24s" } as React.CSSProperties}><SearchForm /></div>
-            <div className="lp-trust" data-reveal style={{ "--d": ".3s" } as React.CSSProperties}><span>Sin registro</span><span>Fuente en cada dato</span><span>Listo en segundos</span></div>
+            <div className="lp-trust" data-reveal style={{ "--d": ".3s" } as React.CSSProperties}><span>Vista previa sin registro</span><span>Fuente en cada dato</span><span>Listo en segundos</span></div>
           </div>
           <div className="lp-hero-art" data-reveal style={{ "--d": ".2s" } as React.CSSProperties}><HeroMockup /></div>
         </section>

@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/lib/agency/assistant-core";
 
 type Found = { address: string | null; parcelRef: string; candidates: Candidate[]; suggestedRef: string | null };
@@ -21,6 +21,12 @@ export function SearchForm() {
   const [ok, setOk] = useState(false);
   const [kind, setKind] = useState<"compra" | "alquiler">("compra");
   const [filter, setFilter] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  // La vivienda que coincide con planta y puerta puede quedar abajo en la lista: la mostramos.
+  useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>(".sf-unit.on");
+    if (box.current && el) box.current.scrollTop = el.offsetTop - box.current.offsetTop - 8;
+  }, [found]);
 
   async function locate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -89,7 +95,7 @@ export function SearchForm() {
                 <span>Elige tu vivienda ({found.candidates.length} inmuebles)</span>
                 {found.candidates.length > 6 && <input className="input" placeholder="Filtrar: planta 3, puerta 1…" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrar inmuebles" />}
               </div>
-              <div className="sf-units" role="radiogroup" aria-label="Elige la vivienda">
+              <div ref={box} className="sf-units" role="radiogroup" aria-label="Elige la vivienda">
                 {list.map((c) => (
                   <label key={c.ref} className={`sf-unit${ref === c.ref ? " on" : ""}`}>
                     <input type="radio" name="unit" checked={ref === c.ref} onChange={() => { setRef(c.ref); setOk(false); }} />
