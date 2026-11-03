@@ -4,6 +4,7 @@ import { getByRef, getCoordsByRef, getParcelAt, pickUnit, normalizeRc, RC_REGEX,
 import { geocode, splitFloorDoor } from "@/lib/sources/geocode";
 import { wmsFeatureInfo, WMS } from "@/lib/sources/wms";
 import { SourceError } from "@/lib/sources/http";
+import { normFloor } from "@/lib/sources/bcn-opendata";
 import { iteCheck } from "./ite";
 import { computeCost } from "./cost";
 import { summarize } from "./summary";
@@ -38,7 +39,7 @@ export async function resolveProperty(input: ReportInput): Promise<ResolvedPrope
   return { ref: unit?.ref ?? parcelRef, parcelRef, address: address ?? g.label, lat: g.lat, lon: g.lon, unit, units: parcel.units };
 }
 
-const NIGHTLIFE = /bar|music|musical|discoteca|pub|oci nocturn|ocio nocturno|restaura|karaoke/i;
+const NIGHTLIFE = /\bbars?\b|restaura|karaoke/i;
 
 async function buildingChecks(p: ResolvedProperty, input: ReportInput): Promise<Check[]> {
   const db = createAdminClient();
@@ -51,30 +52,47 @@ async function buildingChecks(p: ResolvedProperty, input: ReportInput): Promise<
     checks.push({ id: "huts", title: "Pisos turísticos en el edificio", level: "unknown", detail: "Datos aún no cargados (ejecuta la ingesta).", source: "Open Data BCN" });
   } else {
     const { data: huts } = await db.rpc("tourist_flats_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 20 });
-    const n = huts?.length ?? 0;
+    const list = (huts ?? []) as { floor: string | null; door: string | null }[];
+    const n = list.length;
     const units = p.units.length || undefined;
+    const thisOne = !!p.unit && !!normFloor(p.unit.floor) && list.some((h) => normFloor(h.floor) === normFloor(p.unit!.floor) && normFloor(h.door) === normFloor(p.unit!.door));
+    const floors = [...new Set(list.map((h) => h.floor).filter(Boolean))].sort();
     checks.push({
       id: "huts",
       title: "Pisos turísticos en el edificio",
-      level: n >= 2 ? "red" : n === 1 ? "amber" : "green",
-      detail: n ? `${n} vivienda(s) de uso turístico con licencia${units ? ` en un edificio de ${units} inmuebles` : ""}.` : "Ninguna vivienda turística con licencia en el edificio.",
+      level: thisOne || n >= 2 ? "red" : n === 1 ? "amber" : "green",
+      detail: thisOne
+        ? "Este piso consta con licencia de vivienda de uso turístico."
+        : n ? `${n} vivienda(s) de uso turístico con licencia${units ? ` en un edificio de ${units} inmuebles` : ""}${floors.length ? ` (planta ${floors.join(", ")})` : ""}.` : "Ninguna vivienda turística con licencia en el edificio.",
       source: "Open Data BCN · habitatges d'ús turístic",
-      ask: n ? "¿En qué plantas están los pisos turísticos? ¿Ha habido quejas en la comunidad?" : undefined,
+      ask: thisOne ? "Pregunta si la licencia se transmite con la compra y si está al día." : n ? "¿Ha habido quejas en la comunidad? ¿Hay acuerdos de la junta sobre pisos turísticos?" : undefined,
     });
   }
 
-  // Locales en planta baja
+  // Locales en planta baja: cruce exacto por parcela catastral; si no hay, por proximidad.
   const { count: premTotal } = await db.from("ground_floor_premises").select("id", { count: "exact", head: true });
   if (premTotal) {
-    const { data: prem } = await db.rpc("premises_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 15 });
-    const noisy = (prem ?? []).filter((x: { activity: string | null; activity_group: string | null }) => NIGHTLIFE.test(`${x.activity ?? ""} ${x.activity_group ?? ""}`));
+    type Prem = { activity: string | null; activity_group: string | null; nightlife?: boolean; vacant?: boolean };
+    const { data: inParcel } = await db.rpc("premises_in_parcel", { p_parcel_ref: p.parcelRef });
+    let prem = (inParcel ?? []) as Prem[];
+    if (!prem.length) {
+      const { data: near } = await db.rpc("premises_near", { p_lat: p.lat, p_lon: p.lon, p_radius_m: 15 });
+      prem = (near ?? []) as Prem[];
+    }
+    const active = prem.filter((x) => !x.vacant);
+    const night = active.filter((x) => x.nightlife || /musical|discoteca|pub\b|actuaci/i.test(x.activity ?? ""));
+    const food = active.filter((x) => !night.includes(x) && NIGHTLIFE.test(x.activity ?? ""));
+    const names = [...new Set(active.map((x) => x.activity).filter(Boolean))].slice(0, 3);
+    const vacant = prem.length - active.length;
     checks.push({
       id: "planta-baja",
       title: "Local en planta baja",
-      level: noisy.length ? "amber" : "green",
-      detail: prem?.length ? `Actividad: ${prem.map((x: { activity: string | null }) => x.activity).filter(Boolean).slice(0, 3).join(", ")}.` : "Sin locales con actividad registrada en la planta baja.",
+      level: night.length ? "red" : food.length ? "amber" : "green",
+      detail: active.length
+        ? `Actividad: ${names.join(", ")}${vacant ? `; ${vacant} local(es) vacío(s)` : ""}.`
+        : vacant ? `${vacant} local(es) vacío(s), en venta o alquiler: puede abrir cualquier actividad permitida.` : "Sin locales registrados en la planta baja.",
       source: "Open Data BCN · cens de locals en planta baixa",
-      ask: noisy.length ? "Visita el piso un viernes por la noche antes de ofertar." : undefined,
+      ask: night.length || food.length ? "Visita el piso un viernes por la noche antes de ofertar." : vacant ? "Pregunta qué usos permite el planeamiento para ese local." : undefined,
     });
   }
 

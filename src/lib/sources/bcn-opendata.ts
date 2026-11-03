@@ -44,15 +44,25 @@ export function rowLatLon(row: Record<string, string>): { lat: number; lon: numb
   return null;
 }
 
+const titleCase = (s: string) => s.toLocaleLowerCase("ca").replace(/(^|[\s'·-])(\p{L})/gu, (_, a, b) => a + b.toLocaleUpperCase("ca"));
+const val = (row: Record<string, string>, key: string) => (row[key] ?? "").trim();
+
+/**
+ * Columnas reales (habitatges-us-turistic, nov. 2026): N_EXPEDIENT, TIPUS_CARRER, CARRER, NUM1, LLETRA1,
+ * NUM2, LLETRA2, PIS, PORTA, LATITUD_Y, LONGITUD_X, NUMERO_REGISTRE_GENERALITAT…
+ */
 export function mapTouristFlat(row: Record<string, string>, i: number) {
   const ll = rowLatLon(row);
   if (!ll) return null;
-  const id = pick(row, /expedient/i, /registre/i, /^n_?rtc/i, /^codi/i, /^id/i) ?? `row-${i}`;
-  const street = pick(row, /nom.?carrer/i, /carrer/i, /adre/i, /street/i) ?? "";
-  const number = pick(row, /num(ero)?.?(policia|portal)?$/i, /^num/i) ?? "";
+  const id = val(row, "N_EXPEDIENT") || pick(row, /expedient/i, /registre/i, /^id/i) || `row-${i}`;
+  const num2 = val(row, "NUM2");
+  const number = `${val(row, "NUM1")}${val(row, "LLETRA1")}${num2 ? `-${num2}${val(row, "LLETRA2")}` : ""}`;
+  const street = [val(row, "TIPUS_CARRER"), val(row, "CARRER")].filter(Boolean).map(titleCase).join(" ");
   return {
     id: String(id),
-    address: `${street} ${number}`.trim() || null,
+    address: [street, number].filter(Boolean).join(" ") || null,
+    floor: val(row, "PIS") || null,
+    door: val(row, "PORTA") || null,
     lat: ll.lat, lon: ll.lon,
     geom: `SRID=4326;POINT(${ll.lon} ${ll.lat})`,
     raw: row,
@@ -60,19 +70,39 @@ export function mapTouristFlat(row: Record<string, string>, i: number) {
   };
 }
 
+/**
+ * Columnas reales (cens-locals-planta-baixa, nov. 2026): ID_Global, Nom_Activitat, Nom_Sector_Activitat,
+ * Codi_Principal_Activitat (0 = sin actividad), SN_Oci_Nocturn, Referencia_Cadastral (parcela, 14), Latitud, Longitud…
+ */
 export function mapPremise(row: Record<string, string>, i: number) {
   const ll = rowLatLon(row);
   if (!ll) return null;
+  const rc = val(row, "Referencia_Cadastral").toUpperCase();
   return {
-    id: String(pick(row, /^id/i, /codi.?local/i) ?? `row-${i}`),
-    activity: pick(row, /nom.?activitat/i, /activitat/i, /activity/i) ?? null,
-    activity_group: pick(row, /sector/i, /grup/i, /group/i) ?? null,
-    status: pick(row, /estat/i, /actiu/i, /status/i) ?? null,
+    id: String(val(row, "ID_Global") || pick(row, /^id/i) || `row-${i}`),
+    activity: val(row, "Nom_Activitat").replace(/\s+/g, " ") || null,
+    activity_group: val(row, "Nom_Sector_Activitat") || null,
+    status: null,
+    parcel_ref: /^[0-9A-Z]{14}$/.test(rc) ? rc : null,
+    nightlife: val(row, "SN_Oci_Nocturn") === "Si",
+    vacant: val(row, "Codi_Principal_Activitat") === "0",
     lat: ll.lat, lon: ll.lon,
     geom: `SRID=4326;POINT(${ll.lon} ${ll.lat})`,
     raw: row,
     updated_at: new Date().toISOString(),
   };
+}
+
+/** Plantas de Catastro («01», «BJ», «EN»…) y de Open Data («1», «01», «PRAL») en una forma comparable. */
+export function normFloor(f?: string | null): string {
+  const s = (f ?? "").trim().toUpperCase();
+  if (!s) return "";
+  if (/^\d+$/.test(s)) return String(Number(s));
+  if (/^(BJ|BX|PB|BAIX)/.test(s)) return "BJ";
+  if (/^(EN|ENT)/.test(s)) return "EN";
+  if (/^(PR|PPAL|PRAL)/.test(s)) return "PR";
+  if (/^(AT|ÀT)/.test(s)) return "AT";
+  return s;
 }
 
 export const DATASETS = {

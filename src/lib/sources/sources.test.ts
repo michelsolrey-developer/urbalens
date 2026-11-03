@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseDnp, parseRcCoor, parseCpmrc, pickUnit, RC_REGEX, normalizeRc } from "./catastro";
 import { splitFloorDoor } from "./geocode";
 import { utm31ToWgs84 } from "./utm";
-import { rowLatLon, mapTouristFlat } from "./bcn-opendata";
+import { rowLatLon, mapTouristFlat, mapPremise, normFloor } from "./bcn-opendata";
 
 // Respuestas con la forma documentada por el Catastro (datos inventados)
 const DNP_ONE = `<?xml version="1.0" encoding="utf-8"?>
@@ -62,6 +62,24 @@ describe("Coordenadas", () => {
   it("detecta columnas de coordenadas", () => {
     expect(rowLatLon({ LATITUD: "41.40", LONGITUD: "2.15" })).toEqual({ lat: 41.4, lon: 2.15 });
     expect(rowLatLon({ UTM_X: "430670", UTM_Y: "4582350" })?.lat).toBeCloseTo(41.387, 2);
-    expect(mapTouristFlat({ N_EXPEDIENT: "HUTB-1", NOM_CARRER: "Verdi", NUMERO: "34", LATITUD: "41.40", LONGITUD: "2.15" }, 0)).toMatchObject({ id: "HUTB-1", address: "Verdi 34" });
+  });
+});
+
+describe("Open Data BCN (columnas reales)", () => {
+  it("piso turístico: dirección, planta y puerta", () => {
+    const row = { N_EXPEDIENT: "01-2009-0354", TIPUS_CARRER: "Carrer", CARRER: "SANT JOSEP ORIOL", NUM1: "19", LLETRA1: "", NUM2: "", LLETRA2: "", PIS: "01", PORTA: "1", LATITUD_Y: "41.3784454355655", LONGITUD_X: "2.17017206787341" };
+    expect(mapTouristFlat(row, 0)).toMatchObject({ id: "01-2009-0354", address: "Carrer Sant Josep Oriol 19", floor: "01", door: "1", lat: 41.3784454355655 });
+    expect(mapTouristFlat({ ...row, NUM2: "23", LLETRA1: "B" }, 0)?.address).toBe("Carrer Sant Josep Oriol 19B-23");
+  });
+  it("local: parcela catastral, ocio nocturno y vacíos", () => {
+    const row = { ID_Global: "abc", Nom_Activitat: "Bars especials amb actuació / Bars musicals / Discoteques /PUB", Nom_Sector_Activitat: "Serveis", Codi_Principal_Activitat: "1", SN_Oci_Nocturn: "Si", Referencia_Cadastral: "8206307DF2880E", Latitud: "41.37", Longitud: "2.14" };
+    expect(mapPremise(row, 0)).toMatchObject({ id: "abc", parcel_ref: "8206307DF2880E", nightlife: true, vacant: false, activity_group: "Serveis" });
+    expect(mapPremise({ ...row, Codi_Principal_Activitat: "0", SN_Oci_Nocturn: "No", Referencia_Cadastral: "" }, 0)).toMatchObject({ parcel_ref: null, nightlife: false, vacant: true });
+  });
+  it("normaliza plantas", () => {
+    expect(normFloor("01")).toBe(normFloor("1"));
+    expect(normFloor("PRAL")).toBe("PR");
+    expect(normFloor("BJ")).toBe("BJ");
+    expect(normFloor(null)).toBe("");
   });
 });
