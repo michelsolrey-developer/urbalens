@@ -118,10 +118,12 @@ export async function addAssets(agencyId: string, rows: AssetInput[], opts: { so
 /** Genera los informes pendientes de una agencia, de pocos en pocos para no pasar del tiempo de la función. */
 export async function processPending(agencyId: string, limit = 3) {
   const db = createAdminClient();
+  // Si una función murió a mitad, su inmueble vuelve a la cola a los 10 minutos.
+  await db.from("agency_assets").update({ report_status: "pendiente" }).eq("agency_id", agencyId).eq("report_status", "generando").lt("updated_at", new Date(Date.now() - 600_000).toISOString());
   const { data: pending } = await db.from("agency_assets").select("id, address, ref_catastral, floor, door, operation, price, m2, agent_id").eq("agency_id", agencyId).eq("report_status", "pendiente").order("created_at").limit(limit);
   const done: { id: string; ok: boolean; error?: string }[] = [];
   for (const a of pending ?? []) {
-    await db.from("agency_assets").update({ report_status: "generando" }).eq("id", a.id);
+    await db.from("agency_assets").update({ report_status: "generando", updated_at: new Date().toISOString() }).eq("id", a.id);
     try {
       const r = await createReport({
         query: (a.ref_catastral || a.address) as string,
