@@ -21,7 +21,7 @@ export default function DpaPage() {
       <h2>3. Tipos de datos e interesados</h2>
       <ul>
         <li><b>Interesados:</b> propietarios, compradores, inquilinos, avalistas y otros contactos de la inmobiliaria.</li>
-        <li><b>Datos:</b> identificativos (nombre, documento de identidad), de contacto (email, teléfono, domicilio), datos de la operación (inmueble, importes, fechas, condiciones), notas y actividad. No se tratan categorías especiales de datos.</li>
+        <li><b>Datos:</b> identificativos (nombre, documento de identidad), de contacto (email, teléfono, domicilio), datos de la operación (inmueble, importes, fechas, condiciones), notas y actividad, y los archivos originales que sube la agencia (documentos, fotos, planos y vídeos), que pueden contener esos datos. No se tratan categorías especiales de datos.</li>
       </ul>
 
       <h2>4. Duración</h2>

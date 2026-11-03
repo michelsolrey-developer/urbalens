@@ -32,7 +32,7 @@ export default function PrivacyPage() {
       <h3>Inmobiliarias (plan de agencias)</h3>
       <ul>
         <li>Datos de la agencia y de las personas de su equipo: nombre de la agencia, email, rol, marca y datos de contacto.</li>
-        <li>Como encargado, los datos que la agencia introduce de sus clientes: nombre, email, teléfono, documento de identidad, domicilio, papel en la operación, notas, oportunidades, actividad y los contratos que se preparan.</li>
+        <li>Como encargado, los datos que la agencia introduce de sus clientes: nombre, email, teléfono, documento de identidad, domicilio, papel en la operación, notas, oportunidades, actividad y los contratos que se preparan, y los <b>archivos originales</b> que sube (documentos, fotos, planos y vídeos), guardados en un almacén privado.</li>
       </ul>
       <p>No tratamos categorías especiales de datos (salud, ideología, etc.). Pedimos que no se introduzcan en notas ni documentos.</p>
 
@@ -55,7 +55,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Datos de la cuenta: mientras esté activa y, después, el tiempo necesario para atender responsabilidades legales (en general, hasta 6 años para la documentación mercantil y contable).</li>
         <li>Informes y conversaciones con el asistente: mientras tengas la cuenta o hasta que los borres.</li>
-        <li>Datos de clientes de agencias: según las instrucciones de la agencia; al terminar el servicio se devuelven o se suprimen. Los que forman parte de contratos validados se conservan bloqueados mientras puedan exigirse responsabilidades (art. 32 LOPDGDD).</li>
+        <li>Datos de clientes de agencias y archivos originales: no se borran de forma automática mientras la agencia tenga cuenta; la agencia, como responsable, decide su conservación. Al terminar el servicio se le entregan y después se suprimen. Los que forman parte de contratos validados se conservan bloqueados mientras puedan exigirse responsabilidades (art. 32 LOPDGDD).</li>
       </ul>
 
       <h2>6. Destinatarios y encargados</h2>

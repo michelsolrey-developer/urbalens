@@ -497,3 +497,27 @@ textarea.input.txt { font-family: var(--f-body); font-size: 14.5px; min-height: 
 .dc-cal .dd.agenda { box-shadow: inset 0 0 0 2px var(--accent); }
 .dc-exp li.agenda .day { background: var(--accent-soft); color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .review-bar b::before { animation: none; } }
+
+/* Archivos del inmueble */
+.up { display: grid; gap: 8px; }
+.up-drop { display: grid; gap: 4px; text-align: center; padding: 22px 16px; border: 2px dashed var(--line); border-radius: 14px; background: var(--soft); cursor: pointer; color: var(--ink); transition: border-color .2s, background .2s; font: inherit; }
+.up-drop:hover, .up-drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.up-drop b { font-weight: 600; font-size: 14.5px; }
+.up-drop span { font-size: 12.5px; color: var(--muted); }
+.up-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.up-list li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--soft); }
+.up-list li.ok .up-state { color: var(--ok); }
+.up-list li.error .up-state { color: var(--no); }
+.up-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.up-state { display: inline-flex; gap: 6px; align-items: center; text-align: right; }
+.up-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: up-spin .8s linear infinite; flex: none; }
+@keyframes up-spin { to { transform: rotate(360deg); } }
+.fg-name { word-break: break-all; font-weight: 500; }
+.fg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.fg-item { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); display: grid; }
+.fg-item img, .fg-item video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--soft); }
+.fg-file { aspect-ratio: 4 / 3; display: grid; place-content: center; text-align: center; gap: 2px; background: var(--soft); color: var(--ink); text-decoration: none; font-weight: 600; }
+.fg-file span { font-size: 11px; color: var(--muted); font-weight: 500; }
+.fg-item figcaption { padding: 8px 10px; display: grid; gap: 2px; font-size: 12.5px; }
+.fg-item figcaption span { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .up-spin { animation: none; } }

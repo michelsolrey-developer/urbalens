@@ -136,14 +136,13 @@ const DOC_OPTIONS: [string, string][] = [
 export function DocumentForm({ assetId, initialKind }: { assetId: string; initialKind?: string }) {
   const [s, action] = useActionState(addDocumentAction, {});
   return (
-    <form action={action} className="card stack" style={{ padding: 18 }} id="documento">
+    <form action={action} className="stack" style={{ gap: 10 }}>
       <input type="hidden" name="asset_id" value={assetId} />
       <label className="field">Documento<select className="input" name="kind" defaultValue={initialKind ?? "cee"}>{DOC_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-      <label className="field">Texto del documento<textarea className="input" name="text" required placeholder="Pega el texto del PDF…" /></label>
+      <label className="field">Texto del documento<textarea className="input txt" name="text" required rows={6} placeholder="Pega el texto del PDF…" /></label>
       <div><Submit pending="Leyendo con IA…">Añadir al expediente</Submit></div>
       <Msg s={s} />
-      <div className="disc">Extraemos fechas y datos y los cruzamos con Catastro. No guardamos nombres ni DNI. No es asesoramiento jurídico.</div>
-    </form>
+          </form>
   );
 }
 

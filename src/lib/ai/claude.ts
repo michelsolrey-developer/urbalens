@@ -28,3 +28,20 @@ export function parseJsonObject(out: string): Record<string, unknown> {
   if (start < 0 || end <= start) throw new Error("El agente no ha devuelto un resultado válido. Vuelve a intentarlo.");
   return JSON.parse(out.slice(start, end + 1));
 }
+
+/** Igual que askClaude, pero con documentos o imágenes en el mensaje (PDF en base64, fotos). */
+export async function askClaudeWith(opts: { system: string; content: Anthropic.Beta.BetaContentBlockParam[]; maxTokens?: number; effort?: "low" | "medium" | "high" }): Promise<string> {
+  const client = new Anthropic({ apiKey: env.anthropicKey() });
+  const stream = client.beta.messages.stream({
+    model: env.anthropicModel(),
+    max_tokens: opts.maxTokens ?? 16000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: opts.effort ?? "medium" },
+    system: opts.system,
+    messages: [{ role: "user", content: opts.content }],
+  });
+  const msg = await stream.finalMessage();
+  if (msg.stop_reason === "refusal") throw new Error("El agente no ha podido leer este archivo.");
+  return msg.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+}

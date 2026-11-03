@@ -20,6 +20,9 @@ import { unlinkContactAction } from "@/app/panel/crm-actions";
 import { DocRequestPanel, ListingPanel, ReplyPanel } from "@/components/panel/AssetAutomations";
 import { ActivityForm, LinkContactForm } from "@/components/panel/CrmForms";
 import { Timeline } from "@/components/panel/Timeline";
+import { FileUploader } from "@/components/panel/AssetFiles";
+import { DocumentFiles, MediaGallery } from "@/components/panel/FileGallery";
+import { listFiles } from "@/lib/agency/files";
 import { pendingReviews, type ActivityItem } from "@/lib/agency/activity";
 import { confirmDocumentAction } from "@/app/panel/crm-actions";
 
@@ -44,7 +47,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
     a.report_id ? db.from("reports").select("id, summary, properties(ref_catastral, address, year_built, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
   ]);
   const prop = (Array.isArray(report?.properties) ? report?.properties[0] : report?.properties) as { ref_catastral: string; address: string; year_built: number | null; built_m2: number | null } | undefined;
-  const [links, contracts, { data: allContacts }, { data: acts }, { data: twins }] = await Promise.all([
+  const [links, contracts, { data: allContacts }, { data: acts }, { data: twins }, files] = await Promise.all([
     assetContacts(m.agency.id, id),
     listContracts(m.agency.id, id),
     db.from("agency_contacts").select("id, full_name, email").eq("agency_id", m.agency.id).order("full_name").limit(500),
@@ -52,7 +55,10 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
     a.property_id || a.ref_catastral
       ? db.from("agency_assets").select("id, title, address, external_ref").eq("agency_id", m.agency.id).neq("id", id).or([a.property_id ? `property_id.eq.${a.property_id}` : null, a.ref_catastral ? `ref_catastral.eq.${a.ref_catastral}` : null].filter(Boolean).join(","))
       : Promise.resolve({ data: [] as { id: string; title: string | null; address: string | null; external_ref: string | null }[] }),
+    listFiles(m.agency.id, id),
   ]);
+  const docFiles = files.filter((f) => f.category === "documento");
+  const mediaFiles = files.filter((f) => f.category !== "documento");
   const owner = links.find((l) => l.role === "propietario")?.contact ?? null;
   const missing = missingDocs(a.operation as Operation, (docs ?? []) as AgencyDoc[]);
   const where = prop?.address || a.address || "el inmueble";
@@ -120,7 +126,13 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
             })}</ul>
           </section>
 
-          <DocumentForm assetId={a.id} initialKind={sp.doc} key={sp.doc ?? "doc"} />
+          <section className="card stack" style={{ padding: 18 }} id="documento">
+            <div className="auto-head"><div><div className="eyebrow">Lector de documentos · IA</div><h2>Documentos</h2></div></div>
+            <FileUploader assetId={a.id} section="documentos" />
+            <DocumentFiles files={docFiles} />
+            <details open={!!sp.doc}><summary style={{ cursor: "pointer", fontSize: 13.5 }}>¿No tienes el archivo? Pega el texto del documento</summary><div style={{ marginTop: 10 }}><DocumentForm assetId={a.id} initialKind={sp.doc} key={sp.doc ?? "doc"} /></div></details>
+            <div className="disc">Guardamos el original de forma privada para tu agencia y extraemos fechas e importes para cruzarlos con el Catastro. Los datos sensibles quedan pendientes de tu revisión. No es asesoramiento jurídico.</div>
+          </section>
 
           {!!docs?.length && (
             <section className="card" style={{ padding: 18 }} id="documentos">
@@ -147,6 +159,11 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         </div>
 
         <div className="stack">
+          <section className="card stack" style={{ padding: 18 }} id="multimedia">
+            <div className="auto-head"><div><div className="eyebrow">Fotos y multimedia</div><h2>Fotos, planos y vídeos</h2></div>{mediaFiles.length > 0 && <span className="chip">{mediaFiles.length}</span>}</div>
+            <FileUploader assetId={a.id} section="multimedia" />
+            <MediaGallery files={mediaFiles} />
+          </section>
           <div id="anuncio" />
           <ListingPanel assetId={a.id} initial={(a.listing ?? null) as Listing | null} hasReport={!!a.report_id} />
           <DocRequestPanel message={docMsg} items={missing.length} email={owner?.email ?? null} phone={owner?.phone ?? null} subject={`Documentación de ${where}`} />

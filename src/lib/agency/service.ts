@@ -226,26 +226,32 @@ export async function addDocument(m: Membership, assetId: string, kind: DocKind,
   assertWritable(m.agency);
   const asset = await getAssetForMember(m, assetId);
   if (!asset) throw new Error("Inmueble no encontrado.");
+  const doc = AI_KINDS.includes(kind as AiDocKind) ? await extractDocument(kind as AiDocKind, text) : null;
+  return saveDocument(m, asset, kind, doc, { fallbackSummary: text.slice(0, 280) });
+}
+
+/**
+ * Guarda lo que el lector extrajo de un documento (pegado o subido como archivo), lo cruza con el
+ * Catastro y el anuncio, lo deja pendiente de revisión si tiene datos sensibles y recalcula las alertas.
+ */
+export async function saveDocument(m: Membership, asset: { id: string; property_id: string | null; ref_catastral: string | null; m2: number | string | null }, kind: DocKind, doc: Awaited<ReturnType<typeof extractDocument>> | null, opts: { fallbackSummary?: string | null; fileId?: string | null } = {}) {
   const db = createAdminClient();
-  let extracted: Record<string, unknown> | null = null, checks: unknown[] = [], summary: string | null = null, issued: string | null = null, expires: string | null = null;
-  if (AI_KINDS.includes(kind as AiDocKind)) {
-    const doc = await extractDocument(kind as AiDocKind, text);
+  let extracted: Record<string, unknown> | null = null, checks: unknown[] = [], summary: string | null = opts.fallbackSummary ?? null, issued: string | null = null, expires: string | null = null;
+  if (doc) {
     const { data: prop } = asset.property_id ? await db.from("properties").select("ref_catastral, built_m2").eq("id", asset.property_id).single() : { data: null };
     checks = crossCheck(doc, { ref: prop?.ref_catastral ?? asset.ref_catastral, builtM2: prop?.built_m2 ? Number(prop.built_m2) : null, advertisedM2: asset.m2 ? Number(asset.m2) : null });
     extracted = doc as unknown as Record<string, unknown>;
     summary = doc.resumen;
     const dates = docDates(kind, doc.datos);
     issued = dates.issued; expires = dates.expires;
-  } else {
-    summary = text.slice(0, 280);
   }
   // Datos monetarios, personales o financieros: quedan pendientes de revisión antes de usarse.
   const needsReview = isSensitiveDoc(kind, ((extracted as { datos?: Record<string, unknown> } | null)?.datos) ?? {});
-  const { error } = await db.from("agency_documents").insert({ agency_id: m.agency.id, asset_id: assetId, kind, issued_at: issued, expires_at: expires, summary, extracted, checks, uploaded_by: m.userId, needs_review: needsReview });
+  const { data: row, error } = await db.from("agency_documents").insert({ agency_id: m.agency.id, asset_id: asset.id, kind, issued_at: issued, expires_at: expires, summary, extracted, checks, uploaded_by: m.userId, needs_review: needsReview, file_id: opts.fileId ?? null }).select("id").single();
   if (error) throw new Error(error.message);
-  await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "ia", section: "documentacion", body: `Leído: ${DOC_LABEL[kind] ?? kind}${needsReview ? " (pendiente de revisar: tiene datos sensibles)" : ""}.`, done_at: new Date().toISOString(), created_by: m.userId });
-  await recomputeAlerts(assetId);
-  return { checks, summary, expires };
+  await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: asset.id, kind: "sistema", actor: "ia", section: "documentacion", body: `Leído: ${DOC_LABEL[kind] ?? kind}${needsReview ? " (pendiente de revisar: tiene datos sensibles)" : ""}.`, done_at: new Date().toISOString(), created_by: m.userId });
+  await recomputeAlerts(asset.id);
+  return { id: row.id as string, checks, summary, expires, needsReview };
 }
 
 /* ------------------------------ Enlaces con marca ------------------------------ */
