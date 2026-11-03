@@ -1,0 +1,314 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import type { Candidate, ChatMessage } from "@/lib/agency/assistant-core";
+import type { ReportSummary } from "@/lib/report/types";
+import "./assistant.css";
+
+export type ChatView = {
+  id: string;
+  query: string;
+  parcel_ref: string | null;
+  address: string | null;
+  candidates: Candidate[];
+  suggested_ref: string | null;
+  ref_catastral: string | null;
+  verified_at: string | null;
+  report_id: string | null;
+  asset_id: string | null;
+  messages: ChatMessage[];
+};
+
+const EXAMPLES = ["Carrer de Verdi 34, 3º 1ª", "Passeig de Sant Joan 120", "Carrer de Mallorca 401, 2º 2ª"];
+const WORKING = ["Catastro", "Certificados energéticos (ICAEN)", "Registre de Turisme", "Planeamiento (AMB)", "Riesgos (ICGC)", "Ruido y aire", "Obras y boletines", "Mercado de alquiler"];
+
+/** «0427610DF3802G0001XY» → «0427610 DF3802G 0001 XY», más fácil de comparar con la nota simple. */
+export const fmtRc = (rc: string) => rc.length === 20 ? `${rc.slice(0, 7)} ${rc.slice(7, 14)} ${rc.slice(14, 18)} ${rc.slice(18)}` : rc;
+
+async function post<T>(url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? "Algo ha fallado. Vuelve a intentarlo.");
+  return data as T;
+}
+
+/* ----------------------------- Texto con formato mínimo ----------------------------- */
+
+function Inline({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s)]+)/g);
+  return <>{parts.map((p, i) => p.startsWith("**") && p.endsWith("**") ? <b key={i}>{p.slice(2, -2)}</b> : /^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">{p.replace(/^https?:\/\/(www\d?\.)?/, "").slice(0, 42)}{p.length > 50 ? "…" : ""}</a> : <span key={i}>{p}</span>)}</>;
+}
+
+export function RichText({ text }: { text: string }) {
+  const blocks = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  return (
+    <>
+      {blocks.map((b, i) => {
+        const lines = b.split("\n");
+        if (lines.every((l) => /^\s*([-•*]|\d+\.)\s+/.test(l))) {
+          return <ul key={i}>{lines.map((l, k) => <li key={k}><Inline text={l.replace(/^\s*([-•*]|\d+\.)\s+/, "")} /></li>)}</ul>;
+        }
+        return <p key={i}>{lines.map((l, k) => <span key={k}>{k > 0 && <br />}<Inline text={l.replace(/^#+\s*/, "")} /></span>)}</p>;
+      })}
+    </>
+  );
+}
+
+/* ----------------------------- Piezas ----------------------------- */
+
+const Shield = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 5 6v5.5c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6Z" /><path d="m9 12 2.2 2.2L15.5 10" /></svg>;
+const Send = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>;
+
+function Bubble({ who, children, wide }: { who: "user" | "bot"; children: React.ReactNode; wide?: boolean }) {
+  return <div className={`as-msg ${who}${wide ? " wide" : ""}`}><div className="as-bubble">{children}</div></div>;
+}
+
+function Typing() {
+  return <span className="as-typing" aria-label="Escribiendo"><i /><i /><i /></span>;
+}
+
+function Working() {
+  const [n, setN] = useState(1);
+  useEffect(() => { const t = setInterval(() => setN((x) => Math.min(WORKING.length, x + 1)), 2600); return () => clearInterval(t); }, []);
+  return (
+    <Bubble who="bot">
+      <p>Vivienda confirmada. Estoy cruzando las fuentes oficiales; tarda menos de un minuto.</p>
+      <ul className="as-steps">{WORKING.slice(0, n).map((s, i) => <li key={s} className={i === n - 1 ? "now" : ""}>{i === n - 1 ? <Typing /> : "✓"} {s}</li>)}</ul>
+    </Bubble>
+  );
+}
+
+function VerifyCard({ chat, busy, onConfirm, onReset }: { chat: ChatView; busy: boolean; onConfirm: (ref: string, kind: "compra" | "alquiler") => void; onReset: () => void }) {
+  const [ref, setRef] = useState<string | null>(chat.suggested_ref);
+  const [ok, setOk] = useState(false);
+  const [kind, setKind] = useState<"compra" | "alquiler">("compra");
+  const [filter, setFilter] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  // La vivienda que coincide con planta y puerta puede quedar abajo en la lista: la mostramos.
+  useEffect(() => {
+    const el = box.current?.querySelector<HTMLElement>(".as-unit.on");
+    if (box.current && el) box.current.scrollTop = el.offsetTop - box.current.offsetTop - 8;
+  }, []);
+  const list = chat.candidates.filter((c) => !filter || `${c.label} ${c.ref}`.toLowerCase().includes(filter.toLowerCase()));
+  const sede = chat.parcel_ref ? `https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCListaBienes.aspx?rc1=${chat.parcel_ref.slice(0, 7)}&rc2=${chat.parcel_ref.slice(7, 14)}` : null;
+  const many = chat.candidates.length > 1;
+  return (
+    <div className="as-verify">
+      {many && (
+        <>
+          <div className="as-verify-head">
+            <b>{chat.candidates.length} inmuebles en la finca</b>
+            {chat.candidates.length > 6 && <input className="input" placeholder="Filtrar: planta 3, puerta 1…" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrar inmuebles" />}
+          </div>
+          <div ref={box} className="as-units" role="radiogroup" aria-label="Elige la vivienda">
+            {list.map((c) => (
+              <label key={c.ref} className={`as-unit${ref === c.ref ? " on" : ""}`}>
+                <input type="radio" name="unit" checked={ref === c.ref} onChange={() => { setRef(c.ref); setOk(false); }} />
+                <span><b>{c.label}</b><small>{[c.use, c.builtM2 ? `${c.builtM2} m²` : null, c.yearBuilt].filter(Boolean).join(" · ")}</small></span>
+                {c.ref === chat.suggested_ref && <em>coincide</em>}
+              </label>
+            ))}
+            {!list.length && <p className="muted" style={{ margin: 8 }}>Ningún inmueble coincide con el filtro.</p>}
+          </div>
+        </>
+      )}
+      {ref ? (
+        <div className="as-rc">
+          <span className="eyebrow">Referencia catastral</span>
+          <code>{fmtRc(ref)}</code>
+          <label className="as-check">
+            <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
+            <span>He comprobado que esta referencia coincide con la de la vivienda (nota simple, recibo del IBI o ficha del Catastro).</span>
+          </label>
+          <div className="as-kind" role="radiogroup" aria-label="Operación">
+            {(["compra", "alquiler"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{k === "compra" ? "Venta" : "Alquiler"}</button>)}
+          </div>
+          <div className="as-actions">
+            <button className="btn acc" type="button" disabled={!ok || busy} onClick={() => onConfirm(ref, kind)}>{busy ? "Generando…" : "Confirmar vivienda"}</button>
+            {sede && <a className="btn ghost" href={sede} target="_blank" rel="noreferrer">Ver en la Sede del Catastro</a>}
+            <button className="as-link" type="button" onClick={onReset}>No es esta finca</button>
+          </div>
+        </div>
+      ) : (
+        <p className="muted as-hint">Elige la vivienda para ver su referencia catastral.</p>
+      )}
+    </div>
+  );
+}
+
+/* ----------------------------- Conversación ----------------------------- */
+
+export function Assistant({ initial, initialSummary, starters }: { initial: ChatView | null; initialSummary: ReportSummary | null; starters: string[] }) {
+  const [chat, setChat] = useState<ChatView | null>(initial);
+  const [summary, setSummary] = useState<ReportSummary | null>(initialSummary);
+  const [pendingQuery, setPendingQuery] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [asking, setAsking] = useState<{ q: string; a: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [input, setInput] = useState("");
+  const [added, setAdded] = useState<string | null>(initial?.asset_id ?? null);
+  const end = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  const verified = !!chat?.verified_at;
+  const busy = !!pendingQuery || verifying || !!asking;
+
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [chat, pendingQuery, verifying, asking, error]);
+
+  function reset() {
+    setChat(null); setSummary(null); setError(null); setAdded(null); setInput("");
+    window.history.replaceState(null, "", "/panel/asistente");
+    field.current?.focus();
+  }
+
+  async function start(q: string) {
+    setError(null); setPendingQuery(q); setInput("");
+    try {
+      const { chat: c } = await post<{ chat: ChatView }>("/api/panel/asistente", { query: q });
+      setChat(c);
+      window.history.replaceState(null, "", `/panel/asistente?c=${c.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setInput(q);
+    } finally {
+      setPendingQuery(null);
+    }
+  }
+
+  async function confirm(ref: string, kind: "compra" | "alquiler") {
+    if (!chat) return;
+    setError(null); setVerifying(true);
+    try {
+      const r = await post<{ chat: ChatView; summary: ReportSummary | null }>(`/api/panel/asistente/${chat.id}/verificar`, { ref, kind, confirmed: true });
+      setChat(r.chat); setSummary(r.summary);
+      setTimeout(() => field.current?.focus(), 50);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setVerifying(false);
+    }
+  }
+
+  async function ask(q: string) {
+    if (!chat) return;
+    setError(null); setInput(""); setAsking({ q, a: "" });
+    try {
+      const res = await fetch(`/api/panel/asistente/${chat.id}/mensajes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: q }) });
+      if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "No he podido responder.");
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let a = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        a += dec.decode(value, { stream: true });
+        setAsking({ q, a });
+      }
+      const at = new Date().toISOString();
+      setChat((c) => c && { ...c, messages: [...c.messages, { role: "user", text: q, at }, { role: "assistant", text: a.trim(), at }] });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setInput(q);
+    } finally {
+      setAsking(null);
+    }
+  }
+
+  async function addToPortfolio() {
+    if (!chat) return;
+    try {
+      const { assetId } = await post<{ assetId: string }>(`/api/panel/asistente/${chat.id}/cartera`);
+      setAdded(assetId);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  function submit(e?: React.FormEvent) {
+    e?.preventDefault();
+    const q = input.trim();
+    if (!q || busy) return;
+    if (!chat) start(q);
+    else if (verified) ask(q);
+  }
+
+  const placeholder = !chat ? "Escribe la dirección de la vivienda o su referencia catastral…" : verified ? "Pregunta lo que quieras sobre esta vivienda…" : "Confirma primero la vivienda";
+
+  return (
+    <div className="as-stage">
+      <div className="as-scroll" aria-live="polite">
+        <div className="as-thread">
+          <Bubble who="bot">
+            <p>Hola. Escribe la dirección de la vivienda (calle, número, planta y puerta) o su referencia catastral.</p>
+            <p>Antes de darte ningún dato te pediré que confirmes la referencia catastral, para asegurarnos de que es la vivienda que buscas.</p>
+          </Bubble>
+          {!chat && !pendingQuery && (
+            <div className="as-chips">{EXAMPLES.map((x) => <button key={x} type="button" onClick={() => start(x)}>{x}</button>)}</div>
+          )}
+
+          {(chat || pendingQuery) && <Bubble who="user"><p>{chat?.query ?? pendingQuery}</p></Bubble>}
+          {pendingQuery && <Bubble who="bot"><p>Buscando la finca en el Catastro… <Typing /></p></Bubble>}
+
+          {chat && (
+            <Bubble who="bot" wide={!verified}>
+              <p>He encontrado la finca en el Catastro: <b>{chat.address ?? chat.query}</b>{chat.parcel_ref ? <> · parcela <span className="as-mono">{chat.parcel_ref}</span></> : null}.</p>
+              {!verified && <p>{chat.candidates.length > 1 ? "Elige la vivienda y comprueba que la referencia catastral es la correcta." : "Comprueba que la referencia catastral es la correcta."}</p>}
+              {!verified && <VerifyCard chat={chat} busy={verifying} onConfirm={confirm} onReset={reset} />}
+            </Bubble>
+          )}
+
+          {verifying && <Working />}
+
+          {chat && verified && (
+            <>
+              <div className="as-msg bot"><div className="as-status"><Shield /><span>Vivienda verificada · <span className="as-mono">{fmtRc(chat.ref_catastral ?? "")}</span></span></div></div>
+              <Bubble who="bot">
+                {summary ? (
+                  <>
+                    <p>Expediente listo con fuentes oficiales.</p>
+                    <div className="as-sum"><span className="r"><b>{summary.red}</b>rojas</span><span className="a"><b>{summary.amber}</b>ámbar</span><span className="g"><b>{summary.green}</b>verdes</span></div>
+                  </>
+                ) : <p>Expediente listo con fuentes oficiales.</p>}
+                <p>Pregúntame lo que necesites: edificio, certificado energético, pisos turísticos, urbanismo, riesgos, entorno, mercado o un texto para el anuncio.</p>
+                <div className="as-inline-actions">
+                  {chat.report_id && <Link href={`/informe/${chat.report_id}`} target="_blank">Ver el informe completo →</Link>}
+                  {added ? <Link href={`/panel/inmuebles/${added}`}>Abrir el expediente →</Link> : <button type="button" className="as-link" onClick={addToPortfolio}>Añadir a la cartera</button>}
+                </div>
+              </Bubble>
+              {!chat.messages.length && !asking && (
+                <div className="as-chips">{starters.map((x) => <button key={x} type="button" onClick={() => ask(x)}>{x}</button>)}</div>
+              )}
+            </>
+          )}
+
+          {chat?.messages.map((msg, i) => <Bubble key={i} who={msg.role === "user" ? "user" : "bot"}>{msg.role === "user" ? <p>{msg.text}</p> : <RichText text={msg.text} />}</Bubble>)}
+          {asking && (
+            <>
+              <Bubble who="user"><p>{asking.q}</p></Bubble>
+              <Bubble who="bot">{asking.a ? <RichText text={asking.a} /> : <p><Typing /></p>}</Bubble>
+            </>
+          )}
+          {error && <div className="as-msg bot"><div className="as-error" role="alert">{error}</div></div>}
+          <div ref={end} />
+        </div>
+      </div>
+
+      <form className="as-composer" onSubmit={submit}>
+        <textarea
+          ref={field}
+          rows={1}
+          value={input}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          disabled={!!chat && !verified}
+          maxLength={2000}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }}
+        />
+        {chat && <button type="button" className="as-new" onClick={reset} disabled={busy}>Nueva consulta</button>}
+        <button type="submit" className="as-send" aria-label="Enviar" disabled={busy || !input.trim() || (!!chat && !verified)}><Send /></button>
+      </form>
+      <p className="as-disc">Información de fuentes públicas con su origen. No es asesoramiento jurídico ni una tasación.</p>
+    </div>
+  );
+}

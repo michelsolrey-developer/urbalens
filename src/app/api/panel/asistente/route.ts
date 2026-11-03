@@ -1,0 +1,24 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { startChat } from "@/lib/agency/assistant";
+import { friendlyError } from "@/lib/report/build";
+import { member } from "./auth";
+
+export const maxDuration = 60;
+
+const Body = z.object({ query: z.string().trim().min(5).max(200) });
+
+/** Paso 1: busca la finca y sus viviendas en el Catastro y abre la conversación. */
+export async function POST(req: Request) {
+  const r = await member();
+  if ("error" in r) return r.error;
+  const parsed = Body.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) return NextResponse.json({ error: "Escribe la dirección con calle y número (y planta y puerta si las sabes), o la referencia catastral." }, { status: 400 });
+  try {
+    const chat = await startChat(r.m, parsed.data.query);
+    return NextResponse.json({ chat }, { status: 201 });
+  } catch (e) {
+    console.error("assistant start", e);
+    return NextResponse.json({ error: friendlyError(e) }, { status: 502 });
+  }
+}

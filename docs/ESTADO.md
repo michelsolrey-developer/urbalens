@@ -20,6 +20,7 @@ Actualizado el 3 de noviembre de 2026, después del commit 341c9e0. Esta nota si
   - `/panel/inmuebles` es la cartera y `/panel/compartidos` los enlaces enviados.
   - Importar, equipo y ajustes tienen su propia página. Alta y unirse están fuera del grupo y conservan la cabecera pública.
   - La lógica está en `src/lib/agency/`: alertas, importación del CRM, servicio y API.
+- **Asistente del panel** (`/panel/asistente`, `src/lib/agency/assistant*.ts`, `src/components/panel/Assistant.tsx`): dirección → finca e inmuebles del Catastro → el agente elige la vivienda y marca que ha comprobado la referencia catastral → se genera el informe → preguntas en streaming que Claude responde solo con el expediente (cacheado en el sistema). Conversaciones en `agency_chats`. Desde el chat se puede añadir la vivienda a la cartera.
 - **API para CRM:** `/api/v1/assets` y `/api/v1/assets/[ref]`, con autenticación por clave de agencia. En la base de datos solo se guarda el hash de la clave.
 - **Informe con la marca de la agencia:** `/r/[token]`, con contador de visitas.
 

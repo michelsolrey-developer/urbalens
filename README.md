@@ -27,6 +27,7 @@ Add-on del CRM, no un CRM: la agencia sigue en su CRM y Urbalens mantiene la inf
 |---|---|
 | `/panel/alta` | Alta de la agencia: nombre, color, logotipo y contacto |
 | `/panel` | Cartera: indicadores, filtros y la alerta más urgente de cada inmueble |
+| `/panel/asistente` | Asistente: el agente escribe la dirección, valida la referencia catastral de la vivienda y pregunta lo que quiera; responde solo con los datos del informe y su fuente |
 | `/panel/inmuebles/nuevo` · `/panel/importar` | Alta manual o importación del CSV del CRM (cabeceras en castellano, catalán o inglés) |
 | `/panel/inmuebles/[id]` | Expediente: alertas, documentos requeridos y caducidades, lector de documentos, informe y enlaces con marca |
 | `/panel/equipo` · `/panel/unirse/[token]` | Invitaciones por enlace y roles (propietario, administrador, agente) |
