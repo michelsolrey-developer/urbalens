@@ -1,0 +1,138 @@
+/**
+ * Alertas del expediente de un inmueble de agencia. Funciones puras (se prueban con tests).
+ * Combinan los documentos aportados, sus caducidades y las comprobaciones del informe.
+ */
+import type { Check, ReportSections } from "@/lib/report/types";
+
+export type DocKind = "nota_simple" | "cedula" | "cee" | "ite" | "ibi" | "deudas" | "actas" | "otro";
+export type Operation = "venta" | "alquiler" | "alquiler_temporada";
+export type AlertLevel = "red" | "amber" | "green";
+export type Alert = { level: AlertLevel; code: string; text: string; doc?: DocKind };
+
+export const DOC_LABEL: Record<DocKind, string> = {
+  nota_simple: "Nota simple", cedula: "Cédula de habitabilidad", cee: "Certificado energético", ite: "Inspección técnica (ITE)",
+  ibi: "Recibo del IBI", deudas: "Certificado de deudas con la comunidad", actas: "Actas de la comunidad", otro: "Otro documento",
+};
+
+/** Documentos que pide cada operación, con su motivo. */
+export const REQUIRED: Record<Operation, { kind: DocKind; why: string; blocking: boolean }[]> = {
+  venta: [
+    { kind: "cee", why: "Obligatorio para anunciar y vender (RD 390/2021).", blocking: true },
+    { kind: "cedula", why: "En Cataluña se exige para transmitir la vivienda, salvo excepciones.", blocking: true },
+    { kind: "nota_simple", why: "Cargas y titularidad antes de comprometer la venta.", blocking: false },
+    { kind: "ibi", why: "Valor catastral y cuota para el comprador.", blocking: false },
+    { kind: "deudas", why: "Lo pide el notario en la firma.", blocking: false },
+    { kind: "ite", why: "Si el edificio está obligado, el vendedor debe entregarla.", blocking: false },
+  ],
+  alquiler: [
+    { kind: "cee", why: "Obligatorio para anunciar y alquilar (RD 390/2021).", blocking: true },
+    { kind: "cedula", why: "En Cataluña es necesaria para alquilar como vivienda.", blocking: true },
+    { kind: "nota_simple", why: "Comprueba que quien alquila es el titular.", blocking: false },
+  ],
+  alquiler_temporada: [
+    { kind: "cee", why: "Obligatorio para anunciar y alquilar (RD 390/2021).", blocking: true },
+    { kind: "cedula", why: "En Cataluña es necesaria para alquilar como vivienda.", blocking: true },
+  ],
+};
+
+export type AgencyDoc = { kind: DocKind; issued_at: string | null; expires_at: string | null; created_at: string; extracted?: { datos?: Record<string, unknown> } | null };
+
+const addYears = (d: string, y: number) => `${Number(d.slice(0, 4)) + y}${d.slice(4, 10)}`;
+const addDays = (d: string, n: number) => new Date(new Date(d).getTime() + n * 86_400_000).toISOString().slice(0, 10);
+const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v);
+
+/**
+ * Fecha de emisión y caducidad de un documento a partir de lo extraído.
+ * - Certificado energético: 10 años (5 si la letra es G).
+ * - Cédula de habitabilidad: 15 años.
+ * - ITE: 10 años.
+ * - Nota simple y certificado de deudas: no caducan, pero se recomiendan recientes (90 y 30 días).
+ */
+export function docDates(kind: DocKind, datos: Record<string, unknown> = {}): { issued: string | null; expires: string | null; freshUntil: string | null } {
+  const issued = [datos.fecha, datos.fecha_emision].find(isDate)?.slice(0, 10) ?? null;
+  const explicit = isDate(datos.vigencia_hasta) ? datos.vigencia_hasta.slice(0, 10) : null;
+  let expires = explicit;
+  if (!expires && issued) {
+    if (kind === "cee") expires = addYears(issued, /^g$/i.test(String(datos.letra_consumo ?? "")) ? 5 : 10);
+    if (kind === "cedula") expires = addYears(issued, 15);
+    if (kind === "ite") expires = addYears(issued, 10);
+  }
+  const freshUntil = issued && kind === "nota_simple" ? addDays(issued, 90) : issued && kind === "deudas" ? addDays(issued, 30) : null;
+  return { issued, expires, freshUntil };
+}
+
+const daysBetween = (a: Date, b: string) => Math.round((new Date(b).getTime() - a.getTime()) / 86_400_000);
+
+/** Último documento de cada tipo. */
+export function latestDocs(docs: AgencyDoc[]): Map<DocKind, AgencyDoc> {
+  const m = new Map<DocKind, AgencyDoc>();
+  for (const d of [...docs].sort((a, b) => b.created_at.localeCompare(a.created_at))) if (!m.has(d.kind)) m.set(d.kind, d);
+  return m;
+}
+
+export function computeAlerts(input: { operation: Operation | null; docs: AgencyDoc[]; report?: { sections: ReportSections } | null; reportStatus?: string }, today = new Date()): Alert[] {
+  const out: Alert[] = [];
+  const op: Operation = input.operation ?? "venta";
+  const latest = latestDocs(input.docs);
+
+  for (const req of REQUIRED[op]) {
+    const d = latest.get(req.kind);
+    if (!d) {
+      out.push({ level: req.blocking ? "red" : "amber", code: `falta-${req.kind}`, text: `Falta ${DOC_LABEL[req.kind].toLowerCase()}. ${req.why}`, doc: req.kind });
+      continue;
+    }
+    const { expires, freshUntil } = docDates(req.kind, d.extracted?.datos ?? {});
+    const exp = d.expires_at ?? expires;
+    if (exp) {
+      const left = daysBetween(today, exp);
+      if (left < 0) out.push({ level: req.blocking ? "red" : "amber", code: `caducado-${req.kind}`, text: `${DOC_LABEL[req.kind]} caducado el ${exp}.`, doc: req.kind });
+      else if (left <= 90) out.push({ level: "amber", code: `caduca-${req.kind}`, text: `${DOC_LABEL[req.kind]} caduca el ${exp} (en ${left} días).`, doc: req.kind });
+    }
+    if (freshUntil && daysBetween(today, freshUntil) < 0) out.push({ level: "amber", code: `antiguo-${req.kind}`, text: `${DOC_LABEL[req.kind]} de hace más de ${req.kind === "deudas" ? "30" : "90"} días: pide uno actualizado antes de la firma.`, doc: req.kind });
+  }
+
+  // Lo que el lector detectó en cada documento (referencia distinta, embargos, ITE desfavorable…).
+  for (const [kind, d] of latest) {
+    const checks = ((d as AgencyDoc & { checks?: { level: string; text: string }[] }).checks ?? []).filter((c) => c.level === "red");
+    for (const c of checks) out.push({ level: "red", code: `doc-${kind}`, text: `${DOC_LABEL[kind]}: ${c.text}`, doc: kind });
+  }
+
+  // Lo que dice el informe público del inmueble.
+  if (input.reportStatus === "error") out.push({ level: "amber", code: "informe-error", text: "No se pudo generar el informe: revisa la dirección o la referencia catastral." });
+  const s = input.report?.sections;
+  if (s) {
+    const all: Check[] = [...(s.edificio ?? []), ...(s.riesgos ?? []), ...(s.entorno ?? [])];
+    const pick = (id: string) => all.find((c) => c.id === id);
+    const uso = pick("uso"), calif = pick("calificacion"), huts = pick("huts"), ite = pick("ite"), cee = pick("cee");
+    if (uso?.level === "red") out.push({ level: "red", code: "uso", text: uso.detail });
+    if (calif?.level === "red") out.push({ level: "red", code: "calificacion", text: calif.detail });
+    if (huts?.level === "red" && /este piso/i.test(huts.detail)) out.push({ level: "amber", code: "hut", text: huts.detail });
+    if (ite && ite.level === "red" && !latest.has("ite")) out.push({ level: "amber", code: "ite-informe", text: ite.detail, doc: "ite" });
+    if (cee?.level === "red" && !latest.has("cee")) out.push({ level: "amber", code: "cee-letra", text: cee.detail, doc: "cee" });
+  }
+
+  // Sin duplicados por código; primero lo rojo.
+  const seen = new Set<string>();
+  const order = { red: 0, amber: 1, green: 2 } as const;
+  return out.filter((a) => (seen.has(a.code) ? false : (seen.add(a.code), true))).sort((a, b) => order[a.level] - order[b.level]);
+}
+
+export function worstLevel(alerts: Alert[], hasReport: boolean): "red" | "amber" | "green" | "unknown" {
+  if (alerts.some((a) => a.level === "red")) return "red";
+  if (alerts.some((a) => a.level === "amber")) return "amber";
+  return hasReport ? "green" : "unknown";
+}
+
+/** Estado de cada documento requerido, para la lista del expediente. */
+export function checklist(operation: Operation | null, docs: AgencyDoc[], today = new Date()) {
+  const latest = latestDocs(docs);
+  const kinds = [...new Set([...REQUIRED[operation ?? "venta"].map((r) => r.kind), ...(["ite", "ibi", "deudas", "actas", "nota_simple"] as DocKind[])])];
+  return kinds.map((kind) => {
+    const d = latest.get(kind);
+    const req = REQUIRED[operation ?? "venta"].find((r) => r.kind === kind);
+    if (!d) return { kind, label: DOC_LABEL[kind], status: "falta" as const, required: !!req, why: req?.why ?? null, expires: null as string | null };
+    const exp = d.expires_at ?? docDates(kind, d.extracted?.datos ?? {}).expires;
+    const left = exp ? daysBetween(today, exp) : null;
+    return { kind, label: DOC_LABEL[kind], status: left != null && left < 0 ? ("caducado" as const) : left != null && left <= 90 ? ("caduca" as const) : ("vigente" as const), required: !!req, why: req?.why ?? null, expires: exp };
+  });
+}
