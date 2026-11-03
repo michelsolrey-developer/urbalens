@@ -326,7 +326,10 @@ async function environment(p: ResolvedProperty, district: string | null, run: Ru
       if (Number.isFinite(pct)) checks.push({ id: "huts-manzana", title: "Pisos turísticos en la manzana", level: pct >= 10 ? "red" : pct >= 4 ? "amber" : "green", detail: `${pct.toFixed(1)}% de las viviendas de la manzana son de uso turístico (estudio municipal).`, source: "Open Data BCN · densitat d'HUTs per illa" });
     }
   }
-  if (climate) checks.push({ id: "clima", title: "Clima", level: "green", detail: `Temperatura media ${climate.tempAvg} °C; máximas de agosto ${climate.tempMaxSummer} °C; ${climate.rainMm} mm de lluvia al año (normales 1991-2020).`, source: "AEMET OpenData" });
+  if (climate?.tempAvg != null) {
+    const parts = [`Temperatura media ${climate.tempAvg.toLocaleString("es-ES")} °C`, climate.tempMaxSummer != null ? `máximas de agosto ${climate.tempMaxSummer.toLocaleString("es-ES")} °C` : null, climate.tempMinWinter != null ? `mínimas de enero ${climate.tempMinWinter.toLocaleString("es-ES")} °C` : null, climate.rainMm != null ? `${Math.round(climate.rainMm)} mm de lluvia al año` : null, climate.sunHours != null ? `${Math.round(climate.sunHours).toLocaleString("es-ES")} horas de sol` : null].filter(Boolean);
+    checks.push({ id: "clima", title: "Clima", level: "green", detail: `${parts.join("; ")} (normales 1991-2020, estación Barcelona).`, source: "AEMET OpenData" });
+  }
 
   const nearest = new Map<string, Nearby>();
   for (const x of pois ?? []) if (!nearest.has(x.kind) && POI_LABEL[x.kind]) nearest.set(x.kind, { kind: x.kind, label: POI_LABEL[x.kind], name: x.name, distanceM: Math.round(x.distance_m) });

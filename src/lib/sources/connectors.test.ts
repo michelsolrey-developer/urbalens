@@ -260,3 +260,14 @@ describe("Open Data BCN: codificación y obras", () => {
     expect(mapWork(r, 0)).toMatchObject({ id: "bcn-obra:X1", event_date: "2026-03-01", status: "En execució" });
   });
 });
+
+import { parseNormals } from "./aemet";
+describe("AEMET normales", () => {
+  it("detecta los campos por patrón y conserva sus nombres", () => {
+    const rows = [{ mes: "1", t_min_md: "8,9" }, { mes: "8", t_max_md: "29,1" }, { mes: "13", t_med_md: "16,8", p_mes_md: "588", inso_md: "2524" }];
+    expect(parseNormals("0201D", rows)).toMatchObject({ tempAvg: 16.8, tempMaxSummer: 29.1, tempMinWinter: 8.9, rainMm: 588, sunHours: 2524, fields: ["mes", "t_med_md", "p_mes_md", "inso_md"] });
+  });
+  it("sin campos reconocibles devuelve nulos", () => {
+    expect(parseNormals("x", [{ mes: "13", foo: "1" }]).tempAvg).toBeNull();
+  });
+});
