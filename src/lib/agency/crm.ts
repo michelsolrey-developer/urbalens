@@ -96,7 +96,7 @@ export async function exportContact(m: Membership, id: string) {
     db.from("agency_leads").select("kind, status, budget, zone, needs, source, created_at, updated_at").eq("contact_id", id),
     db.from("agency_activities").select("kind, body, due_at, done_at, created_at").eq("contact_id", id).order("created_at"),
   ]);
-  return { exportado_el: new Date().toISOString(), responsable: m.agency.name, contacto: contact, inmuebles: assets ?? [], solicitudes: leads ?? [], actividad: activities ?? [] };
+  return { exportado_el: new Date().toISOString(), responsable: m.agency.name, contacto: contact, inmuebles: assets ?? [], oportunidades: leads ?? [], actividad: activities ?? [] };
 }
 
 export async function linkContact(m: Membership, assetId: string, contactId: string, role: ContactRole) {
@@ -130,7 +130,7 @@ export async function createLead(m: Pick<Membership, "agency" | "userId">, i: { 
     source: i.source ?? "manual", assigned_to: m.userId,
   }).select("id").single();
   if (error) throw new Error(error.message);
-  await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: i.contact_id, asset_id: i.asset_id ?? null, lead_id: data.id, kind: "sistema", body: `Nueva solicitud (${i.source ?? "manual"}).`, created_by: m.userId });
+  await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: i.contact_id, asset_id: i.asset_id ?? null, lead_id: data.id, kind: "sistema", body: `Nueva oportunidad (${i.source ?? "manual"}).`, created_by: m.userId });
   return data.id as string;
 }
 
@@ -138,7 +138,7 @@ export async function setLeadStatus(m: Membership, leadId: string, status: LeadS
   assertWritable(m.agency);
   const db = createAdminClient();
   const { data: lead } = await db.from("agency_leads").select("id, contact_id, asset_id, status").eq("id", leadId).eq("agency_id", m.agency.id).maybeSingle();
-  if (!lead) throw new Error("Solicitud no encontrada.");
+  if (!lead) throw new Error("Oportunidad no encontrada.");
   await db.from("agency_leads").update({ status, lost_reason: status === "perdido" ? lostReason?.trim() || null : null, updated_at: new Date().toISOString() }).eq("id", leadId);
   const label = LEAD_STATUS.find(([k]) => k === status)?.[1] ?? status;
   await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: lead.contact_id, asset_id: lead.asset_id, lead_id: leadId, kind: "sistema", body: `Estado: ${label}${status === "perdido" && lostReason ? ` · ${lostReason}` : ""}.`, created_by: m.userId });

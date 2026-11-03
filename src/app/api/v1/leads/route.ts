@@ -15,8 +15,8 @@ const Body = z.object({
 }).refine((b) => b.email || b.phone, { message: "Indica email o teléfono." });
 
 /**
- * Solicitudes de la web de la agencia, de portales o de campañas. Crea el contacto (sin duplicar
- * por email o teléfono), la solicitud vinculada al inmueble (asset_ref = external_ref) y una nota.
+ * Oportunidades que llegan de la web de la agencia, de portales o de campañas. Crea el contacto (sin duplicar
+ * por email o teléfono), la oportunidad vinculada al inmueble (asset_ref = external_ref) y una nota.
  */
 export async function POST(req: Request) {
   const agencyId = await agencyFromApiKey(req);
@@ -29,6 +29,6 @@ export async function POST(req: Request) {
     const r = await leadFromApi(agency, parsed.data);
     return NextResponse.json({ lead_id: r.leadId, contact_id: r.contactId, existing_contact: r.duplicate }, { status: 201 });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "No se pudo registrar la solicitud." }, { status: 402 });
+    return NextResponse.json({ error: e instanceof Error ? e.message : "No se pudo registrar la oportunidad." }, { status: 402 });
   }
 }

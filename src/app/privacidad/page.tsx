@@ -32,7 +32,7 @@ export default function PrivacyPage() {
       <h3>Inmobiliarias (plan de agencias)</h3>
       <ul>
         <li>Datos de la agencia y de las personas de su equipo: nombre de la agencia, email, rol, marca y datos de contacto.</li>
-        <li>Como encargado, los datos que la agencia introduce de sus clientes: nombre, email, teléfono, documento de identidad, domicilio, papel en la operación, notas, solicitudes, actividad y los contratos que se preparan.</li>
+        <li>Como encargado, los datos que la agencia introduce de sus clientes: nombre, email, teléfono, documento de identidad, domicilio, papel en la operación, notas, oportunidades, actividad y los contratos que se preparan.</li>
       </ul>
       <p>No tratamos categorías especiales de datos (salud, ideología, etc.). Pedimos que no se introduzcan en notas ni documentos.</p>
 

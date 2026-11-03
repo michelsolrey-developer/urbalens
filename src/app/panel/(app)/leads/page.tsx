@@ -9,7 +9,7 @@ import { LeadForm } from "@/components/panel/CrmForms";
 import { eur } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Solicitudes", robots: { index: false } };
+export const metadata: Metadata = { title: "Oportunidades", robots: { index: false } };
 
 const KIND: Record<string, string> = { comprador: "Comprar", inquilino: "Alquilar", propietario: "Captación" };
 
@@ -26,11 +26,11 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   ]);
   const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] : x);
   return (
-    <PanelShell m={m} current="/panel/leads" title="Solicitudes" sub="Interesados en comprar o alquilar y propietarios en captación, de la primera llamada a la firma." actions={<Link className="btn acc" href="?nuevo=1">Nueva solicitud</Link>}>
+    <PanelShell m={m} current="/panel/leads" title="Oportunidades" sub="Interesados en comprar o alquilar y propietarios en captación, de la primera llamada a la firma." actions={<Link className="btn acc" href="?nuevo=1">Nueva oportunidad</Link>}>
       {sp.nuevo && <div style={{ maxWidth: 820, marginBottom: 16 }}><LeadForm contacts={(contacts ?? []).map((c) => ({ id: c.id, label: [c.full_name, c.email].filter(Boolean).join(" · ") }))} assets={(assets ?? []).map((a) => ({ id: a.id, label: a.title || a.address || a.id }))} /></div>}
       <div className="crm-filter">
         {[["", "Todas"], ["comprador", "Comprar"], ["inquilino", "Alquilar"], ["propietario", "Captación"]].map(([k, n]) => <Link key={k} href={k ? `?tipo=${k}` : "?"} className={`chip${(sp.tipo ?? "") === k ? " ok" : ""}`}>{n}</Link>)}
-        <span className="muted" style={{ fontSize: 13 }}>Las solicitudes de tu web o de portales entran solas con la API (<code>POST /api/v1/leads</code>).</span>
+        <span className="muted" style={{ fontSize: 13 }}>Las oportunidades de tu web o de portales entran solas con la API (<code>POST /api/v1/leads</code>).</span>
       </div>
       <div className="crm-board">
         {LEAD_STATUS.map(([status, label]) => {

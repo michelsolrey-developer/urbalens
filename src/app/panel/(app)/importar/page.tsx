@@ -16,7 +16,7 @@ export default async function ImportPage() {
     <PanelShell m={m} current="/panel/importar">
       <div style={{ maxWidth: 900 }} className="stack">
         <p className="lead" style={{ margin: 0 }}>Exporta tu cartera desde el CRM (Inmovilla, Witei, Mobilia, Idealista Tools, una hoja de cálculo…) en CSV. Reconocemos las columnas en castellano, catalán o inglés.</p>
-        <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Basta con <b>dirección</b> o <b>referencia catastral</b>. Opcionales: referencia del CRM, planta, puerta, operación, precio y m². Para sincronizar de forma automática, conecta el feed XML de tu CRM o usa la <Link href="/panel/ajustes#api">API</Link> (inmuebles, contactos y solicitudes).</p>
+        <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Basta con <b>dirección</b> o <b>referencia catastral</b>. Opcionales: referencia del CRM, planta, puerta, operación, precio y m². Para sincronizar de forma automática, conecta el feed XML de tu CRM o usa la <Link href="/panel/ajustes#api">API</Link> (inmuebles, contactos y oportunidades).</p>
         <FeedForm url={ag?.feed_url ?? null} syncedAt={ag?.feed_synced_at ?? null} error={ag?.feed_error ?? null} />
         <h2 style={{ fontFamily: "var(--f-display)", margin: "8px 0 0" }}>Inmuebles por CSV</h2>
         <ImportForm />

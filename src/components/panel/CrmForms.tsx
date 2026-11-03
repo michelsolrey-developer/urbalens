@@ -104,7 +104,7 @@ export function LeadForm({ contacts, assets }: { contacts: Option[]; assets: Opt
         <label className="field">Origen<select className="input" name="source"><option value="manual">Manual</option><option value="telefono">Teléfono</option><option value="whatsapp">WhatsApp</option><option value="portal">Portal</option><option value="web">Web</option><option value="recomendacion">Recomendación</option></select></label>
       </div>
       <label className="field">Qué necesita<textarea className="input txt" name="needs" rows={3} placeholder="3 habitaciones, ascensor, mudanza en marzo, hipoteca preaprobada…" /></label>
-      <div><Submit pending="Creando…">Crear solicitud</Submit></div>
+      <div><Submit pending="Creando…">Crear oportunidad</Submit></div>
       <Msg s={s} />
     </form>
   );
@@ -136,7 +136,7 @@ export function DeleteContactForm({ id }: { id: string }) {
   return (
     <form action={action} className="stack" style={{ gap: 8 }}>
       <input type="hidden" name="id" value={id} />
-      <label className="crm-check"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Confirmo la supresión: se borran el contacto, sus solicitudes y su actividad.</label>
+      <label className="crm-check"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> Confirmo la supresión: se borran el contacto, sus oportunidades y su actividad.</label>
       <div><button className="btn ghost" type="submit" disabled={!sure}>Suprimir contacto</button></div>
       <Msg s={s} />
     </form>

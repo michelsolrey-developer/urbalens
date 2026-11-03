@@ -78,9 +78,9 @@ export async function createLeadAction(_: ActionState, fd: FormData): Promise<Ac
       contactId = r.contact.id;
     }
     await createLead(m, { contact_id: contactId, asset_id: str(fd, "asset_id") || null, kind: (str(fd, "kind") || "comprador") as "comprador", budget: num(str(fd, "budget")), zone: str(fd, "zone") || null, needs: str(fd, "needs") || null, source: str(fd, "source") || "manual" });
-  } catch (e) { return err(e, "No se pudo crear la solicitud."); }
+  } catch (e) { return err(e, "No se pudo crear la oportunidad."); }
   revalidatePath("/panel/leads");
-  return { ok: true, message: "Solicitud creada." };
+  return { ok: true, message: "Oportunidad creada." };
 }
 
 export async function setLeadStatusAction(fd: FormData) {

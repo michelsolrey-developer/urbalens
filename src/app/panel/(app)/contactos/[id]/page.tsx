@@ -44,10 +44,10 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
             {links?.length ? <ul className="doclist">{links.map((l, i) => { const a = one(l.agency_assets) as { id: string; address: string | null; title: string | null } | null; return a && <li key={i}><Link href={`/panel/inmuebles/${a.id}`}>{a.title || a.address}</Link><span className="chip">{ROLE_LABEL[l.role as ContactRole]}</span></li>; })}</ul> : <p className="muted" style={{ margin: 0 }}>Sin inmuebles vinculados.</p>}
           </section>
           <section className="card" style={{ padding: 18 }}>
-            <h2 style={{ fontFamily: "var(--f-display)", margin: "0 0 10px" }}>Solicitudes</h2>
+            <h2 style={{ fontFamily: "var(--f-display)", margin: "0 0 10px" }}>Oportunidades</h2>
             {leads?.length ? <ul className="doclist">{leads.map((l) => { const a = one(l.agency_assets) as { id: string; address: string | null; title: string | null } | null; return (
               <li key={l.id}><div><b>{l.kind === "propietario" ? "Captación" : l.kind === "inquilino" ? "Alquilar" : "Comprar"}</b>{a ? <> · <Link href={`/panel/inmuebles/${a.id}`}>{a.title || a.address}</Link></> : null}<div className="muted" style={{ fontSize: 13 }}>{[l.budget ? eur(Number(l.budget)) : null, l.zone, l.needs].filter(Boolean).join(" · ")}</div></div><span className="chip">{LEAD_STATUS.find(([k]) => k === l.status)?.[1]}</span></li>
-            ); })}</ul> : <p className="muted" style={{ margin: 0 }}>Sin solicitudes. <Link href="/panel/leads">Crear una</Link>.</p>}
+            ); })}</ul> : <p className="muted" style={{ margin: 0 }}>Sin oportunidades. <Link href="/panel/leads?nuevo=1">Crear una</Link>.</p>}
           </section>
           <section className="card stack" style={{ padding: 18 }}>
             <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Actividad</h2>

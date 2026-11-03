@@ -27,11 +27,13 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
     ["/panel/asistente", "Asistente", IcChat, path === "/panel/asistente", <span className="badge new">IA</span>],
     ["/panel/inmuebles", "Inmuebles", IcHome, path === "/panel/inmuebles" && !nivel, counts.assets ? <span className="badge">{counts.assets}</span> : null],
     ["/panel/inmuebles?nivel=red", "Alertas", IcAlert, path === "/panel/inmuebles" && nivel === "red", counts.red ? <span className="badge red">{counts.red}</span> : null],
-    ["/panel/contactos", "Contactos", IcContacts, path.startsWith("/panel/contactos")],
-    ["/panel/leads", "Solicitudes", IcFunnel, path === "/panel/leads"],
     ["/panel/inmuebles/nuevo", "Añadir inmueble", IcPlus, path === "/panel/inmuebles/nuevo"],
     ["/panel/importar", "Importar del CRM", IcUpload, path === "/panel/importar", counts.pending ? <span className="badge warn">{counts.pending}</span> : null],
     ["/panel/compartidos", "Informes compartidos", IcShare, path === "/panel/compartidos"],
+  ];
+  const crm: [string, string, React.FC<{ size?: number }>, boolean][] = [
+    ["/panel/contactos", "Contactos", IcContacts, path.startsWith("/panel/contactos")],
+    ["/panel/leads", "Oportunidades", IcFunnel, path === "/panel/leads"],
   ];
   const second: [string, string, React.FC<{ size?: number }>, boolean][] = [
     ["/panel/equipo", "Equipo", IcUsers, path === "/panel/equipo"],
@@ -52,6 +54,12 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
           {main.map(([href, label, Icon, on, badge]) => (
             <Link key={href} href={href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span>{badge}</Link>
           ))}
+          <div className="app-nav-group" role="group" aria-labelledby="nav-crm">
+            <span id="nav-crm" className="app-nav-label">CRM</span>
+            {crm.map(([href, label, Icon, on]) => (
+              <Link key={href} href={href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span></Link>
+            ))}
+          </div>
           <hr />
           {second.map(([href, label, Icon, on]) => (
             <Link key={href} href={href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span></Link>
