@@ -18,7 +18,7 @@ const AGENCY = ["Expediente de cada inmueble con alertas de caducidad", "Asisten
 
 const B2B: Plan[] = [
   { id: "lite", eyebrow: "Lite", name: "Hasta 10 activos", price: "199 €", unit: "/mes + IVA", per: "19,90 € por activo", fit: "Agencias pequeñas o un equipo que empieza con su cartera exclusiva.", items: ["Hasta 10 inmuebles activos, en venta y alquiler", ...AGENCY], cta: ["Crear cuenta de agencia", "/panel/alta"] },
-  { id: "growth", eyebrow: "Growth", name: "Hasta 50 activos", price: "399 €", unit: "/mes + IVA", per: "7,98 € por activo", fit: "Agencias con cartera activa y varios agentes.", items: ["Hasta 50 inmuebles activos, en venta y alquiler", ...AGENCY], cta: ["Crear cuenta de agencia", "/panel/alta"], hl: true, badge: "Más completo" },
+  { id: "growth", eyebrow: "Growth", name: "Hasta 50 activos", price: "499 €", unit: "/mes + IVA", per: "9,98 € por activo", fit: "Agencias con cartera activa y varios agentes.", items: ["Hasta 50 inmuebles activos, en venta y alquiler", ...AGENCY], cta: ["Crear cuenta de agencia", "/panel/alta"], hl: true, badge: "Más completo" },
   { id: "plus-b2b", eyebrow: "Plus", name: "Más de 50 activos", price: "A medida", unit: "", fit: "Redes de oficinas, promotoras y gestoras de carteras grandes.", items: ["Más de 50 inmuebles activos, en venta y alquiler", "Todo lo del plan Growth", "Integración con tu CRM y puesta en marcha acompañada"], cta: ["Hablemos", "mailto:contacto@urbalens.com?subject=Plan%20Plus%20para%20agencias"] },
 ];
 
