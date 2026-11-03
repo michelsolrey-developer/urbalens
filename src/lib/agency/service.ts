@@ -9,7 +9,7 @@ import { crossCheck, extractDocument, type DocKind as AiDocKind } from "@/lib/ai
 import type { ReportSections } from "@/lib/report/types";
 import { agencyAccess, newAssetsCount, TRIAL_ASSETS, trialEnd } from "@/lib/accounts-core";
 import { claimAccountType, getAccountType, AGENCY_ONLY } from "@/lib/accounts";
-import { computeAlerts, docDates, worstLevel, type AgencyDoc, type DocKind, type Operation } from "./alerts";
+import { computeAlerts, docDates, worstLevel, type AgencyDoc, type ContractLite, type DocKind, type Operation } from "./alerts";
 
 export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string; trial_ends_at: string | null };
 export type Role = "owner" | "admin" | "agent";
@@ -131,8 +131,14 @@ export async function addAssets(agencyId: string, rows: AssetInput[], opts: { so
       updated_at: new Date().toISOString(),
     }))
     .filter((r) => r.address || r.ref_catastral);
-  const withRef = clean.filter((r) => r.external_ref);
-  const noRef = clean.filter((r) => !r.external_ref);
+  // Duplicados: la misma referencia catastral ya está en la cartera (y no es una actualización por external_ref).
+  const rcs = [...new Set(clean.map((r) => r.ref_catastral).filter((x): x is string => !!x))];
+  const { data: known } = rcs.length ? await db.from("agency_assets").select("ref_catastral, external_ref").eq("agency_id", agencyId).in("ref_catastral", rcs) : { data: [] as { ref_catastral: string | null; external_ref: string | null }[] };
+  const knownRc = new Map((known ?? []).map((k) => [k.ref_catastral as string, k.external_ref as string | null]));
+  const deduped = clean.filter((r) => !r.ref_catastral || !knownRc.has(r.ref_catastral) || (r.external_ref && knownRc.get(r.ref_catastral) === r.external_ref));
+  const duplicates = clean.length - deduped.length;
+  const withRef = deduped.filter((r) => r.external_ref);
+  const noRef = deduped.filter((r) => !r.external_ref);
   const ids: string[] = [];
   if (withRef.length) {
     const { data, error } = await db.from("agency_assets").upsert(withRef, { onConflict: "agency_id,external_ref" }).select("id");
@@ -144,7 +150,7 @@ export async function addAssets(agencyId: string, rows: AssetInput[], opts: { so
     if (error) throw new Error(error.message);
     ids.push(...(data ?? []).map((d) => d.id as string));
   }
-  return { ids, skipped: rows.length - clean.length };
+  return { ids, skipped: rows.length - clean.length, duplicates };
 }
 
 /** Genera los informes pendientes de una agencia, de pocos en pocos para no pasar del tiempo de la función. */
@@ -182,11 +188,12 @@ export async function recomputeAlerts(assetId: string) {
   const db = createAdminClient();
   const { data: a } = await db.from("agency_assets").select("id, operation, report_id, report_status").eq("id", assetId).single();
   if (!a) return;
-  const [{ data: docs }, report] = await Promise.all([
+  const [{ data: docs }, report, { data: contracts }] = await Promise.all([
     db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted, checks").eq("asset_id", assetId),
     a.report_id ? db.from("reports").select("sections").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
+    db.from("agency_contracts").select("kind, status, start_date, end_date, data").eq("asset_id", assetId),
   ]);
-  const alerts = computeAlerts({ operation: a.operation as Operation, docs: (docs ?? []) as AgencyDoc[], report: report as { sections: ReportSections } | null, reportStatus: a.report_status });
+  const alerts = computeAlerts({ operation: a.operation as Operation, docs: (docs ?? []) as AgencyDoc[], report: report as { sections: ReportSections } | null, reportStatus: a.report_status, contracts: (contracts ?? []) as ContractLite[] });
   await db.from("agency_assets").update({ alerts, alert_level: worstLevel(alerts, !!a.report_id), updated_at: new Date().toISOString() }).eq("id", assetId);
 }
 
@@ -292,4 +299,10 @@ export async function acceptInvite(token: string, user: { id: string; email?: st
   if (error) return { ok: false as const, error: error.message };
   await db.from("agency_invites").update({ accepted_at: new Date().toISOString() }).eq("id", inv.id);
   return { ok: true as const, agencyId: inv.agency_id as string };
+}
+
+/** Agencia completa por id (para la API con clave y los procesos programados). */
+export async function agencyById(id: string): Promise<Agency | null> {
+  const { data } = await createAdminClient().from("agencies").select(AGENCY_COLS).eq("id", id).maybeSingle();
+  return (data as Agency | null) ?? null;
 }

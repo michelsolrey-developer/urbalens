@@ -22,3 +22,5 @@ export const IcEye = P(<><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 1
 export const IcChevron = P(<path d="m9.5 6 6 6-6 6" />);
 export const IcCalendar = P(<><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>);
 export const IcChat = P(<><path d="M4.5 5.5h15v10h-8l-4.5 3.5v-3.5h-2.5Z" /><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" strokeWidth={2.4} /></>);
+export const IcContacts = P(<><rect x="4" y="3.5" width="16" height="17" rx="2" /><circle cx="12" cy="10" r="2.8" /><path d="M7.5 17c.8-2 2.4-3 4.5-3s3.7 1 4.5 3" /></>);
+export const IcFunnel = P(<><path d="M3.5 5h17l-6.5 7.5V19l-4 1.5v-8Z" /></>);

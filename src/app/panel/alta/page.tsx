@@ -20,7 +20,7 @@ export default async function AltaPage() {
         <p>Tu cartera con información verificada: expediente de cada inmueble, alertas de caducidad e informes con tu marca. Empiezas con 30 días de prueba gratis, hasta 10 inmuebles. Puedes cambiar todo después.</p>
       </section>
       <AgencyForm mode="alta" />
-      <p className="muted" style={{ fontSize: 13 }}>¿Te han invitado a una agencia? Abre el enlace de invitación que te enviaron.</p>
+      <p className="muted" style={{ fontSize: 13 }}>Al crear la agencia aceptas el <a href="/encargo-tratamiento" target="_blank">contrato de encargo de tratamiento</a> y la <a href="/privacidad" target="_blank">política de privacidad</a>. ¿Te han invitado a una agencia? Abre el enlace de invitación que te enviaron.</p>
     </div>
   );
 }

@@ -9,12 +9,12 @@ import {
 import { CopyField } from "./CopyField";
 import { ProcessQueue } from "./ProcessQueue";
 
-function Submit({ children, pending: label }: { children: React.ReactNode; pending: string }) {
+export function Submit({ children, pending: label }: { children: React.ReactNode; pending: string }) {
   const { pending } = useFormStatus();
   return <button className="btn acc" type="submit" disabled={pending}>{pending ? label : children}</button>;
 }
 
-function Msg({ s }: { s: ActionState }) {
+export function Msg({ s }: { s: ActionState }) {
   if (s.error) return <p className="error" role="alert">{s.error}</p>;
   if (s.message) return <p className="ok-msg" role="status">{s.message}</p>;
   return null;

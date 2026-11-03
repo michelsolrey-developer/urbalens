@@ -3,7 +3,7 @@ import { z } from "zod";
 import { answerStream } from "@/lib/agency/assistant";
 import { agencyAccess } from "@/lib/accounts-core";
 import { TRIAL_OVER } from "@/lib/agency/service";
-import { memberChat } from "../../auth";
+import { memberChat } from "@/lib/agency/api-auth";
 
 export const maxDuration = 120;
 

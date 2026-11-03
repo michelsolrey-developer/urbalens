@@ -50,7 +50,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           </div>
           <div><b>Producto</b><Link href="/#informe">Informe de un piso</Link><Link href="/explorar">Encuentra tu zona</Link><Link href="/alquiler">¿Es legal este alquiler?</Link></div>
           <div><b>Agencias</b><Link href="/agencias">Plataforma</Link><Link href="/panel/alta">Crear cuenta</Link><Link href="/panel/ajustes#api">API para el CRM</Link></div>
-          <div><b>Transparencia</b><Link href="/fuentes">Fuentes de datos</Link><Link href="/#preguntas">Preguntas frecuentes</Link></div>
+          <div><b>Transparencia</b><Link href="/fuentes">Fuentes de datos</Link><Link href="/#preguntas">Preguntas frecuentes</Link><Link href="/privacidad">Privacidad</Link><Link href="/encargo-tratamiento">Encargo de tratamiento</Link></div>
         </div>
         <div className="wrap foot-legal">© {new Date().getFullYear()} Urbalens · Barcelona · Datos con licencia abierta de sus organismos (CC BY 4.0, ODbL y equivalentes).</div>
       </footer>

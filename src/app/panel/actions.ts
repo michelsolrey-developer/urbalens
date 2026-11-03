@@ -72,6 +72,7 @@ export async function addAssetAction(_: ActionState, fd: FormData): Promise<Acti
     title: str(fd, "title") || null,
   }], { source: "manual", agentId: m.userId }));
   } catch (e) { return { error: e instanceof Error ? e.message : "No se pudo añadir el inmueble." }; }
+  if (!ids.length) return { error: "Ese inmueble ya está en tu cartera (misma referencia catastral). Búscalo en Inmuebles." };
   revalidatePath("/panel");
   redirect(`/panel/inmuebles/${ids[0]}?generar=1`);
 }
@@ -90,11 +91,11 @@ export async function importAction(_: ActionState, fd: FormData): Promise<Action
   const r = parseCrmCsv(str(fd, "csv"));
   if (!r.rows.length) return { error: "No hay filas válidas." };
   if (r.rows.length > 500) return { error: "Importa como máximo 500 inmuebles por vez." };
-  let ids: string[], skipped: number;
-  try { ({ ids, skipped } = await addAssets(m.agency.id, r.rows, { source: "csv", agentId: m.userId })); }
+  let ids: string[], skipped: number, duplicates: number;
+  try { ({ ids, skipped, duplicates } = await addAssets(m.agency.id, r.rows, { source: "csv", agentId: m.userId })); }
   catch (e) { return { error: e instanceof Error ? e.message : "No se pudo importar." }; }
   revalidatePath("/panel");
-  return { ok: true, message: `${ids.length} inmuebles importados${skipped ? `, ${skipped} filas sin dirección` : ""}. Generando informes…`, data: { imported: ids.length } };
+  return { ok: true, message: `${ids.length} inmuebles importados${skipped ? `, ${skipped} filas sin dirección` : ""}${duplicates ? `, ${duplicates} ya estaban en la cartera (misma referencia catastral)` : ""}. Generando informes…`, data: { imported: ids.length } };
 }
 
 export async function deleteAssetAction(fd: FormData) {

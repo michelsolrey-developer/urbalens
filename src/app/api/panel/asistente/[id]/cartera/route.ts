@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { addChatToPortfolio } from "@/lib/agency/assistant";
-import { memberChat } from "../../auth";
+import { memberChat } from "@/lib/agency/api-auth";
 
 /** Añade la vivienda validada a la cartera, con su informe. */
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {

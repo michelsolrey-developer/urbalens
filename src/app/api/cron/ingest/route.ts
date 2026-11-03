@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { runIngest } from "@/lib/ingest";
 import type { Job } from "@/lib/ingest/types";
+import { syncAllFeeds } from "@/lib/agency/feed";
 
 export const maxDuration = 300;
 
@@ -19,5 +20,7 @@ export async function GET(req: Request) {
   const group = url.searchParams.get("group");
   const only = url.searchParams.get("only")?.split(",").filter(Boolean);
   const report = await runIngest({ group: group && GROUPS.has(group) ? (group as Job["group"]) : undefined, only });
-  return NextResponse.json({ ok: report.every((r) => r.ok), report });
+  // Una vez al día, también los feeds XML de los CRM de las agencias.
+  const feeds = group === "diario" && !only ? await syncAllFeeds().catch((e) => { console.error("feeds", e); return []; }) : [];
+  return NextResponse.json({ ok: report.every((r) => r.ok), report, feeds });
 }

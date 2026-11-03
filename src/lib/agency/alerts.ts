@@ -70,8 +70,43 @@ export function latestDocs(docs: AgencyDoc[]): Map<DocKind, AgencyDoc> {
   return m;
 }
 
-export function computeAlerts(input: { operation: Operation | null; docs: AgencyDoc[]; report?: { sections: ReportSections } | null; reportStatus?: string }, today = new Date()): Alert[] {
+export type ContractLite = { kind: "alquiler" | "arras"; status: string; start_date: string | null; end_date: string | null; data?: { fecha_limite_escritura?: string | null } | null };
+
+/**
+ * Plazos de los contratos validados o firmados:
+ * - Alquiler: depositar la fianza en el Incasòl (2 meses desde el inicio), actualización anual de la renta
+ *   (aviso 30 días antes) y fin del contrato (preaviso del arrendador de 4 meses).
+ * - Arras: fecha límite de la escritura (aviso 15 días antes).
+ */
+export function contractAlerts(contracts: ContractLite[], today = new Date()): Alert[] {
   const out: Alert[] = [];
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  for (const c of contracts.filter((x) => x.status === "validado" || x.status === "firmado")) {
+    if (c.kind === "alquiler" && c.start_date) {
+      const start = new Date(c.start_date);
+      const deposit = new Date(start); deposit.setMonth(deposit.getMonth() + 2);
+      const sinceStart = daysBetween(start, iso(today));
+      if (sinceStart >= -30 && daysBetween(today, iso(deposit)) >= 0) out.push({ level: "amber", code: "fianza-incasol", text: `Deposita la fianza del alquiler en el Incasòl antes del ${iso(deposit)}.` });
+      const next = new Date(start); while (next <= today) next.setFullYear(next.getFullYear() + 1);
+      const left = daysBetween(today, iso(next));
+      if (sinceStart > 300 && left <= 30) out.push({ level: "amber", code: "actualizar-renta", text: `El ${iso(next)} toca actualizar la renta del alquiler (en ${left} días).` });
+      if (c.end_date) {
+        const toEnd = daysBetween(today, c.end_date);
+        if (toEnd >= 0 && toEnd <= 150) out.push({ level: toEnd <= 120 ? "red" : "amber", code: "fin-alquiler", text: `El contrato de alquiler vence el ${c.end_date}: si el arrendador no quiere prorrogar debe avisar con 4 meses de antelación.` });
+      }
+    }
+    const lim = c.kind === "arras" ? c.data?.fecha_limite_escritura : null;
+    if (lim) {
+      const left = daysBetween(today, lim);
+      if (left >= 0 && left <= 15) out.push({ level: "amber", code: "escritura", text: `La escritura debe firmarse como máximo el ${lim} (en ${left} días).` });
+      else if (left < 0 && c.status === "validado") out.push({ level: "red", code: "escritura", text: `Ha vencido el plazo de la escritura (${lim}). Revisa el contrato de arras.` });
+    }
+  }
+  return out;
+}
+
+export function computeAlerts(input: { operation: Operation | null; docs: AgencyDoc[]; report?: { sections: ReportSections } | null; reportStatus?: string; contracts?: ContractLite[] }, today = new Date()): Alert[] {
+  const out: Alert[] = [...contractAlerts(input.contracts ?? [], today)];
   const op: Operation = input.operation ?? "venta";
   const latest = latestDocs(input.docs);
 

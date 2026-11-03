@@ -28,11 +28,16 @@ Add-on del CRM, no un CRM: la agencia sigue en su CRM y Urbalens mantiene la inf
 | `/panel/alta` | Alta de la agencia: nombre, color, logotipo y contacto |
 | `/panel` | Cartera: indicadores, filtros y la alerta más urgente de cada inmueble |
 | `/panel/asistente` | Asistente: el agente escribe la dirección, valida la referencia catastral de la vivienda y pregunta lo que quiera; responde solo con los datos del informe y su fuente |
+| `/panel/contactos` · `/panel/contactos/[id]` | CRM propio: contactos sin duplicados (email/teléfono), papel, base legal, actividad, exportación y supresión (RGPD) |
+| `/panel/leads` | Solicitudes por estado (nuevo → ganado/perdido): compradores, inquilinos y captación |
+| `/panel/inmuebles/[id]/contratos/[cid]` | Contratos de alquiler y arras: datos, comprobaciones bloqueantes, redacción por el agente de IA, revisión, validación registrada y PDF |
 | `/panel/inmuebles/nuevo` · `/panel/importar` | Alta manual o importación del CSV del CRM (cabeceras en castellano, catalán o inglés) |
 | `/panel/inmuebles/[id]` | Expediente: alertas, documentos requeridos y caducidades, lector de documentos, informe y enlaces con marca |
 | `/panel/equipo` · `/panel/unirse/[token]` | Invitaciones por enlace y roles (propietario, administrador, agente) |
 | `/panel/ajustes` | Marca y claves de API |
 | `/r/[token]` | Informe compartido con la marca de la agencia y el comentario firmado del agente; los datos no son editables |
+| `/api/v1/leads` | `POST` solicitud desde la web, un portal o una campaña (crea el contacto sin duplicar y la solicitud) |
+| `/api/v1/contacts` | `POST` alta o actualización de contactos desde el CRM (por `external_ref`, email o teléfono) |
 | `/api/v1/assets` | API del CRM: `POST` alta/actualización por `external_ref` (1–100), `GET` cartera; `/api/v1/assets/{ref}`: `GET` estado y alertas, `DELETE` baja |
 
 Caducidades (`src/lib/agency/alerts.ts`): certificado energético 10 años (5 si G), cédula 15, ITE 10; nota simple y certificado de deudas se recomiendan de menos de 90 y 30 días. Los informes se generan en cola (`/api/panel/process`, y en segundo plano tras cada llamada a la API).

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { IcAlert, IcBrush, IcChat, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSearch, IcShare, IcUpload, IcUsers } from "./Icons";
+import { IcAlert, IcBrush, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSearch, IcShare, IcUpload, IcUsers } from "./Icons";
 
 type Props = {
   agency: { name: string; logo_url: string | null; brand_color: string; plan: string };
@@ -27,6 +27,8 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
     ["/panel/asistente", "Asistente", IcChat, path === "/panel/asistente", <span className="badge new">IA</span>],
     ["/panel/inmuebles", "Inmuebles", IcHome, path === "/panel/inmuebles" && !nivel, counts.assets ? <span className="badge">{counts.assets}</span> : null],
     ["/panel/inmuebles?nivel=red", "Alertas", IcAlert, path === "/panel/inmuebles" && nivel === "red", counts.red ? <span className="badge red">{counts.red}</span> : null],
+    ["/panel/contactos", "Contactos", IcContacts, path.startsWith("/panel/contactos")],
+    ["/panel/leads", "Solicitudes", IcFunnel, path === "/panel/leads"],
     ["/panel/inmuebles/nuevo", "Añadir inmueble", IcPlus, path === "/panel/inmuebles/nuevo"],
     ["/panel/importar", "Importar del CRM", IcUpload, path === "/panel/importar", counts.pending ? <span className="badge warn">{counts.pending}</span> : null],
     ["/panel/compartidos", "Informes compartidos", IcShare, path === "/panel/compartidos"],

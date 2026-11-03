@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { startChat } from "@/lib/agency/assistant";
 import { friendlyError } from "@/lib/report/build";
-import { member } from "./auth";
+import { member } from "@/lib/agency/api-auth";
 
 export const maxDuration = 60;
 

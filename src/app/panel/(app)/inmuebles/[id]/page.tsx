@@ -12,6 +12,14 @@ import { DocumentForm, ShareForm } from "@/components/panel/Forms";
 import { CopyField } from "@/components/panel/CopyField";
 import { deleteAssetAction, deleteDocumentAction, retryAssetAction, revokeShareAction } from "@/app/panel/actions";
 import { eur } from "@/lib/format";
+import { assetContacts, ROLE_LABEL } from "@/lib/agency/crm";
+import { docRequestMessage, missingDocs, type Listing } from "@/lib/agency/automations";
+import { listContracts } from "@/lib/contracts/service";
+import { createContractAction } from "@/app/panel/contract-actions";
+import { unlinkContactAction } from "@/app/panel/crm-actions";
+import { DocRequestPanel, ListingPanel, ReplyPanel } from "@/components/panel/AssetAutomations";
+import { ActivityForm, LinkContactForm } from "@/components/panel/CrmForms";
+import { Timeline } from "@/components/panel/Timeline";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Expediente", robots: { index: false } };
@@ -33,10 +41,23 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
     db.from("agency_shares").select("id, token, agent_name, views, revoked_at, created_at").eq("asset_id", id).order("created_at", { ascending: false }),
     a.report_id ? db.from("reports").select("id, summary, properties(ref_catastral, address, year_built, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
   ]);
+  const prop = (Array.isArray(report?.properties) ? report?.properties[0] : report?.properties) as { ref_catastral: string; address: string; year_built: number | null; built_m2: number | null } | undefined;
+  const [links, contracts, { data: allContacts }, { data: acts }, { data: twins }] = await Promise.all([
+    assetContacts(m.agency.id, id),
+    listContracts(m.agency.id, id),
+    db.from("agency_contacts").select("id, full_name, email").eq("agency_id", m.agency.id).order("full_name").limit(500),
+    db.from("agency_activities").select("id, kind, body, due_at, done_at, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(40),
+    a.property_id || a.ref_catastral
+      ? db.from("agency_assets").select("id, title, address, external_ref").eq("agency_id", m.agency.id).neq("id", id).or([a.property_id ? `property_id.eq.${a.property_id}` : null, a.ref_catastral ? `ref_catastral.eq.${a.ref_catastral}` : null].filter(Boolean).join(","))
+      : Promise.resolve({ data: [] as { id: string; title: string | null; address: string | null; external_ref: string | null }[] }),
+  ]);
+  const owner = links.find((l) => l.role === "propietario")?.contact ?? null;
+  const missing = missingDocs(a.operation as Operation, (docs ?? []) as AgencyDoc[]);
+  const where = prop?.address || a.address || "el inmueble";
+  const docMsg = docRequestMessage({ agency: m.agency.name, agent: m.email?.split("@")[0] ?? null, owner: owner?.full_name ?? null, address: where, items: missing });
   const alerts = (a.alerts ?? []) as Alert[];
   const list = checklist(a.operation as Operation, (docs ?? []) as AgencyDoc[]);
   const sum = report?.summary as ReportSummary | undefined;
-  const prop = (Array.isArray(report?.properties) ? report?.properties[0] : report?.properties) as { ref_catastral: string; address: string; year_built: number | null; built_m2: number | null } | undefined;
   const pending = a.report_status === "pendiente" || a.report_status === "generando";
   const h = await headers();
   const site = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
@@ -66,6 +87,9 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         </div>
       )}
 
+      {!!twins?.length && (
+        <div className="card ct-banner" role="status">Posible duplicado: el mismo inmueble está también en {twins.map((t, i) => <span key={t.id}>{i > 0 && ", "}<Link href={`/panel/inmuebles/${t.id}`}>{t.title || t.address || t.external_ref || "otro expediente"}</Link></span>)}. Revisa si debes unificarlos.</div>
+      )}
       <div className="two">
         <div className="stack">
           <section className="card" style={{ padding: 18 }}>
@@ -107,6 +131,32 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         </div>
 
         <div className="stack">
+          <ListingPanel assetId={a.id} initial={(a.listing ?? null) as Listing | null} hasReport={!!a.report_id} />
+          <DocRequestPanel message={docMsg} items={missing.length} email={owner?.email ?? null} phone={owner?.phone ?? null} subject={`Documentación de ${where}`} />
+          <ReplyPanel assetId={a.id} />
+
+          <section className="card stack" style={{ padding: 18 }}>
+            <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Contactos del inmueble</h2>
+            {links.length ? <ul className="doclist">{links.map((l) => (
+              <li key={`${l.contact.id}-${l.role}`}>
+                <div><Link href={`/panel/contactos/${l.contact.id}`}><b>{l.contact.full_name}</b></Link> <span className="chip">{ROLE_LABEL[l.role]}</span><div className="muted" style={{ fontSize: 13 }}>{[l.contact.email, l.contact.phone].filter(Boolean).join(" · ")}</div></div>
+                <form action={unlinkContactAction}><input type="hidden" name="asset_id" value={a.id} /><input type="hidden" name="contact_id" value={l.contact.id} /><input type="hidden" name="role" value={l.role} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>Quitar</button></form>
+              </li>
+            ))}</ul> : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Vincula al propietario y a los interesados: los contratos y los mensajes se rellenan con sus datos.</p>}
+            <details><summary style={{ cursor: "pointer", fontSize: 14 }}>Vincular contacto</summary><div style={{ marginTop: 10 }}><LinkContactForm assetId={a.id} contacts={(allContacts ?? []).map((c) => ({ id: c.id, label: [c.full_name, c.email].filter(Boolean).join(" · ") }))} /></div></details>
+          </section>
+
+          <section className="card stack" style={{ padding: 18 }}>
+            <div className="auto-head"><div><div className="eyebrow">Agente de contratos · IA</div><h2>Contratos</h2></div></div>
+            {contracts.length ? <ul className="doclist">{contracts.map((c) => (
+              <li key={c.id}><Link href={`/panel/inmuebles/${a.id}/contratos/${c.id}`}><b>{c.kind === "alquiler" ? "Alquiler de vivienda" : "Arras"}</b></Link><span className="muted" style={{ fontSize: 13 }}>{c.status} · {new Date(c.updated_at).toLocaleDateString("es-ES")}</span></li>
+            ))}</ul> : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>El agente redacta el contrato con los datos del expediente y lo comprueba; tú lo revisas y lo validas.</p>}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <form action={createContractAction}><input type="hidden" name="asset_id" value={a.id} /><input type="hidden" name="kind" value="alquiler" /><button className="btn ghost" type="submit">Nuevo contrato de alquiler</button></form>
+              <form action={createContractAction}><input type="hidden" name="asset_id" value={a.id} /><input type="hidden" name="kind" value="arras" /><button className="btn ghost" type="submit">Nuevo contrato de arras</button></form>
+            </div>
+          </section>
+
           <section className="card" style={{ padding: 18 }}>
             <h2 style={{ fontFamily: "var(--f-display)", margin: "0 0 10px" }}>Informe del inmueble</h2>
             {sum ? (
@@ -140,6 +190,12 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
               )}
             </section>
           )}
+
+          <section className="card stack" style={{ padding: 18 }}>
+            <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Actividad</h2>
+            <ActivityForm assetId={a.id} back={`/panel/inmuebles/${a.id}`} />
+            <Timeline items={acts ?? []} back={`/panel/inmuebles/${a.id}`} />
+          </section>
 
           {canManage(m) && (
             <form action={deleteAssetAction}><input type="hidden" name="id" value={a.id} /><button className="btn ghost" type="submit">Quitar de la cartera</button></form>
