@@ -51,6 +51,12 @@ export function isValidChoice(ref: string, candidates: Candidate[], parcelRef: s
   return !!parcelRef && r.startsWith(parcelRef);
 }
 
+/** Operación de la cartera según la que eligió el agente al confirmar: compra → venta, alquiler → alquiler. */
+export function operationFromReport(rep: { kind?: string | null; input?: unknown } | null): "venta" | "alquiler" {
+  const kind = (rep?.input as { kind?: string } | null)?.kind ?? rep?.kind;
+  return kind === "alquiler" ? "alquiler" : "venta";
+}
+
 type Prop = { address: string | null; ref_catastral: string; built_m2: number | null; year_built: number | null; floor: string | null; door: string | null; use: string | null };
 
 /** Expediente compacto que recibe el modelo. Solo datos del informe, con su fuente. */

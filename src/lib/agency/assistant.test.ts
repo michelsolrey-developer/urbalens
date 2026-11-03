@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildContext, isValidChoice, toCandidates, unitLabel } from "./assistant-core";
+import { buildContext, isValidChoice, operationFromReport, toCandidates, unitLabel } from "./assistant-core";
 import type { ReportSections } from "@/lib/report/types";
 
 describe("asistente · viviendas del Catastro", () => {
@@ -43,5 +43,14 @@ describe("asistente · expediente para el modelo", () => {
     expect(ctx.edificio[0]).toMatchObject({ nivel: "red", fuente: "Open Data BCN" });
     expect(ctx.mercado[0].fuente).toBe("Incasòl");
     expect(ctx.cerca).toHaveLength(30);
+  });
+});
+
+describe("asistente · añadir a la cartera", () => {
+  it("respeta la operación elegida al confirmar", () => {
+    expect(operationFromReport({ kind: "alquiler", input: { kind: "alquiler" } })).toBe("alquiler");
+    expect(operationFromReport({ kind: "compra", input: { kind: "compra" } })).toBe("venta");
+    expect(operationFromReport({ kind: "alquiler", input: null })).toBe("alquiler");
+    expect(operationFromReport(null)).toBe("venta");
   });
 });

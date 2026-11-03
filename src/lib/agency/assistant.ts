@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { createReport, resolveProperty } from "@/lib/report/build";
 import type { ReportSections, ReportSummary } from "@/lib/report/types";
-import { buildContext, isValidChoice, SYSTEM_PROMPT, toCandidates, type Candidate, type ChatMessage } from "./assistant-core";
+import { buildContext, isValidChoice, operationFromReport, SYSTEM_PROMPT, toCandidates, type Candidate, type ChatMessage } from "./assistant-core";
 import { addAssets, recomputeAlerts, type Membership } from "./service";
 
 /**
@@ -153,9 +153,11 @@ export async function addChatToPortfolio(m: Membership, chat: Chat) {
   if (chat.asset_id) return chat.asset_id;
   if (!chat.verified_at || !chat.report_id || !chat.ref_catastral) throw new Error("Valida primero la referencia catastral de la vivienda.");
   const db = createAdminClient();
-  const { ids } = await addAssets(m.agency.id, [{ address: chat.address, ref_catastral: chat.ref_catastral, operation: "venta" }], { source: "asistente", agentId: m.userId });
+  // La operación es la que eligió el agente al confirmar la vivienda (queda en el informe).
+  const { data: rep } = await db.from("reports").select("property_id, kind, input").eq("id", chat.report_id).single();
+  const operation = operationFromReport(rep);
+  const { ids } = await addAssets(m.agency.id, [{ address: chat.address, ref_catastral: chat.ref_catastral, operation }], { source: "asistente", agentId: m.userId });
   const assetId = ids[0];
-  const { data: rep } = await db.from("reports").select("property_id").eq("id", chat.report_id).single();
   await db.from("agency_assets").update({ report_id: chat.report_id, property_id: rep?.property_id ?? null, report_status: "listo", updated_at: new Date().toISOString() }).eq("id", assetId);
   await recomputeAlerts(assetId);
   await db.from("agency_chats").update({ asset_id: assetId, updated_at: new Date().toISOString() }).eq("id", chat.id);
