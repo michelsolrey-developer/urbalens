@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 const d = (s: number) => ({ "--d": `${s}s` }) as React.CSSProperties;
 
 const COMPARE: [string, string, string, string][] = [
-  ["Pisos analizados", "1", "3 al mes", "Ilimitados*"],
+  ["Pisos analizados", "1", "3 al mes", "Ilimitados"],
   ["Informe completo con fuente en cada dato", "✓", "✓", "✓"],
   ["Coste a 10 años", "✓", "✓", "✓"],
   ["Lector de actas y documentos con IA", "✓", "✓", "✓"],
@@ -23,7 +23,6 @@ const COMPARE: [string, string, string, string][] = [
 const FAQ = [
   ["¿Qué diferencia hay entre el análisis y la nota simple?", "El análisis cruza más de 20 fuentes públicas sobre el piso, el edificio y el barrio. La nota simple es un documento del Registro de la Propiedad con el titular, las cargas y las hipotecas. Solo hace falta para los pisos que de verdad vas a comprar o alquilar, por eso va aparte."],
   ["¿Qué incluye la nota simple de 12,99 €?", "La pedimos al Registro de la Propiedad, la leemos con IA y la cruzamos con el informe del piso: titularidad, cargas, hipotecas y superficie. Es un pago único por nota, también si tienes una suscripción."],
-  ["¿Qué significa «uso razonable» en el plan Plus?", "Puedes analizar todos los pisos que estés valorando para vivir. No está pensado para uso profesional ni para analizar carteras: para eso están los planes de inmobiliarias."],
   ["¿Los precios llevan IVA?", "Los de particulares, sí: el precio que ves es el que pagas. Los de inmobiliarias se muestran sin IVA."],
   ["¿Qué es un activo en los planes de inmobiliarias?", "Cada inmueble que tienes en cartera en Urbalens, en venta o en alquiler, con su expediente, sus alertas y su informe. Cuando un inmueble se vende o se alquila y lo das de baja, deja de contar."],
   ["¿Funciona fuera de Barcelona?", "Por ahora solo en Barcelona ciudad, donde hemos conectado todas las fuentes municipales."],
@@ -68,7 +67,7 @@ export default function PricingPage() {
               <tbody>{COMPARE.map(([k, ...v]) => <tr key={k}><th scope="row">{k}</th>{v.map((x, i) => <td key={i} className={i === 1 ? "hl" : undefined}>{x}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="muted pr-foot" data-reveal>* Con uso razonable para particulares. La nota simple se paga aparte en todos los planes. Datos de visitas: UCI/SIRA (2023), OCU y Culmia.</p>
+          <p className="muted pr-foot" data-reveal>La nota simple se paga aparte en todos los planes. Datos de visitas: UCI/SIRA (2023), OCU y Culmia.</p>
         </section>
 
         <section className="lp-sec" id="preguntas">
