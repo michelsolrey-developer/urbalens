@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { SearchForm } from "@/components/SearchForm";
 import { CountUp, RevealObserver, StickySteps } from "@/components/landing/Motion";
@@ -57,13 +58,31 @@ export default async function Home() {
   return (
     <>
       <RevealObserver />
+      {/* Portada: foto a pantalla completa, titular y una sola acción */}
+      <section className="lp-cover" aria-labelledby="lp-cover-h">
+        <Image src="/landing/casa.jpg" alt="" fill priority sizes="100vw" className="lp-cover-img" />
+        <div className="lp-cover-shade" aria-hidden="true" />
+        <div className="wrap lp-cover-in">
+          <h1 id="lp-cover-h" className="lp-cover-h"><span>Conoce dónde vas a vivir.</span><span>Encuentra tu lugar ideal.</span></h1>
+          <div className="lp-cover-side">
+            <p>Escribe una dirección de Barcelona y cruzamos más de 20 fuentes oficiales: el edificio, el barrio y lo que va a cambiar alrededor. Con la fuente de cada dato.</p>
+            <div className="lp-cover-cta">
+              <Link href="#informe" className="lp-cta">Crear informe gratis <span aria-hidden="true">→</span></Link>
+              <Link href="/agencias" className="lp-cta-ghost">Para agencias</Link>
+            </div>
+            <span className="lp-cover-badge"><i aria-hidden="true" />Datos públicos oficiales · Barcelona</span>
+          </div>
+        </div>
+        <a href="#informe" className="lp-cover-down" aria-label="Ir al buscador"><span aria-hidden="true" /></a>
+      </section>
+
       <div className="wrap">
-        {/* Héroe */}
-        <section className="lp-hero">
+        {/* Buscador: lo que antes estaba en la portada */}
+        <section className="lp-hero" id="informe">
           <div>
             <span className="lp-pill" data-reveal><b>Barcelona</b>Datos públicos oficiales, explicados</span>
-            <h1 data-reveal style={{ "--d": ".08s" } as React.CSSProperties}>Conoce dónde vas a vivir. <em>Encuentra tu lugar ideal.</em></h1>
-            <p className="sub" data-reveal style={{ "--d": ".16s" } as React.CSSProperties}>Escribe una dirección y cruzamos más de 20 fuentes oficiales: el edificio, el barrio, lo que va a cambiar alrededor y lo que te costará vivir ahí.</p>
+            <h2 className="lp-hero-h" data-reveal style={{ "--d": ".08s" } as React.CSSProperties}>Empieza por una dirección. <em>Te lo contamos todo.</em></h2>
+            <p className="sub" data-reveal style={{ "--d": ".16s" } as React.CSSProperties}>Escribe la calle y el número (y la planta y la puerta si las sabes). Te enseñamos el edificio, el barrio, lo que va a cambiar alrededor y lo que te costará vivir ahí.</p>
             <div data-reveal style={{ "--d": ".24s" } as React.CSSProperties}><SearchForm /></div>
             <div className="lp-trust" data-reveal style={{ "--d": ".3s" } as React.CSSProperties}><span>Vista previa sin registro</span><span>Fuente en cada dato</span><span>Listo en segundos</span></div>
           </div>

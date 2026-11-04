@@ -17,7 +17,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 8);
+    const on = () => setScrolled(window.scrollY > (window.location.pathname === "/" ? window.innerHeight * 0.6 : 8));
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
@@ -28,7 +28,8 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <header className={`bar${scrolled ? " scrolled" : ""}`}>
+      {/* En la portada la cabecera va sobre la foto, transparente, hasta que se hace scroll. */}
+      <header className={`bar${scrolled ? " scrolled" : ""}${path === "/" ? " on-cover" : ""}${path === "/" && !scrolled && !open ? " over" : ""}`}>
         <div className="wrap">
           <Link className="mark" href="/">Urbalens<span>.</span></Link>
           <button type="button" className="menu-btn" aria-expanded={open} aria-controls="nav-main" onClick={() => setOpen((v) => !v)}>
