@@ -8,6 +8,7 @@
  *    dejan una propuesta que la persona revisa, edita y confirma en el chat.
  */
 import { z } from "zod";
+import { trSentences } from "@/i18n/dict";
 
 /* ------------------------------ Texto ------------------------------ */
 
@@ -100,7 +101,7 @@ export const INPUTS = {
     })).min(1).max(MAX_ATTACH),
     inmueble_etiqueta: z.string().trim().max(200).optional().nullable(),
     // Lo rellena el chat al confirmar: los archivos ya subidos al expediente.
-    subidos: z.array(z.object({ file_id: uuid, nombre: z.string().max(200), seccion: z.enum(["multimedia", "documentos"]), detalle: z.string().max(200).optional().nullable() })).max(MAX_ATTACH).optional(),
+    subidos: z.array(z.object({ file_id: uuid, nombre: z.string().max(200), seccion: z.enum(["multimedia", "documentos"]), detalle: z.string().max(200).optional().nullable(), rechazado: z.boolean().optional() })).max(MAX_ATTACH).optional(),
   }),
 } as const;
 
@@ -158,7 +159,7 @@ export const TOOL_LABEL_EN: Record<ToolName, string> = {
 export type ActionStatus = "pendiente" | "hecha" | "descartada" | "error";
 export type AgentAction = {
   id: string; type: ActionType; input: Record<string, unknown>; status: ActionStatus;
-  result?: { text: string; links?: { label: string; href: string }[]; duplicates?: { id: string; full_name: string }[] } | null;
+  result?: { text: string; links?: { label: string; href: string }[]; duplicates?: { id: string; full_name: string }[]; rejected?: { name: string; reasons: string }[] } | null;
   created_at: string; decided_at?: string | null;
 };
 
@@ -307,4 +308,18 @@ export function resolveFiling(input: { archivos: { n: number; seccion: "multimed
   const seen = new Set<number>();
   const archivos = input.archivos.filter((x) => (seen.has(x.n) ? false : (seen.add(x.n), true))).map((x) => ({ ...x, nombre: byN.get(x.n)!.name }));
   return { ok: true, input: { ...input, archivos } };
+}
+
+/** Explicación en el chat cuando el lector ha rechazado documentos al archivarlos. */
+export function rejectionMessage(a: AgentAction, lang: "es" | "en" = "es"): string | null {
+  const rej = a.status === "hecha" ? a.result?.rejected : null;
+  if (!rej?.length) return null;
+  const en = lang === "en";
+  const head = en
+    ? `I haven't filed ${rej.length === 1 ? "this document" : `these ${rej.length} documents`} because the reader couldn't confirm ${rej.length === 1 ? "it belongs" : "they belong"} to this property, or ${rej.length === 1 ? "it is" : "they are"} incomplete:`
+    : `No he archivado ${rej.length === 1 ? "este documento" : `estos ${rej.length} documentos`} porque el lector no ha podido confirmar que ${rej.length === 1 ? "sea" : "sean"} de este inmueble o ${rej.length === 1 ? "está incompleto" : "están incompletos"}:`;
+  const tail = en
+    ? "They don't count as delivered and don't change the file's alerts. Check you have the right document (or the right property), ask for a complete copy and upload it again. You can delete the rejected file from «Documents»."
+    : "No cuentan como entregados ni cambian las alertas del expediente. Comprueba que es el documento (o el inmueble) correcto, pide una copia completa y vuelve a subirla. Puedes borrar el archivo rechazado en «Documentos».";
+  return `${head}\n\n${rej.map((r) => `- **${r.name}**: ${en ? trSentences(r.reasons, "en") : r.reasons}`).join("\n")}\n\n${tail}`;
 }

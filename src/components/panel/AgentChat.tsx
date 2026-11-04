@@ -94,7 +94,7 @@ function clean(o: unknown): unknown {
   return o;
 }
 
-function ActionCard({ chatId, a, onChange, files }: { chatId: string; a: AgentAction; onChange: (a: AgentAction) => void; files: Map<number, File> }) {
+function ActionCard({ chatId, a, onChange, files }: { chatId: string; a: AgentAction; onChange: (a: AgentAction, message?: { text: string; at: string } | null) => void; files: Map<number, File> }) {
   const t = useT();
   const lang = useLang();
   const [draft, setDraft] = useState<Record<string, unknown>>(a.input);
@@ -261,8 +261,9 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
     if (q && !busy) send(q);
   }
 
-  const onActionChange = (a: AgentAction) => {
+  const onActionChange = (a: AgentAction, message?: { text: string; at: string } | null) => {
     setActions((m) => ({ ...m, [a.id]: a }));
+    if (message) setTimeout(() => setMessages((m) => [...m, { role: "assistant", text: message.text, at: message.at }]), 0);
     if (a.status === "hecha" || a.status === "descartada") setMessages((m) => [...m, { role: "user", note: true, at: new Date().toISOString(), text: a.status === "hecha" ? `${t("Guardado", "Saved")}: ${(lang === "en" ? ACTION_TITLE_EN : ACTION_TITLE)[a.type].toLowerCase()}` : `${t("Descartado", "Discarded")}: ${(lang === "en" ? ACTION_TITLE_EN : ACTION_TITLE)[a.type].toLowerCase()}` }]);
   };
   const cards = (ids?: string[]) => chatId && ids?.length ? <div className="ag-cards">{ids.map((id) => actions[id] && <ActionCard key={id} chatId={chatId} a={actions[id]} onChange={onActionChange} files={files} />)}</div> : null;

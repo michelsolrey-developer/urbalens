@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { describePhoto, DOC_KINDS, readDocumentFile, type FileSource, type DocKind as AiDocKind } from "@/lib/ai/documents";
 import { aiReadable, BUCKET, categorize, MB, ROOMS, safeName, validateFile, type FileCategory } from "./files-core";
-import { assertWritable, saveDocument, type Membership } from "./service";
+import { assertWritable, logRejection, saveDocument, verifyForAsset, type Membership } from "./service";
+import { REJECT_PREFIX } from "./doc-verify";
 import { DOC_LABEL, type DocKind } from "./alerts";
 
 /**
@@ -89,8 +90,15 @@ export async function processFile(m: Membership, file: FileRow, opts: { preview?
         await log("documentacion", `Archivo guardado: ${file.name}${r.resumen ? ` (${r.resumen.slice(0, 140)})` : ""}.`);
         return { status: "leido" as const, docKind: "otro" };
       }
-      const { data: asset } = await db.from("agency_assets").select("id, property_id, ref_catastral, m2").eq("id", file.asset_id).single();
-      const saved = await saveDocument(m, asset!, r.kind as DocKind, r.doc, { fileId: file.id });
+      const { data: asset } = await db.from("agency_assets").select("id, property_id, ref_catastral, m2, address, floor, door").eq("id", file.asset_id).single();
+      // Antes de aceptarlo: ¿es de este inmueble y está completo?
+      const v = await verifyForAsset(asset!, r.doc);
+      if (v.status === "invalido") {
+        await update({ status: "error", doc_kind: r.kind, error: REJECT_PREFIX + v.reasons.join(" ") });
+        await logRejection(m, file.asset_id, r.kind as DocKind, v.reasons);
+        return { status: "rechazado" as const, docKind: r.kind, label: DOC_LABEL[r.kind as DocKind], reasons: v.reasons };
+      }
+      const saved = await saveDocument(m, asset!, r.kind as DocKind, r.doc, { fileId: file.id, review: v.status === "dudoso" ? v.reasons[0] : null });
       await update({ status: "leido", doc_kind: r.kind, document_id: saved.id, error: null });
       return { status: "leido" as const, docKind: r.kind, label: DOC_LABEL[r.kind as DocKind], needsReview: saved.needsReview };
     }

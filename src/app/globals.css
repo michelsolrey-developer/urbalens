@@ -723,3 +723,4 @@ textarea.input.txt { font-family: var(--f-body); font-size: 14.5px; min-height: 
 .af-list select.input { padding: 6px 8px; font-size: 12.5px; }
 .af-warn { margin: 0; font-size: 12.5px; }
 @media (max-width: 560px) { .af-list li { grid-template-columns: auto 40px minmax(0, 1fr); } .af-list select.input { grid-column: 2 / -1; } }
+.doc-reject { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: var(--no-soft); color: var(--no); font-size: 12.5px; line-height: 1.45; }

@@ -5,7 +5,7 @@
  */
 import type { Lang } from "./core";
 import { CONTENT_EXACT, CONTENT_PATTERNS } from "./dict-content";
-import { ACTION_EXACT, ACTION_PATTERNS, ACTIVITY_EXACT, ACTIVITY_PATTERNS, API_EXACT, API_PATTERNS, PANEL_EXACT, PANEL_MORE, PANEL_PATTERNS } from "./dict-panel";
+import { ACTION_EXACT, ACTION_PATTERNS, ACTIVITY_EXACT, ACTIVITY_PATTERNS, API_EXACT, API_PATTERNS, PANEL_EXACT, PANEL_MORE, PANEL_PATTERNS, VERIFY_EXACT, VERIFY_PATTERNS } from "./dict-panel";
 
 const EXACT: Record<string, string> = {
   "Esta es una cuenta de agencia. Los informes de particulares se crean con otro email; desde el panel puedes generar los de tu cartera.": "This is an agency account. Reports for individuals need a different email; from the dashboard you can generate the ones for your portfolio.",
@@ -102,8 +102,8 @@ export function trUnit(label: string, lang: Lang): string {
 /** Uso catastral en inglés. */
 export const trUse = (use: string | null | undefined, lang: Lang) => (use && lang === "en" ? USES[use] ?? use : use ?? "");
 
-Object.assign(EXACT, CONTENT_EXACT, PANEL_EXACT, ACTION_EXACT, PANEL_MORE, API_EXACT, ACTIVITY_EXACT);
-PATTERNS.push(...CONTENT_PATTERNS, ...ACTION_PATTERNS, ...PANEL_PATTERNS, ...API_PATTERNS, ...ACTIVITY_PATTERNS);
+Object.assign(EXACT, CONTENT_EXACT, PANEL_EXACT, ACTION_EXACT, PANEL_MORE, API_EXACT, ACTIVITY_EXACT, VERIFY_EXACT);
+PATTERNS.push(...CONTENT_PATTERNS, ...ACTION_PATTERNS, ...PANEL_PATTERNS, ...API_PATTERNS, ...ACTIVITY_PATTERNS, ...VERIFY_PATTERNS);
 
 /** Traduce un texto generado por el servidor; si no se conoce, lo devuelve igual. */
 export function tr(text: string | null | undefined, lang: Lang): string {
@@ -112,6 +112,15 @@ export function tr(text: string | null | undefined, lang: Lang): string {
   if (EXACT[s]) return EXACT[s];
   for (const [re, f] of PATTERNS) { const m = s.match(re); if (m) return f(m); }
   return s;
+}
+
+/** Traduce un texto de varias frases conocidas (p. ej. los motivos de un rechazo), frase a frase. */
+export function trSentences(text: string | null | undefined, lang: Lang): string {
+  const s = text ?? "";
+  if (lang === "es" || !s) return s;
+  const whole = tr(s, lang);
+  if (whole !== s) return whole;
+  return s.split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚÑ«])/).map((x) => tr(x, lang)).join(" ");
 }
 
 /** Para ampliar el diccionario desde otros módulos (textos de alertas, actividad…). */

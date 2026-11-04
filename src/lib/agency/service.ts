@@ -12,6 +12,7 @@ import { isSensitiveDoc } from "./activity";
 import { representationAlerts } from "./representation-core";
 import { claimAccountType, getAccountType, AGENCY_ONLY } from "@/lib/accounts";
 import { computeAlerts, DOC_LABEL, docDates, worstLevel, type AgencyDoc, type ContractLite, type DocKind, type Operation } from "./alerts";
+import { REJECT_PREFIX, verifyDocument, type Verdict } from "./doc-verify";
 
 export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string; trial_ends_at: string | null; legal_name: string | null; tax_id: string | null };
 export type Role = "owner" | "admin" | "agent";
@@ -233,14 +234,38 @@ export async function addDocument(m: Membership, assetId: string, kind: DocKind,
   const asset = await getAssetForMember(m, assetId);
   if (!asset) throw new Error("Inmueble no encontrado.");
   const doc = AI_KINDS.includes(kind as AiDocKind) ? await extractDocument(kind as AiDocKind, text) : null;
+  if (doc) {
+    const v = await verifyForAsset(asset, doc);
+    if (v.status === "invalido") {
+      await logRejection(m, asset.id, kind, v.reasons);
+      throw new DocumentRejected(v.reasons);
+    }
+    return saveDocument(m, asset, kind, doc, { fallbackSummary: text.slice(0, 280), review: v.status === "dudoso" ? v.reasons[0] : null });
+  }
   return saveDocument(m, asset, kind, doc, { fallbackSummary: text.slice(0, 280) });
+}
+
+/** Documento que no es de este inmueble o está incompleto: no entra en el expediente. */
+export class DocumentRejected extends Error {
+  constructor(public reasons: string[]) { super(REJECT_PREFIX + reasons.join(" ")); }
+}
+
+/** ¿Es el documento de este inmueble? Compara lo extraído con la dirección, planta, puerta y referencias del expediente. */
+export async function verifyForAsset(asset: { id: string; property_id: string | null; ref_catastral: string | null; address?: string | null; floor?: string | null; door?: string | null }, doc: Awaited<ReturnType<typeof extractDocument>>): Promise<Verdict> {
+  const { data: prop } = asset.property_id ? await createAdminClient().from("properties").select("ref_catastral, address").eq("id", asset.property_id).maybeSingle() : { data: null };
+  const d = doc.datos as { referencia_catastral?: string | null };
+  return verifyDocument(doc.identificacion, doc.completitud, { address: asset.address || prop?.address, floor: asset.floor, door: asset.door, refs: [prop?.ref_catastral, asset.ref_catastral], city: "Barcelona" }, d.referencia_catastral ?? null);
+}
+
+export async function logRejection(m: Membership, assetId: string, kind: DocKind, reasons: string[]) {
+  await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "ia", section: "documentacion", body: `Documento rechazado (${DOC_LABEL[kind] ?? kind}): ${reasons.join(" ")}`, done_at: new Date().toISOString(), created_by: m.userId });
 }
 
 /**
  * Guarda lo que el lector extrajo de un documento (pegado o subido como archivo), lo cruza con el
  * Catastro y el anuncio, lo deja pendiente de revisión si tiene datos sensibles y recalcula las alertas.
  */
-export async function saveDocument(m: Membership, asset: { id: string; property_id: string | null; ref_catastral: string | null; m2: number | string | null }, kind: DocKind, doc: Awaited<ReturnType<typeof extractDocument>> | null, opts: { fallbackSummary?: string | null; fileId?: string | null } = {}) {
+export async function saveDocument(m: Membership, asset: { id: string; property_id: string | null; ref_catastral: string | null; m2: number | string | null }, kind: DocKind, doc: Awaited<ReturnType<typeof extractDocument>> | null, opts: { fallbackSummary?: string | null; fileId?: string | null; review?: string | null } = {}) {
   const db = createAdminClient();
   let extracted: Record<string, unknown> | null = null, checks: unknown[] = [], summary: string | null = opts.fallbackSummary ?? null, issued: string | null = null, expires: string | null = null;
   if (doc) {
@@ -252,7 +277,9 @@ export async function saveDocument(m: Membership, asset: { id: string; property_
     issued = dates.issued; expires = dates.expires;
   }
   // Datos monetarios, personales o financieros: quedan pendientes de revisión antes de usarse.
-  const needsReview = isSensitiveDoc(kind, ((extracted as { datos?: Record<string, unknown> } | null)?.datos) ?? {});
+  // Si no se ha podido comprobar que sea de este inmueble, también queda pendiente de revisión.
+  if (opts.review) checks = [{ level: "amber", text: opts.review }, ...checks];
+  const needsReview = !!opts.review || isSensitiveDoc(kind, ((extracted as { datos?: Record<string, unknown> } | null)?.datos) ?? {});
   const { data: row, error } = await db.from("agency_documents").insert({ agency_id: m.agency.id, asset_id: asset.id, kind, issued_at: issued, expires_at: expires, summary, extracted, checks, uploaded_by: m.userId, needs_review: needsReview, file_id: opts.fileId ?? null }).select("id").single();
   if (error) throw new Error(error.message);
   await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: asset.id, kind: "sistema", actor: "ia", section: "documentacion", body: `Leído: ${DOC_LABEL[kind] ?? kind}${needsReview ? " (pendiente de revisar: tiene datos sensibles)" : ""}.`, done_at: new Date().toISOString(), created_by: m.userId });

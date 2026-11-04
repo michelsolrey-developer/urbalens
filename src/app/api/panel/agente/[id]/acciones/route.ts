@@ -6,7 +6,8 @@ import { TRIAL_OVER } from "@/lib/agency/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAgentChat, type AgentMessage } from "@/lib/ai/agent";
 import { executeAction } from "@/lib/agency/agent-tools";
-import { decisionNote } from "@/lib/agency/agent-core";
+import { decisionNote, rejectionMessage } from "@/lib/agency/agent-core";
+import { getLang } from "@/i18n/server";
 
 const Body = z.object({
   action_id: z.string().min(1).max(40),
@@ -42,6 +43,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const actions = chat.actions.map((a) => (a.id === action.id ? next : a));
   // La decisión entra en el historial para que el agente la tenga en cuenta en el siguiente mensaje.
   const messages: AgentMessage[] = next.status === "pendiente" ? chat.messages : [...chat.messages, { role: "user" as const, text: decisionNote(next), at: now, note: true }];
+  // Si el lector ha rechazado documentos, el asistente lo explica en el chat (sin esperar a otra pregunta).
+  const message = rejectionMessage(next, await getLang());
+  if (message) messages.push({ role: "assistant", text: message, at: now });
   await createAdminClient().from("agency_chats").update({ actions, messages, updated_at: now }).eq("id", chat.id);
-  return NextResponse.json({ action: next });
+  return NextResponse.json({ action: next, message: message ? { text: message, at: now } : null });
 }

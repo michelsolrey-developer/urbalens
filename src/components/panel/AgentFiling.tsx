@@ -52,7 +52,7 @@ function AssetPicker({ onPick, onCancel }: { onPick: (a: Asset) => void; onCance
  * Propuesta «Archivar en el expediente»: inmueble de destino, sección de cada adjunto y cuáles se suben.
  * Al confirmar sube los archivos desde el navegador (como en el expediente) y registra la decisión.
  */
-export function FilingCard({ chatId, a, files, onChange }: { chatId: string; a: AgentAction; files: Map<number, File>; onChange: (a: AgentAction) => void }) {
+export function FilingCard({ chatId, a, files, onChange }: { chatId: string; a: AgentAction; files: Map<number, File>; onChange: (a: AgentAction, message?: { text: string; at: string } | null) => void }) {
   const t = useT();
   const lang = useLang();
   const input = a.input as { inmueble_id: string; inmueble_etiqueta?: string | null; archivos: { n: number; seccion: Section; nombre?: string | null }[] };
@@ -63,7 +63,7 @@ export function FilingCard({ chatId, a, files, onChange }: { chatId: string; a: 
   const [err, setErr] = useState<string | null>(a.result?.text ? tr(a.result.text, lang) : null);
   const done = useRef(false);
   // Lo ya subido no se vuelve a subir si hay que reintentar la confirmación.
-  const uploaded = useRef(new Map<number, { file_id: string; nombre: string; seccion: Section; detalle?: string | null }>());
+  const uploaded = useRef(new Map<number, { file_id: string; nombre: string; seccion: Section; detalle?: string | null; rechazado?: boolean }>());
   const set = (n: number, patch: Partial<Row>) => setRows((xs) => xs.map((r) => (r.n === n ? { ...r, ...patch } : r)));
   const available = rows.filter((r) => files.has(r.n));
   const chosen = rows.filter((r) => r.on && files.has(r.n));
@@ -72,7 +72,7 @@ export function FilingCard({ chatId, a, files, onChange }: { chatId: string; a: 
     const res = await fetch(`/api/panel/agente/${chatId}/acciones`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action_id: a.id, decision, ...extra }) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(j.error ?? "No se pudo guardar.");
-    onChange(j.action);
+    onChange(j.action, j.message ?? null);
   }
 
   async function confirm() {
@@ -86,6 +86,12 @@ export function FilingCard({ chatId, a, files, onChange }: { chatId: string; a: 
         set(r.n, { state: "subiendo" });
         try {
           const u = await uploadAssetFile(file, { createUrl: `/api/panel/inmuebles/${asset.id}/archivos`, processUrl: (id) => `/api/panel/archivos/${id}`, section: r.seccion, onStage: (st) => set(r!.n, { state: st }) });
+          if (u.status === "rechazado") {
+            const why = (u.reasons ?? []).join(" ");
+            set(r.n, { state: "error", note: `${t("Rechazado", "Rejected")}: ${(u.reasons ?? []).map((x) => tr(x, lang)).join(" ")}` });
+            uploaded.current.set(r.n, { file_id: u.fileId, nombre: file.name, seccion: r.seccion, detalle: why.slice(0, 200), rechazado: true });
+            continue;
+          }
           const note = u.label ? tr(u.label, lang) : u.room ? u.room : null;
           set(r.n, { state: "ok", note: note ?? undefined });
           uploaded.current.set(r.n, { file_id: u.fileId, nombre: file.name, seccion: r.seccion, detalle: note });

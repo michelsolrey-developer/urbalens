@@ -29,7 +29,7 @@ async function json<T>(res: Response): Promise<T> {
   return j as T;
 }
 
-export type UploadResult = { fileId: string; status: string; label?: string; docKind?: string; needsReview?: boolean; room?: string; isDocument?: boolean };
+export type UploadResult = { fileId: string; status: string; label?: string; docKind?: string; needsReview?: boolean; room?: string; isDocument?: boolean; reasons?: string[] };
 
 /**
  * Sube un archivo al expediente y lo procesa (la IA lee el documento o describe la foto).
@@ -71,6 +71,7 @@ export function FileUploader({ assetId, section, token, compact, base }: { asset
     setItems((xs) => [...xs, { key, name: file.name, state: "subiendo", text: t("Subiendo…", "Uploading…") }]);
     try {
       const r = await uploadAssetFile(file, { createUrl, processUrl, section, onStage: (st) => { if (st === "leyendo") set(key, { state: "leyendo", text: section === "documentos" ? t("Leyendo con IA…", "Reading with AI…") : file.type.startsWith("image/") ? t("Describiendo la foto…", "Describing the photo…") : t("Guardando…", "Saving…") }); } });
+      if (r.status === "rechazado") { set(key, { state: "error", text: `${t("Rechazado", "Rejected")}${r.label ? ` (${tr(r.label, lang)})` : ""}: ${(r.reasons ?? []).map((x) => tr(x, lang)).join(" ")}` }); return; }
       const text = r.label ? `${t("Leído", "Read")}: ${tr(r.label, lang)}${r.needsReview ? t(" · pendiente de revisar", " · awaiting review") : ""}`
         : r.docKind === "otro" ? t("Guardado (documento no reconocido por el lector)", "Saved (document not recognised by the reader)")
         : r.room ? `${t("Foto", "Photo")}: ${r.room}${r.isDocument ? t(" · parece un documento: súbelo en Documentos para leerlo", " · looks like a document: upload it under Documents to read it") : ""}`

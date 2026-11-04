@@ -11,6 +11,7 @@ import {
   HEX, inviteMember, normalizeOperation, recomputeAgency, requireMembership,
 } from "@/lib/agency/service";
 import { AGENCY_ONLY, claimAccountType } from "@/lib/accounts";
+import { DocumentRejected } from "@/lib/agency/service";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string; data?: Record<string, unknown> };
 
@@ -137,6 +138,7 @@ export async function addDocumentAction(_: ActionState, fd: FormData): Promise<A
     revalidatePath(`/panel/inmuebles/${assetId}`);
     return { ok: true, message: `${DOC_LABEL[kind]} añadido${r.expires ? `; caduca el ${r.expires}` : ""}.` };
   } catch (e) {
+    if (e instanceof DocumentRejected) return { error: e.message };
     console.error("addDocument", e);
     return { error: "No hemos podido leer el documento. Vuelve a intentarlo." };
   }

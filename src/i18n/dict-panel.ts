@@ -154,3 +154,20 @@ export const ACTIVITY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Vinculado al inmueble como (.+)\.$/, (m) => `Linked to the property as ${ROLE_EN[m[1]] ?? m[1]}.`],
   [/^Estado: (\w+)( · .+)?\.$/, (m) => `Status: ${STAGE_EN[m[1]] ?? m[1]}${m[2] ?? ""}.`],
 ];
+
+/** Motivos por los que el lector rechaza un documento (doc-verify). */
+export const VERIFY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^La referencia catastral del documento \((.+)\) es de otra finca: la de este inmueble es (.+)\.$/, (m) => `The document's cadastral reference (${m[1]}) belongs to another building: this property's is ${m[2]}.`],
+  [/^La referencia catastral del documento \((.+)\) es de otra vivienda del mismo edificio: la de este inmueble es (.+)\.$/, (m) => `The document's cadastral reference (${m[1]}) belongs to another home in the same building: this property's is ${m[2]}.`],
+  [/^La dirección del documento \(«(.*)»\) no coincide con la del inmueble \(«(.*)»\)\.$/, (m) => `The document's address («${m[1]}») doesn't match the property's («${m[2]}»).`],
+  [/^El número del documento \((.+)\) no es el del inmueble \((.+)\)\.$/, (m) => `The street number on the document (${m[1]}) isn't the property's (${m[2]}).`],
+  [/^Es de otra planta \((.+)\); el inmueble está en la (.+)\.$/, (m) => `It is for another floor (${m[1]}); the property is on floor ${m[2]}.`],
+  [/^Es de otra puerta \((.+)\); la del inmueble es la (.+)\.$/, (m) => `It is for another door (${m[1]}); the property's is ${m[2]}.`],
+  [/^El documento es de (.+), no de (.+)\.$/, (m) => `The document is from ${m[1]}, not ${m[2]}.`],
+  [/^El documento está incompleto(?:: falta (.+))?\.$/, (m) => `The document is incomplete${m[1] ? `: missing ${m[1]}` : ""}.`],
+  [/^Documento rechazado \((.+?)\): (.+)$/, (m) => `Document rejected (${DOC_EN[m[1]] ?? m[1]}): ${m[2]}`],
+  [/^Documento rechazado: (.+)$/, (m) => `Document rejected: ${m[1]}`],
+];
+export const VERIFY_EXACT: Record<string, string> = {
+  "No trae la referencia catastral ni la dirección del inmueble: no se puede comprobar que sea de este inmueble.": "It has neither the cadastral reference nor the property's address: it can't be confirmed that it belongs to this property.",
+};

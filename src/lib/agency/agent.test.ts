@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attachmentsText, decisionNote, dueIso, nextAttachN, resolveFiling, matchedTerms, matches, norm, parseInput, toolDefinitions, toolJson, WRITE_TOOLS } from "./agent-core";
+import { attachmentsText, decisionNote, rejectionMessage, dueIso, nextAttachN, resolveFiling, matchedTerms, matches, norm, parseInput, toolDefinitions, toolJson, WRITE_TOOLS } from "./agent-core";
 
 describe("búsqueda de texto", () => {
   it("ignora mayúsculas y acentos", () => {
@@ -80,5 +80,16 @@ describe("adjuntos del chat", () => {
     expect(WRITE_TOOLS.has("archivar_archivos")).toBe(true);
     expect(parseInput("archivar_archivos", { inmueble_id: "00000000-0000-0000-0000-000000000001", archivos: [{ n: 1, seccion: "fotos" }] }).ok).toBe(false);
     expect(parseInput("archivar_archivos", { inmueble_id: "00000000-0000-0000-0000-000000000001", archivos: [{ n: 1, seccion: "multimedia" }] }).ok).toBe(true);
+  });
+});
+
+describe("documentos rechazados al archivar", () => {
+  const a = { id: "x", type: "archivar_archivos" as const, input: {}, status: "hecha" as const, created_at: "", result: { text: "", rejected: [{ name: "nota.pdf", reasons: "El documento está incompleto: falta cargas." }] } };
+  it("el asistente explica en el chat qué ha rechazado y por qué", () => {
+    const es = rejectionMessage(a, "es")!;
+    expect(es).toMatch(/No he archivado este documento/);
+    expect(es).toMatch(/\*\*nota\.pdf\*\*: El documento está incompleto: falta cargas\./);
+    expect(rejectionMessage(a, "en")).toMatch(/The document is incomplete: missing cargas\./);
+    expect(rejectionMessage({ ...a, result: { text: "" } })).toBeNull();
   });
 });
