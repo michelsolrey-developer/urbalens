@@ -319,7 +319,7 @@ export function rejectionMessage(a: AgentAction, lang: "es" | "en" = "es"): stri
     ? `I haven't filed ${rej.length === 1 ? "this document" : `these ${rej.length} documents`} because the reader couldn't confirm ${rej.length === 1 ? "it belongs" : "they belong"} to this property, or ${rej.length === 1 ? "it is" : "they are"} incomplete:`
     : `No he archivado ${rej.length === 1 ? "este documento" : `estos ${rej.length} documentos`} porque el lector no ha podido confirmar que ${rej.length === 1 ? "sea" : "sean"} de este inmueble o ${rej.length === 1 ? "está incompleto" : "están incompletos"}:`;
   const tail = en
-    ? "They don't count as delivered and don't change the file's alerts. Check you have the right document (or the right property), ask for a complete copy and upload it again. You can delete the rejected file from «Documents»."
-    : "No cuentan como entregados ni cambian las alertas del expediente. Comprueba que es el documento (o el inmueble) correcto, pide una copia completa y vuelve a subirla. Puedes borrar el archivo rechazado en «Documentos».";
+    ? "I haven't saved them in the property file, so they don't add noise or change its alerts. Check you have the right document (or the right property), get a complete copy and attach it again."
+    : "No los he guardado en el expediente, así que no ensucian ni cambian sus alertas. Comprueba que es el documento (o el inmueble) correcto, consigue una copia completa y vuelve a adjuntarla.";
   return `${head}\n\n${rej.map((r) => `- **${r.name}**: ${en ? trSentences(r.reasons, "en") : r.reasons}`).join("\n")}\n\n${tail}`;
 }

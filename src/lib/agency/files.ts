@@ -4,7 +4,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { describePhoto, DOC_KINDS, readDocumentFile, type FileSource, type DocKind as AiDocKind } from "@/lib/ai/documents";
 import { aiReadable, BUCKET, categorize, MB, ROOMS, safeName, validateFile, type FileCategory } from "./files-core";
 import { assertWritable, logRejection, saveDocument, verifyForAsset, type Membership } from "./service";
-import { REJECT_PREFIX } from "./doc-verify";
 import { DOC_LABEL, type DocKind } from "./alerts";
 
 /**
@@ -37,6 +36,13 @@ export async function getFile(m: Membership, id: string): Promise<FileRow | null
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { data } = await createAdminClient().from("agency_files").select(COLS).eq("id", id).eq("agency_id", m.agency.id).maybeSingle();
   return (data as FileRow | null) ?? null;
+}
+
+/** Quita un archivo que no se queda en el expediente (almacén y registro). */
+async function discard(file: FileRow) {
+  const db = createAdminClient();
+  await db.storage.from(BUCKET).remove([file.path]);
+  await db.from("agency_files").delete().eq("id", file.id);
 }
 
 async function download(path: string): Promise<Buffer> {
@@ -94,9 +100,11 @@ export async function processFile(m: Membership, file: FileRow, opts: { preview?
       // Antes de aceptarlo: ¿es de este inmueble y está completo?
       const v = await verifyForAsset(asset!, r.doc);
       if (v.status === "invalido") {
-        await update({ status: "error", doc_kind: r.kind, error: REJECT_PREFIX + v.reasons.join(" ") });
-        await logRejection(m, file.asset_id, r.kind as DocKind, v.reasons);
-        return { status: "rechazado" as const, docKind: r.kind, label: DOC_LABEL[r.kind as DocKind], reasons: v.reasons };
+        // No es de este inmueble o está incompleto: no se queda en el expediente (ni en el almacén).
+        // Solo queda la línea de actividad con el motivo.
+        await logRejection(m, file.asset_id, r.kind as DocKind, v.reasons, file.name);
+        await discard(file);
+        return { status: "rechazado" as const, docKind: r.kind, label: DOC_LABEL[r.kind as DocKind], reasons: v.reasons, discarded: true };
       }
       const saved = await saveDocument(m, asset!, r.kind as DocKind, r.doc, { fileId: file.id, review: v.status === "dudoso" ? v.reasons[0] : null });
       await update({ status: "leido", doc_kind: r.kind, document_id: saved.id, error: null });

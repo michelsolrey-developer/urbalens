@@ -105,3 +105,13 @@ export function verifyDocument(ident: DocIdent | null | undefined, completeness:
 
 /** Texto con el que queda marcado un archivo rechazado (y que el chat reconoce). */
 export const REJECT_PREFIX = "Documento rechazado: ";
+
+/** Línea de actividad de un documento rechazado (y que no se ha guardado). */
+export const rejectionBody = (label: string, reasons: string[], fileName?: string | null) =>
+  `Documento rechazado y no guardado (${label}${fileName ? ` · ${fileName}` : ""}): ${reasons.join(" ")}`;
+
+/** Lee esa línea: nombre del archivo y motivos. */
+export function parseRejection(body: string): { label: string; fileName: string | null; reasons: string } | null {
+  const m = /^Documento rechazado(?: y no guardado)? \((.+?)(?: · (.+))?\): (.+)$/s.exec(body);
+  return m ? { label: m[1], fileName: m[2] ?? null, reasons: m[3] } : null;
+}

@@ -6,7 +6,7 @@ import { fullAnalytics, parseFilters } from "./analytics";
 import { startChat } from "./assistant";
 import { clip, dueIso, matchedTerms, matches, parseInput, toolJson, type AgentAction, type ToolName } from "./agent-core";
 import { STAGE_LABEL, type LeadStage } from "./analytics-core";
-import { REJECT_PREFIX } from "./doc-verify";
+import { parseRejection, REJECT_PREFIX } from "./doc-verify";
 
 /*
  * Herramientas del agente. Todas las consultas se filtran por la agencia del usuario (el modelo nunca
@@ -245,17 +245,25 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         // Solo cuenta lo que de verdad está en el expediente de ese inmueble.
         const { data: rows } = await db.from("agency_files").select("id, name, status, error").eq("agency_id", m.agency.id).eq("asset_id", asset.id).in("id", ups.map((u) => u.file_id));
         const byId = new Map((rows ?? []).map((r) => [r.id as string, r]));
-        const inAsset = ups.filter((u) => byId.has(u.file_id));
-        if (!inAsset.length) throw new Error("No se ha encontrado ningún archivo subido en ese inmueble.");
-        // El rechazo lo decide el servidor al leer el documento (no lo que diga el navegador).
-        const isRejected = (u: (typeof ups)[number]) => { const r = byId.get(u.file_id)!; return r.status === "error" && String(r.error ?? "").startsWith(REJECT_PREFIX); };
-        const rejected = inAsset.filter(isRejected).map((u) => ({ name: u.nombre, reasons: String(byId.get(u.file_id)!.error).slice(REJECT_PREFIX.length) }));
-        const saved = inAsset.filter((u) => !isRejected(u));
+        // Los documentos rechazados ya no existen: el rechazo se toma de la actividad que escribió el servidor
+        // al leerlos (no de lo que diga el navegador).
+        const since = new Date(Date.now() - 6 * 3600_000).toISOString();
+        const { data: logs } = await db.from("agency_activities").select("body").eq("agency_id", m.agency.id).eq("asset_id", asset.id).eq("section", "documentacion").like("body", "Documento rechazado%").gte("created_at", since).order("created_at", { ascending: false }).limit(60);
+        const rejections = (logs ?? []).map((l) => parseRejection(String(l.body))).filter((x): x is NonNullable<ReturnType<typeof parseRejection>> => !!x);
+        const rejected: { name: string; reasons: string }[] = [];
+        const saved: typeof ups = [];
+        for (const u of ups) {
+          const row = byId.get(u.file_id);
+          if (row && row.status === "error" && String(row.error ?? "").startsWith(REJECT_PREFIX)) rejected.push({ name: u.nombre, reasons: String(row.error).slice(REJECT_PREFIX.length) });
+          else if (row) saved.push(u);
+          else { const r = rejections.find((x) => x.fileName === u.nombre); if (r) rejected.push({ name: u.nombre, reasons: r.reasons }); }
+        }
+        if (!saved.length && !rejected.length) throw new Error("No se ha encontrado ningún archivo subido en ese inmueble.");
         const media = saved.filter((u) => u.seccion === "multimedia").length, docs = saved.length - media;
         const label = asset.title || asset.address || asset.ref_catastral || "inmueble";
         const what = [media && `${media} a fotos y multimedia`, docs && `${docs} a documentos`].filter(Boolean).join(" y ");
         const parts = [saved.length ? `${saved.length} archivo${saved.length === 1 ? "" : "s"} archivado${saved.length === 1 ? "" : "s"} en «${label}» (${what})` : `ningún archivo archivado en «${label}»`];
-        if (rejected.length) parts.push(`${rejected.length} documento${rejected.length === 1 ? "" : "s"} rechazado${rejected.length === 1 ? "" : "s"}: ${rejected.map((r) => `«${r.name}» (${r.reasons})`).join("; ")}`);
+        if (rejected.length) parts.push(`${rejected.length} documento${rejected.length === 1 ? "" : "s"} rechazado${rejected.length === 1 ? "" : "s"} y no guardado${rejected.length === 1 ? "" : "s"}: ${rejected.map((r) => `«${r.name}» (${r.reasons})`).join("; ")}`);
         return { status: "hecha", result: { text: parts.join(". "), links: [{ label: String(label), href: `/panel/inmuebles/${asset.id}${media && !docs && !rejected.length ? "#multimedia" : "#documento"}` }], ...(rejected.length ? { rejected } : {}) } };
       }
     }

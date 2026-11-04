@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normFloor, parseAddress, verifyDocument } from "./doc-verify";
+import { normFloor, parseAddress, parseRejection, rejectionBody, verifyDocument } from "./doc-verify";
 
 const asset = { address: "Carrer de Verdi 34, Barcelona", floor: "3", door: "1", refs: ["0427610DF3802G0007XY"], city: "Barcelona" };
 const full = { completo: true, faltan: [] };
@@ -53,5 +53,14 @@ describe("normalización", () => {
     expect(normFloor("Bajos")).toBe("bj");
     expect(parseAddress("Passeig de Sant Joan 120").words).toEqual(["sant", "joan"]);
     expect(parseAddress("Avinguda Diagonal, 401").number).toBe("401");
+  });
+});
+
+describe("registro de documentos rechazados", () => {
+  it("guarda y vuelve a leer el nombre del archivo y los motivos", () => {
+    const body = rejectionBody("Nota simple", ["El documento es de Madrid, no de Barcelona.", "El documento está incompleto."], "IMG_8168.webp");
+    expect(body).toBe("Documento rechazado y no guardado (Nota simple · IMG_8168.webp): El documento es de Madrid, no de Barcelona. El documento está incompleto.");
+    expect(parseRejection(body)).toEqual({ label: "Nota simple", fileName: "IMG_8168.webp", reasons: "El documento es de Madrid, no de Barcelona. El documento está incompleto." });
+    expect(parseRejection("Documento rechazado (Nota simple): motivo.")).toEqual({ label: "Nota simple", fileName: null, reasons: "motivo." });
   });
 });

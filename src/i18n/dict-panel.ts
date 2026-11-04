@@ -165,6 +165,7 @@ export const VERIFY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Es de otra puerta \((.+)\); la del inmueble es la (.+)\.$/, (m) => `It is for another door (${m[1]}); the property's is ${m[2]}.`],
   [/^El documento es de (.+), no de (.+)\.$/, (m) => `The document is from ${m[1]}, not ${m[2]}.`],
   [/^El documento está incompleto(?:: falta (.+))?\.$/, (m) => `The document is incomplete${m[1] ? `: missing ${m[1]}` : ""}.`],
+  [/^Documento rechazado y no guardado \((.+?)(?: · (.+))?\): (.+)$/s, (m) => `Document rejected and not saved (${DOC_EN[m[1]] ?? m[1]}${m[2] ? ` · ${m[2]}` : ""}): ${m[3]}`],
   [/^Documento rechazado \((.+?)\): (.+)$/, (m) => `Document rejected (${DOC_EN[m[1]] ?? m[1]}): ${m[2]}`],
   [/^Documento rechazado: (.+)$/, (m) => `Document rejected: ${m[1]}`],
 ];

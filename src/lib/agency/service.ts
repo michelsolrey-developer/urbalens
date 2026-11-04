@@ -12,7 +12,7 @@ import { isSensitiveDoc } from "./activity";
 import { representationAlerts } from "./representation-core";
 import { claimAccountType, getAccountType, AGENCY_ONLY } from "@/lib/accounts";
 import { computeAlerts, DOC_LABEL, docDates, worstLevel, type AgencyDoc, type ContractLite, type DocKind, type Operation } from "./alerts";
-import { REJECT_PREFIX, verifyDocument, type Verdict } from "./doc-verify";
+import { REJECT_PREFIX, rejectionBody, verifyDocument, type Verdict } from "./doc-verify";
 
 export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string; trial_ends_at: string | null; legal_name: string | null; tax_id: string | null };
 export type Role = "owner" | "admin" | "agent";
@@ -257,8 +257,8 @@ export async function verifyForAsset(asset: { id: string; property_id: string | 
   return verifyDocument(doc.identificacion, doc.completitud, { address: asset.address || prop?.address, floor: asset.floor, door: asset.door, refs: [prop?.ref_catastral, asset.ref_catastral], city: "Barcelona" }, d.referencia_catastral ?? null);
 }
 
-export async function logRejection(m: Membership, assetId: string, kind: DocKind, reasons: string[]) {
-  await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "ia", section: "documentacion", body: `Documento rechazado (${DOC_LABEL[kind] ?? kind}): ${reasons.join(" ")}`, done_at: new Date().toISOString(), created_by: m.userId });
+export async function logRejection(m: Membership, assetId: string, kind: DocKind, reasons: string[], fileName?: string | null) {
+  await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "ia", section: "documentacion", body: rejectionBody(DOC_LABEL[kind] ?? kind, reasons, fileName), done_at: new Date().toISOString(), created_by: m.userId });
 }
 
 /**
