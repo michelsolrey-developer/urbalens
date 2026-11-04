@@ -4,6 +4,7 @@ import { requireMembership } from "@/lib/agency/service";
 import { DOC_LABEL, type Alert, type DocKind } from "@/lib/agency/alerts";
 import { Dashboard, MONTHS_SHORT, type DashboardData } from "@/components/panel/Dashboard";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
+import { overviewAnalytics } from "@/lib/agency/analytics";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Vista general", robots: { index: false } };
@@ -30,6 +31,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const to = toD.toISOString().slice(0, 10);
 
   const db = createAdminClient();
+  const anaP = overviewAnalytics(m.agency.id, now);
   const [{ data: assets }, { data: docs }, { data: shares }, { data: agenda }, { data: openContracts }, { data: reviewDocs }] = await Promise.all([
     db.from("agency_assets").select("id, title, address, ref_catastral, report_status, alert_level, alerts, created_at, updated_at, listing_generated:listing->>generated_at, listing_approved:listing->>approved_at").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(2000),
     db.from("agency_documents").select("asset_id, kind, expires_at, created_at").eq("agency_id", m.agency.id).gte("expires_at", from).lt("expires_at", to).order("created_at", { ascending: false }),
@@ -116,6 +118,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     month: { year, month, days },
     perMonth,
     levels,
+    ana: await anaP,
     recent: list.slice(0, 5).map((a) => ({ id: a.id, address: name(a), status: a.report_status, level: a.alert_level, when: when(a.updated_at) })),
   };
 

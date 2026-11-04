@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { IcAlert, IcCalendar, IcCheck, IcChevron, IcClock, IcDoc, IcEye, IcHome } from "./Icons";
+import { ChartEmpty, ColumnChart, CountUp, SplitBar } from "./Charts";
+import { CLIENT_GROUPS, MIN_POINTS } from "@/lib/agency/analytics-core";
+import type { overviewAnalytics } from "@/lib/agency/analytics";
 
 export type DashboardData = {
   totals: { assets: number; complete: number; red: number; expiring: number; missing: number; views: number; shares: number; pending: number };
@@ -9,7 +12,50 @@ export type DashboardData = {
   perMonth: { label: string; value: number }[];
   levels: { red: number; amber: number; green: number; unknown: number };
   recent: { id: string; address: string; status: string; level: string; when: string }[];
+  ana: Awaited<ReturnType<typeof overviewAnalytics>>;
 };
+
+const CLIENT_COLOR: Record<string, string> = { comprador: "var(--s1)", propietario: "var(--s2)", inquilino: "var(--s3)", otro: "var(--s4)" };
+
+/** Fila de analítica de la Vista general: pipeline, clientes nuevos y expedientes. */
+function Analytics({ a }: { a: DashboardData["ana"] }) {
+  const r = a.ready, assets = r.listos + r.faltan + r.sinInforme;
+  return (
+    <section className="dash-ana" aria-labelledby="ana-h">
+      <div className="dash-ana-h"><h2 id="ana-h">Tu negocio, <em>en datos</em></h2><Link className="dc-more" href="/panel/analitica">Ver toda la analítica <IcChevron size={14} /></Link></div>
+
+      <article className="dcard glow rise" style={{ ["--d" as string]: 1 }}>
+        <div className="dc-h"><h2>Antigüedad del pipeline</h2><p>Cuánto llevan las oportunidades activas en su etapa actual.</p></div>
+        {a.aging.total < MIN_POINTS ? <ChartEmpty have={a.aging.total} need={MIN_POINTS} what="oportunidades activas" action={<Link className="dc-more" href="/panel/leads?nuevo=1">Crear una oportunidad</Link>} /> : (<>
+          <div className="dc-meta"><span className="dc-big"><CountUp value={a.aging.stale} /><small>de {a.aging.total} llevan más de un mes paradas</small></span></div>
+          <ColumnChart label={`Oportunidades activas por antigüedad: ${a.aging.rows.map((x) => `${x.label} ${x.value}`).join(", ")}`} series={[{ key: "n", label: "Oportunidades", color: "var(--s1)" }]} height={200}
+            rows={a.aging.rows.map((x) => ({ key: x.key, label: x.label, short: x.short, values: { n: x.value }, href: `/panel/leads?antiguedad=${x.key}` }))} />
+        </>)}
+      </article>
+
+      <article className="dcard glow rise" style={{ ["--d" as string]: 2 }}>
+        <div className="dc-h"><h2>Nuevos clientes por mes</h2><p>Contactos dados de alta en los últimos 12 meses, por su rol.</p></div>
+        {a.clients.total < MIN_POINTS ? <ChartEmpty have={a.clients.total} need={MIN_POINTS} what="contactos nuevos" action={<Link className="dc-more" href="/panel/importar">Importar contactos</Link>} /> : (<>
+          <div className="dc-meta"><span className="dc-big"><CountUp value={a.clients.total} /><small>en 12 meses</small></span></div>
+          <ColumnChart label={`Nuevos clientes por mes. Total: ${a.clients.total}.`} series={CLIENT_GROUPS.map((g) => ({ ...g, color: CLIENT_COLOR[g.key] }))} height={200}
+            rows={a.clients.rows.map((x) => ({ key: x.key, label: x.label, values: x.values }))} />
+        </>)}
+      </article>
+
+      <article className="dcard glow rise" style={{ ["--d" as string]: 3 }}>
+        <div className="dc-h"><h2>Expedientes listos</h2><p>Inmuebles con toda la documentación frente a los que tienen algo pendiente.</p></div>
+        {assets === 0 ? <ChartEmpty have={0} need={1} what="inmueble en cartera" action={<Link className="dc-more" href="/panel/inmuebles/nuevo">Añadir inmueble</Link>} /> : (<>
+          <div className="dc-meta"><span className="dc-big"><CountUp value={Math.round((r.listos / assets) * 100)} suffix="%" /><small>de la cartera, listo para operar</small></span></div>
+          <SplitBar label="Expedientes" parts={[
+            { key: "listos", label: "Completos", value: r.listos, color: "var(--s1)" },
+            { key: "faltan", label: "Falta documentación", value: r.faltan, color: "var(--s2)" },
+            { key: "sin", label: "Informe en curso", value: r.sinInforme, color: "var(--s3)" },
+          ]} />
+        </>)}
+      </article>
+    </section>
+  );
+}
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const SHORT = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -117,7 +163,7 @@ export function Dashboard({ d, name }: { d: DashboardData; name: string }) {
       </div>
 
       <div className="dgrid">
-        <section className="dcard">
+        <section className="dcard glow rise">
           <div className="dc-h"><h2>Pendiente hoy</h2><p>Lo más urgente de tu cartera, primero lo bloqueante.</p></div>
           {d.tasks.length ? (
             <ul className="dc-tasks">{d.tasks.map((x, i) => {
@@ -136,14 +182,14 @@ export function Dashboard({ d, name }: { d: DashboardData; name: string }) {
           {t.pending > 0 && <p className="dc-note">{t.pending} informe(s) generándose. <Link href="/panel/inmuebles">Ver cartera</Link></p>}
         </section>
 
-        <section className="dcard dc-calendar"><Calendar month={d.month} /></section>
+        <section className="dcard glow rise dc-calendar" style={{ ["--d" as string]: 1 }}><Calendar month={d.month} /></section>
 
-        <section className="dcard">
+        <section className="dcard glow rise" style={{ ["--d" as string]: 2 }}>
           <div className="dc-h"><h2>Altas en cartera</h2><p>Inmuebles añadidos por mes, últimos 12 meses.</p></div>
           <AreaChart data={d.perMonth} />
         </section>
 
-        <section className="dcard">
+        <section className="dcard glow rise" style={{ ["--d" as string]: 3 }}>
           <div className="dc-h"><h2>Estado de la cartera</h2><p>Según las alertas de cada expediente.</p></div>
           <div className="dc-stack" role="img" aria-label={`${lv.red} bloqueantes, ${lv.amber} con atención, ${lv.green} listos, ${lv.unknown} sin informe`}>
             {(["red", "amber", "green", "unknown"] as const).map((k) => lv[k] > 0 && <span key={k} className={k} style={{ width: `${(lv[k] / total) * 100}%` }} />)}
@@ -155,6 +201,8 @@ export function Dashboard({ d, name }: { d: DashboardData; name: string }) {
           ))}{!d.recent.length && <li className="muted">Sin movimientos todavía.</li>}</ul>
         </section>
       </div>
+
+      <Analytics a={d.ana} />
     </div>
   );
 }

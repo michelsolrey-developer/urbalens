@@ -131,6 +131,7 @@ export async function createLead(m: Pick<Membership, "agency" | "userId">, i: { 
     source: i.source ?? "manual", assigned_to: m.userId,
   }).select("id").single();
   if (error) throw new Error(error.message);
+  await db.from("agency_lead_stages").insert({ agency_id: m.agency.id, lead_id: data.id, from_status: null, to_status: "nuevo", changed_by: m.userId });
   await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: i.contact_id, asset_id: i.asset_id ?? null, lead_id: data.id, kind: "sistema", actor: "sistema", section: "crm", done_at: new Date().toISOString(), body: `Nueva oportunidad (${i.source ?? "manual"}).`, created_by: m.userId });
   return data.id as string;
 }
@@ -140,7 +141,11 @@ export async function setLeadStatus(m: Membership, leadId: string, status: LeadS
   const db = createAdminClient();
   const { data: lead } = await db.from("agency_leads").select("id, contact_id, asset_id, status").eq("id", leadId).eq("agency_id", m.agency.id).maybeSingle();
   if (!lead) throw new Error("Oportunidad no encontrada.");
-  await db.from("agency_leads").update({ status, lost_reason: status === "perdido" ? lostReason?.trim() || null : null, updated_at: new Date().toISOString() }).eq("id", leadId);
+  const at = new Date().toISOString();
+  const changed = lead.status !== status;
+  // La fecha de etapa solo cambia si cambia la etapa: es lo que mide la antigüedad del pipeline.
+  await db.from("agency_leads").update({ status, lost_reason: status === "perdido" ? lostReason?.trim() || null : null, updated_at: at, ...(changed ? { stage_changed_at: at } : {}) }).eq("id", leadId);
+  if (changed) await db.from("agency_lead_stages").insert({ agency_id: m.agency.id, lead_id: leadId, from_status: lead.status, to_status: status, changed_at: at, changed_by: m.userId });
   const label = LEAD_STATUS.find(([k]) => k === status)?.[1] ?? status;
   await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: lead.contact_id, asset_id: lead.asset_id, lead_id: leadId, kind: "sistema", actor: "sistema", section: "crm", done_at: new Date().toISOString(), body: `Estado: ${label}${status === "perdido" && lostReason ? ` · ${lostReason}` : ""}.`, created_by: m.userId });
 }
