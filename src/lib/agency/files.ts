@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { describePhoto, DOC_KINDS, readDocumentFile, type FileSource, type DocKind as AiDocKind } from "@/lib/ai/documents";
-import { aiReadable, BUCKET, categorize, MB, safeName, validateFile, type FileCategory } from "./files-core";
+import { aiReadable, BUCKET, categorize, MB, ROOMS, safeName, validateFile, type FileCategory } from "./files-core";
 import { assertWritable, saveDocument, type Membership } from "./service";
 import { DOC_LABEL, type DocKind } from "./alerts";
 
@@ -22,7 +22,10 @@ export async function createUpload(m: Membership, assetId: string, f: { name: st
   const category = categorize(f.section, f.mime, f.name);
   const path = `${m.agency.id}/${assetId}/${randomUUID()}-${safeName(f.name)}`;
   const db = createAdminClient();
-  const { data: row, error } = await db.from("agency_files").insert({ agency_id: m.agency.id, asset_id: assetId, category, name: f.name.slice(0, 200), mime: f.mime || "application/octet-stream", size: f.size, path, uploaded_by: m.userId, link_id: linkId, power_id: powerId }).select("id").single();
+  // Lo nuevo va al final de la galería: la portada es la primera foto y solo cambia si la persona lo decide.
+  const { data: last } = await db.from("agency_files").select("sort_order").eq("asset_id", assetId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+  const sort_order = ((last?.sort_order as number | undefined) ?? 0) + 1;
+  const { data: row, error } = await db.from("agency_files").insert({ agency_id: m.agency.id, asset_id: assetId, category, name: f.name.slice(0, 200), mime: f.mime || "application/octet-stream", size: f.size, path, uploaded_by: m.userId, link_id: linkId, power_id: powerId, sort_order }).select("id").single();
   if (error) throw new Error(error.message);
   const { data: up, error: e2 } = await db.storage.from(BUCKET).createSignedUploadUrl(path);
   if (e2 || !up) throw new Error("No se ha podido preparar la subida. Vuelve a intentarlo.");
@@ -132,4 +135,41 @@ export async function mediaForListing(assetId: string) {
     planos: rows.filter((r) => r.category === "plano").length,
     videos: rows.filter((r) => r.category === "video").length,
   };
+}
+
+/* ------------------------------ Galería: orden, edición y borrado ------------------------------ */
+
+/** Nuevo orden de la galería del inmueble (la primera foto es la portada). Ignora ids ajenos. */
+export async function reorderFiles(m: Membership, assetId: string, ids: string[]) {
+  assertWritable(m.agency);
+  const db = createAdminClient();
+  const { data } = await db.from("agency_files").select("id").eq("agency_id", m.agency.id).eq("asset_id", assetId).in("id", ids);
+  const mine = new Set((data ?? []).map((r) => r.id as string));
+  const order = ids.filter((id) => mine.has(id));
+  await Promise.all(order.map((id, i) => db.from("agency_files").update({ sort_order: i + 1, updated_at: new Date().toISOString() }).eq("id", id)));
+  return order.length;
+}
+
+/** Corrige la estancia o la descripción que propuso la IA. */
+export async function updateFileMeta(m: Membership, id: string, meta: { room: string | null; description: string | null }) {
+  assertWritable(m.agency);
+  const file = await getFile(m, id);
+  if (!file) throw new Error("Archivo no encontrado.");
+  const room = meta.room && (ROOMS as readonly string[]).includes(meta.room) ? meta.room : null;
+  const description = meta.description?.trim().slice(0, 400) || null;
+  await createAdminClient().from("agency_files").update({ room, ai_description: description, updated_at: new Date().toISOString() }).eq("id", id);
+  return { ...file, room, ai_description: description };
+}
+
+/** Borra el archivo del almacén y del expediente. Lo extraído de un documento («Documentos leídos») se conserva. */
+export async function deleteFile(m: Membership, id: string) {
+  assertWritable(m.agency);
+  const file = await getFile(m, id);
+  if (!file) throw new Error("Archivo no encontrado.");
+  const db = createAdminClient();
+  const { error } = await db.storage.from(BUCKET).remove([file.path]);
+  if (error) throw new Error("No se ha podido borrar el archivo. Vuelve a intentarlo.");
+  await db.from("agency_files").delete().eq("id", id);
+  await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: file.asset_id, kind: "sistema", actor: "persona", section: file.category === "documento" ? "documentacion" : "multimedia", body: `Archivo borrado: ${file.name}.`, done_at: new Date().toISOString(), created_by: m.userId });
+  return file;
 }

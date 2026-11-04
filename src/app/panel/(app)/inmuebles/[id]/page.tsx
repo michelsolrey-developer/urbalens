@@ -26,7 +26,8 @@ import { DocRequestPanel, ListingPanel, ReplyPanel } from "@/components/panel/As
 import { ActivityForm, LinkContactForm } from "@/components/panel/CrmForms";
 import { Timeline } from "@/components/panel/Timeline";
 import { FileUploader } from "@/components/panel/AssetFiles";
-import { DocumentFiles, MediaGallery } from "@/components/panel/FileGallery";
+import { DocumentFiles } from "@/components/panel/FileGallery";
+import { MediaManager } from "@/components/panel/MediaManager";
 import { listFiles } from "@/lib/agency/files";
 import { pendingReviews, type ActivityItem } from "@/lib/agency/activity";
 import { confirmDocumentAction, createUploadLinkAction } from "@/app/panel/crm-actions";
@@ -197,7 +198,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           <section className="card stack" style={{ padding: 18 }} id="multimedia">
             <div className="auto-head"><div><div className="eyebrow">{t("Fotos y multimedia", "Photos and media")}</div><h2>{t("Fotos, planos y vídeos", "Photos, floor plans and videos")}</h2></div>{mediaFiles.length > 0 && <span className="chip">{mediaFiles.length}</span>}</div>
             <FileUploader assetId={a.id} section="multimedia" />
-            <MediaGallery files={mediaFiles} lang={lang} />
+            <MediaManager assetId={a.id} files={mediaFiles} />
           </section>
           <div id="anuncio" />
           <ListingPanel assetId={a.id} initial={(a.listing ?? null) as Listing | null} hasReport={!!a.report_id} />

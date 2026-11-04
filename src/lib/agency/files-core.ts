@@ -41,3 +41,15 @@ export function safeName(name: string): string {
   const base = name.normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
   return (base || "archivo").slice(-80);
 }
+
+/** Estancias que puede tener una foto (las mismas que propone la IA). */
+export const ROOMS = ["salón", "cocina", "dormitorio", "baño", "terraza", "balcón", "fachada", "vistas", "zona común", "plano", "documento", "otra"] as const;
+
+/** Mueve un elemento de la lista a otra posición (para reordenar la galería). */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || from >= list.length) return list;
+  const out = [...list];
+  const [x] = out.splice(from, 1);
+  out.splice(Math.max(0, Math.min(out.length, to)), 0, x);
+  return out;
+}

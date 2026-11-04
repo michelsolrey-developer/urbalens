@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aiReadable, categorize, MB, safeName, sizeLimit, validateFile } from "./files-core";
+import { moveItem, ROOMS } from "./files-core";
 
 describe("archivos · límites y tipos", () => {
   it("50 MB por vídeo (máximo del plan gratuito de Supabase) y 20 MB por el resto", () => {
@@ -22,5 +23,18 @@ describe("archivos · límites y tipos", () => {
     expect(aiReadable("image/heic")).toBe(true);
     expect(aiReadable("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe(false);
     expect(safeName("Nota simple — Verdi 34 (2026).pdf")).toBe("Nota-simple-Verdi-34-2026-.pdf");
+  });
+});
+
+describe("orden de la galería", () => {
+  it("mueve un elemento a otra posición sin perder ninguno", () => {
+    expect(moveItem(["a", "b", "c", "d"], 3, 0)).toEqual(["d", "a", "b", "c"]);
+    expect(moveItem(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
+    expect(moveItem(["a", "b"], 1, 9)).toEqual(["a", "b"].slice(0, 1).concat("b"));
+    expect(moveItem(["a", "b"], 5, 0)).toEqual(["a", "b"]);
+  });
+  it("las estancias editables incluyen las que propone la IA", () => {
+    expect(ROOMS).toContain("salón");
+    expect(ROOMS).toContain("otra");
   });
 });
