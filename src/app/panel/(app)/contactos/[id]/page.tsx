@@ -3,9 +3,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canManage, requireMembership } from "@/lib/agency/service";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getContact, LEAD_STATUS, ROLE_LABEL, type ContactRole } from "@/lib/agency/crm";
+import { getContact, ROLE_LABEL, type ContactRole } from "@/lib/agency/crm";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { ActivityForm, ContactForm, DeleteContactForm } from "@/components/panel/CrmForms";
+import { LeadAccordion } from "@/components/panel/LeadDetails";
 import { Timeline } from "@/components/panel/Timeline";
 import type { ActivityItem } from "@/lib/agency/activity";
 import { eur } from "@/lib/format";
@@ -46,9 +47,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           </section>
           <section className="card" style={{ padding: 18 }}>
             <h2 style={{ margin: "0 0 10px" }}>Oportunidades</h2>
-            {leads?.length ? <ul className="doclist">{leads.map((l) => { const a = one(l.agency_assets) as { id: string; address: string | null; title: string | null } | null; return (
-              <li key={l.id}><div><b>{l.kind === "propietario" ? "Captación" : l.kind === "inquilino" ? "Alquilar" : "Comprar"}</b>{a ? <> · <Link href={`/panel/inmuebles/${a.id}`}>{a.title || a.address}</Link></> : null}<div className="muted" style={{ fontSize: 13 }}>{[l.budget ? eur(Number(l.budget)) : null, l.zone, l.needs].filter(Boolean).join(" · ")}</div></div><span className="chip">{LEAD_STATUS.find(([k]) => k === l.status)?.[1]}</span></li>
-            ); })}</ul> : <p className="muted" style={{ margin: 0 }}>Sin oportunidades. <Link href="/panel/leads?nuevo=1">Crear una</Link>.</p>}
+            {leads?.length ? <LeadAccordion leads={leads.map((l) => { const a = one(l.agency_assets) as { id: string; address: string | null; title: string | null } | null; return { id: l.id, kind: l.kind, status: l.status, asset: a ? a.title || a.address : null, summary: [l.budget ? eur(Number(l.budget)) : null, l.zone, l.needs].filter(Boolean).join(" · ") }; })} /> : <p className="muted" style={{ margin: 0 }}>Sin oportunidades. <Link href="/panel/leads?nuevo=1">Crear una</Link>.</p>}
           </section>
           <section className="card stack" style={{ padding: 18 }}>
             <h2 style={{ margin: 0 }}>Actividad</h2>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { moveLeadAction } from "@/app/panel/crm-actions";
+import { LeadDetails } from "./LeadDetails";
 
 export type BoardLead = {
   id: string; status: string; kindLabel: string; source: string;
@@ -25,6 +26,7 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [landed, setLanded] = useState<string | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const start = useRef<{ id: string; x: number; y: number; el: HTMLElement; pointer: number } | null>(null);
   const moved = useRef(false);
   const board = useRef<HTMLDivElement>(null);
@@ -107,7 +109,7 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
 
   return (
     <>
-      <p className="crm-hint">Arrastra las tarjetas para cambiarlas de etapa. En el móvil, desde <span aria-hidden="true">⠿</span>; con el teclado, ← y →.</p>
+      <p className="crm-hint">Pulsa una tarjeta para abrirla y arrástrala para cambiarla de etapa (en el móvil, desde <span aria-hidden="true">⠿</span>; con el teclado, Intro para abrir y ← → para mover).</p>
       {error && <p className="error" role="alert">{error}</p>}
       <div ref={board} className={`crm-board${drag ? " dragging" : ""}`}>
         {stages.map(([status, label]) => {
@@ -116,11 +118,12 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
             <section key={status} data-col={status} className={`crm-col${drag?.over === status && dragged?.status !== status ? " over" : ""}`} aria-label={`${label}: ${col.length}`}>
               <header><b>{label}</b><span className="badge">{col.length}</span></header>
               {col.map((l) => (
-                <article key={l.id} data-lead={l.id} tabIndex={0} aria-roledescription="tarjeta arrastrable" aria-label={`${l.contact?.name ?? "Oportunidad"}, ${label}. Flechas izquierda y derecha para cambiar de etapa.`}
+                <article key={l.id} data-lead={l.id} tabIndex={0} aria-roledescription="tarjeta arrastrable" aria-label={`${l.contact?.name ?? "Oportunidad"}, ${label}. Intro para abrirla; flechas izquierda y derecha para cambiar de etapa.`}
                   className={`card crm-lead${drag?.id === l.id ? " placeholder" : ""}${landed === l.id ? " landed" : ""}`}
                   onPointerDown={(e) => onDown(e, l.id)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { start.current = null; setDrag(null); }}
                   onClickCapture={(e) => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false; } }}
-                  onKeyDown={(e) => onKey(e, l)}>
+                  onClick={(e) => { if (!(e.target as HTMLElement).closest("a, .crm-grip")) setDetail(l.id); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); setDetail(l.id); } else onKey(e, l); }}>
                   <LeadCard l={l} />
                 </article>
               ))}
@@ -132,6 +135,15 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
 
       {drag && dragged && (
         <div className="card crm-lead crm-ghost" style={{ width: drag.w, transform: `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px) rotate(2deg)` }} aria-hidden="true"><LeadCard l={dragged} /></div>
+      )}
+
+      {detail && (
+        <div className="crm-modal" role="dialog" aria-modal="true" aria-label="Oportunidad" onClick={(e) => { if (e.target === e.currentTarget) setDetail(null); }} onKeyDown={(e) => e.key === "Escape" && setDetail(null)}>
+          <div className="card crm-modal-box ld-modal">
+            <div className="ld-modal-h"><h2>Oportunidad</h2><button type="button" className="as-link" onClick={() => setDetail(null)} autoFocus>Cerrar</button></div>
+            <LeadDetails id={detail} onStatus={(s) => setLeads((xs) => xs.map((x) => (x.id === detail ? { ...x, status: s } : x)))} />
+          </div>
+        </div>
       )}
 
       {lost && (

@@ -150,6 +150,22 @@ export async function setLeadStatus(m: Membership, leadId: string, status: LeadS
   await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: lead.contact_id, asset_id: lead.asset_id, lead_id: leadId, kind: "sistema", actor: "sistema", section: "crm", done_at: new Date().toISOString(), body: `Estado: ${label}${status === "perdido" && lostReason ? ` · ${lostReason}` : ""}.`, created_by: m.userId });
 }
 
+/** Datos editables de una oportunidad (no la etapa: eso es setLeadStatus, que guarda el historial). */
+export async function updateLead(m: Membership, leadId: string, i: { kind?: "comprador" | "inquilino" | "propietario"; budget?: number | null; zone?: string | null; needs?: string | null }) {
+  assertWritable(m.agency);
+  const db = createAdminClient();
+  const { data: lead } = await db.from("agency_leads").select("id, contact_id, asset_id").eq("id", leadId).eq("agency_id", m.agency.id).maybeSingle();
+  if (!lead) throw new Error("Oportunidad no encontrada.");
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (i.kind) row.kind = i.kind;
+  if (i.budget !== undefined) row.budget = i.budget && i.budget > 0 ? i.budget : null;
+  if (i.zone !== undefined) row.zone = i.zone?.trim().slice(0, 160) || null;
+  if (i.needs !== undefined) row.needs = i.needs?.trim().slice(0, 4000) || null;
+  const { error } = await db.from("agency_leads").update(row).eq("id", leadId);
+  if (error) throw new Error(error.message);
+  await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: lead.contact_id, asset_id: lead.asset_id, lead_id: leadId, kind: "sistema", actor: "sistema", section: "crm", done_at: new Date().toISOString(), body: "Oportunidad actualizada.", created_by: m.userId });
+}
+
 /* ------------------------------ Actividad ------------------------------ */
 
 export async function addActivity(m: Pick<Membership, "agency" | "userId">, i: { contact_id?: string | null; asset_id?: string | null; lead_id?: string | null; kind: string; body: string; due_at?: string | null; actor?: Actor; section?: string | null }) {

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canManage, requireMembership } from "@/lib/agency/service";
-import { addActivity, createContact, createLead, deleteContact, linkContact, setLeadStatus, unlinkContact, updateContact, upsertContacts, type ContactInput, type ContactRole, type LeadStatus } from "@/lib/agency/crm";
+import { addActivity, createContact, createLead, deleteContact, linkContact, setLeadStatus, unlinkContact, updateContact, updateLead, upsertContacts, type ContactInput, type ContactRole, type LeadStatus } from "@/lib/agency/crm";
 import { parseContactsCsv } from "@/lib/agency/import";
 import { syncFeed } from "@/lib/agency/feed";
 import type { ActionState } from "./actions";
@@ -164,4 +164,49 @@ export async function moveLeadAction(id: string, status: string, lostReason: str
   revalidatePath("/panel/leads");
   revalidatePath("/panel");
   return { ok: true };
+}
+
+export type LeadDetail = {
+  id: string; kind: string; status: string; budget: number | null; zone: string | null; needs: string | null; source: string; lost_reason: string | null;
+  created_at: string; stage_changed_at: string | null; contact: { id: string; name: string; phone: string | null; email: string | null } | null;
+  asset: { id: string; label: string } | null; activity: { id: string; kind: string; body: string; at: string; done: boolean; actor: string | null }[];
+};
+
+/** Ficha de una oportunidad para abrirla sin cambiar de página. */
+export async function getLeadAction(id: string): Promise<LeadDetail | null> {
+  const m = await requireMembership("/panel/leads");
+  const db = createAdminClient();
+  const [{ data: l }, { data: acts }] = await Promise.all([
+    db.from("agency_leads").select("id, kind, status, budget, zone, needs, source, lost_reason, created_at, stage_changed_at, agency_contacts(id, full_name, phone, email), agency_assets(id, address, title)").eq("id", id).eq("agency_id", m.agency.id).maybeSingle(),
+    db.from("agency_activities").select("id, kind, body, due_at, done_at, actor, created_at").eq("lead_id", id).eq("agency_id", m.agency.id).order("created_at", { ascending: false }).limit(30),
+  ]);
+  if (!l) return null;
+  const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] ?? null : x);
+  const c = one(l.agency_contacts) as { id: string; full_name: string; phone: string | null; email: string | null } | null;
+  const a = one(l.agency_assets) as { id: string; address: string | null; title: string | null } | null;
+  return {
+    id: l.id, kind: l.kind, status: l.status, budget: l.budget ? Number(l.budget) : null, zone: l.zone, needs: l.needs, source: l.source, lost_reason: l.lost_reason,
+    created_at: l.created_at, stage_changed_at: l.stage_changed_at, contact: c ? { id: c.id, name: c.full_name, phone: c.phone, email: c.email } : null,
+    asset: a ? { id: a.id, label: a.title || a.address || "Inmueble" } : null,
+    activity: (acts ?? []).map((x) => ({ id: x.id, kind: x.kind, body: x.body, at: x.due_at ?? x.created_at, done: !!x.done_at, actor: x.actor })),
+  };
+}
+
+export async function updateLeadAction(id: string, i: { kind?: "comprador" | "inquilino" | "propietario"; budget?: number | null; zone?: string | null; needs?: string | null }): Promise<ActionState> {
+  const m = await requireMembership("/panel/leads");
+  try { await updateLead(m, id, i); } catch (e) { return err(e, "No se pudo guardar."); }
+  revalidatePath("/panel/leads");
+  return { ok: true, message: "Guardado." };
+}
+
+/** Nota rápida en una oportunidad (también queda en la ficha del contacto). */
+export async function leadNoteAction(id: string, kind: string, body: string): Promise<ActionState> {
+  const m = await requireMembership("/panel/leads");
+  if (body.trim().length < 2) return { error: "Escribe la nota." };
+  if (!["nota", "llamada", "email", "whatsapp"].includes(kind)) return { error: "Tipo no válido." };
+  const { data: l } = await createAdminClient().from("agency_leads").select("contact_id, asset_id").eq("id", id).eq("agency_id", m.agency.id).maybeSingle();
+  if (!l) return { error: "Oportunidad no encontrada." };
+  try { await addActivity(m, { contact_id: l.contact_id, asset_id: l.asset_id, lead_id: id, kind, body: body.trim() }); } catch (e) { return err(e, "No se pudo guardar."); }
+  revalidatePath(`/panel/contactos/${l.contact_id}`);
+  return { ok: true, message: "Nota guardada." };
 }
