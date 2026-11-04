@@ -56,7 +56,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
       <div className="crm-filter">
         {[["", t("Todas", "All")], ["comprador", t("Comprar", "Buy")], ["inquilino", t("Alquilar", "Rent")], ["propietario", t("Captación", "Acquisition")]].map(([k, n]) => <Link key={k} href={`?${new URLSearchParams({ ...(k ? { tipo: k } : {}), ...(age ? { antiguedad: age.key } : {}), ...(sp.q ? { q: sp.q } : {}) })}`} className={`chip${(sp.tipo ?? "") === k ? " ok" : ""}`}>{n}</Link>)}
         {age && <Link href={sp.tipo ? `?tipo=${sp.tipo}` : "?"} className="chip warn" aria-label={t("Quitar el filtro de antigüedad", "Clear the age filter")}>{t("En su etapa", "In stage for")}: {tr(age.label, lang)} ×</Link>}
-        <span className="muted" style={{ fontSize: 13 }}>{t("Las oportunidades de tu web o de portales entran solas con la API", "Opportunities from your website or portals come in automatically via the API")} (<code>POST /api/v1/leads</code>).</span>
+        <span className="muted t-13">{t("Las oportunidades de tu web o de portales entran solas con la API", "Opportunities from your website or portals come in automatically via the API")} (<code>POST /api/v1/leads</code>).</span>
       </div>
       <LeadBoard stages={LEAD_STATUS} initial={(leads ?? []).map((l) => {
         const c = one(l.agency_contacts) as { id: string; full_name: string } | null;

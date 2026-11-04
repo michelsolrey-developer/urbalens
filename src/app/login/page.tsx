@@ -47,7 +47,7 @@ function LoginForm() {
         <button className="btn acc" type="submit" disabled={state === "sending"}>{state === "sending" ? t("Enviando…", "Sending…") : t("Enviarme el enlace", "Email me the link")}</button>
         {state === "sent" && <p style={{ margin: 0 }}>{t(`Te hemos enviado un enlace a ${email}. Ábrelo en este dispositivo.`, `We've sent a link to ${email}. Open it on this device.`)}</p>}
         {state === "error" && <p className="error" role="alert">{t("No se ha podido enviar:", "Couldn't send it:")} {msg}</p>}
-        <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>{t("Al entrar aceptas la", "By logging in you accept the")} <Link href="/privacidad">{t("política de privacidad", "privacy policy")}</Link>. {tipo === "particular"
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Al entrar aceptas la", "By logging in you accept the")} <Link href="/privacidad">{t("política de privacidad", "privacy policy")}</Link>. {tipo === "particular"
           ? t("Cada email es de un solo tipo de cuenta. Si ya eres agencia con este email, usa otro para tu cuenta personal.", "Each email belongs to a single account type. If you already use this email as an agency, use another one for your personal account.")
           : t("Cada email es de un solo tipo de cuenta. Si ya eres particular con este email, usa otro para la agencia.", "Each email belongs to a single account type. If you already use this email as an individual, use another one for the agency.")}</p>
       </form>

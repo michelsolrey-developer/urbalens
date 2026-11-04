@@ -74,7 +74,7 @@ export function CollectMockup() {
         <ul className="mk-feed static ag-collect">
           {rows.map(([s, x], i) => <li key={s} style={{ "--i": i } as React.CSSProperties}><span className="mk-ok" aria-hidden="true">✓</span><b>{s}</b><span>{x}</span></li>)}
         </ul>
-        <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>{t("Cada dato guarda su fuente y la fecha en que se consultó.", "Every figure keeps its source and the date it was checked.")}</p>
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Cada dato guarda su fuente y la fecha en que se consultó.", "Every figure keeps its source and the date it was checked.")}</p>
       </div>
     </div>
   );

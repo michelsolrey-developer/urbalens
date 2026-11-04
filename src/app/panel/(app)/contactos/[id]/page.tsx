@@ -42,7 +42,7 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
           {canManage(m) && (
             <section className="card stack" style={{ padding: 18 }}>
               <h2 style={{ margin: 0 }}>{t("Derechos del interesado", "Data subject rights")}</h2>
-              <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Acceso y portabilidad: «Exportar datos» descarga todo lo que guardamos de esta persona. Supresión: borra el contacto salvo que sea parte de un contrato validado (obligación legal de conservación).", "Access and portability: «Export data» downloads everything we store about this person. Erasure: deletes the contact unless they are party to a validated contract (legal retention obligation).")}</p>
+              <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Acceso y portabilidad: «Exportar datos» descarga todo lo que guardamos de esta persona. Supresión: borra el contacto salvo que sea parte de un contrato validado (obligación legal de conservación).", "Access and portability: «Export data» downloads everything we store about this person. Erasure: deletes the contact unless they are party to a validated contract (legal retention obligation).")}</p>
               <DeleteContactForm id={c.id} />
             </section>
           )}

@@ -26,7 +26,7 @@ export function DocumentFiles({ files, lang = "es" }: { files: F[]; lang?: Lang 
       <li key={f.id}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <a href={f.url ?? "#"} target="_blank" rel="noreferrer"><b className="fg-name">{f.name}</b></a>
-          <div className="muted" style={{ fontSize: 12.5 }}>{size(f.size)} · {new Date(f.created_at).toLocaleDateString(locale(lang))}{f.error && f.status !== "leido" && !f.error.startsWith(REJECT_PREFIX) ? ` · ${tr(f.error, lang)}` : ""}</div>
+          <div className="muted t-13">{size(f.size)} · {new Date(f.created_at).toLocaleDateString(locale(lang))}{f.error && f.status !== "leido" && !f.error.startsWith(REJECT_PREFIX) ? ` · ${tr(f.error, lang)}` : ""}</div>
           {f.error?.startsWith(REJECT_PREFIX) && <div className="doc-reject" role="note"><b>{makeT(lang)("No es de este inmueble o está incompleto:", "Not this property's, or incomplete:")}</b> {trSentences(f.error.slice(REJECT_PREFIX.length), lang)}</div>}
         </div>
         <span className="mm-doc-actions"><Status f={f} lang={lang} />{f.canDelete !== false && <DeleteFileButton id={f.id} name={f.name} />}</span>

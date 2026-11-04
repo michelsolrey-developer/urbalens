@@ -35,15 +35,15 @@ export default async function SettingsPage() {
         {!!keys?.length && (
           <ul className="doclist">{keys.map((k) => (
             <li key={k.id}>
-              <div><b>{k.name}</b> <span className="muted" style={{ fontFamily: "var(--f-mono)", fontSize: 12.5 }}>{k.prefix}…</span>
-                <div className="muted" style={{ fontSize: 13 }}>{t("Creada", "Created")} {new Date(k.created_at).toLocaleDateString(locale(lang))}{k.last_used_at ? ` · ${t("último uso", "last used")} ${new Date(k.last_used_at).toLocaleString(locale(lang))}` : t(" · sin usar", " · never used")}{k.revoked_at ? t(" · revocada", " · revoked") : ""}</div></div>
+              <div><b>{k.name}</b> <span className="muted" style={{ fontFamily: "var(--f-mono)", fontSize: 13 }}>{k.prefix}…</span>
+                <div className="muted t-13">{t("Creada", "Created")} {new Date(k.created_at).toLocaleDateString(locale(lang))}{k.last_used_at ? ` · ${t("último uso", "last used")} ${new Date(k.last_used_at).toLocaleString(locale(lang))}` : t(" · sin usar", " · never used")}{k.revoked_at ? t(" · revocada", " · revoked") : ""}</div></div>
               {admin && !k.revoked_at && <form action={revokeApiKeyAction}><input type="hidden" name="id" value={k.id} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>{t("Revocar", "Revoke")}</button></form>}
             </li>
           ))}</ul>
         )}
         <div className="card" style={{ padding: 18 }}>
           <div className="eyebrow" style={{ marginBottom: 8 }}>{t("Referencia rápida", "Quick reference")}</div>
-          <pre style={{ margin: 0, overflowX: "auto", fontFamily: "var(--f-mono)", fontSize: 12.5, lineHeight: 1.6 }}>{`# ${t("Alta o actualización de un inmueble (por su referencia en el CRM)", "Create or update a property (by its CRM reference)")}
+          <pre style={{ margin: 0, overflowX: "auto", fontFamily: "var(--f-mono)", fontSize: 13, lineHeight: 1.6 }}>{`# ${t("Alta o actualización de un inmueble (por su referencia en el CRM)", "Create or update a property (by its CRM reference)")}
 curl -X POST ${site}/api/v1/assets \\
   -H "Authorization: Bearer ul_…" -H "Content-Type: application/json" \\
   -d '{"external_ref":"A-1024","address":"Carrer de Verdi 34, Barcelona","floor":"3","door":"1","operation":"venta","price":390000,"m2":75}'

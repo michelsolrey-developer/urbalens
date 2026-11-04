@@ -37,7 +37,7 @@ export function RentChecker({ items }: { items: Item[] }) {
         <div className="eyebrow">{t("Resultado", "Result")}</div>
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
           <span className={`chip ${r.over > 0 ? "no" : "ok"}`}><i />{r.over > 0 ? t("Por encima del límite", "Above the cap") : t("Dentro del límite", "Within the cap")}</span>
-          <span className="muted" style={{ fontSize: 13 }}>{r.basis === "indice" ? t("Límite: índice de referencia", "Cap: reference index") : t("Límite: renta del contrato anterior", "Cap: previous contract rent")}</span>
+          <span className="muted t-13">{r.basis === "indice" ? t("Límite: índice de referencia", "Cap: reference index") : t("Límite: renta del contrato anterior", "Cap: previous contract rent")}</span>
         </div>
         <div className="big num" style={{ marginTop: 8 }}>{r.over > 0 ? `+${e(r.over)} ${t("/mes", "/month")}` : `${e(-r.over)} ${t("de margen", "below the cap")}`}</div>
         <div className="muted">{r.over > 0 ? t(`Un ${r.overPct}% por encima. En un año serían ${e(r.overYear)} de más.`, `${r.overPct}% above. Over a year that is ${e(r.overYear)} too much.`) : t("La renta pedida no supera el límite.", "The rent asked does not exceed the cap.")}</div>

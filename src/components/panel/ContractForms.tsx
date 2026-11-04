@@ -13,8 +13,8 @@ function People({ name, label, people, selected, prefer }: { name: string; label
   const sorted = [...people].sort((a, b) => Number(b.role === prefer) - Number(a.role === prefer));
   return (
     <fieldset className="crm-roles"><legend>{label}</legend>
-      {sorted.length ? sorted.map((p) => <label key={`${name}-${p.id}`}><input type="checkbox" name={name} value={p.id} defaultChecked={selected.includes(p.id)} /> {p.name} <span className="muted" style={{ fontSize: 12 }}>({p.role})</span></label>)
-        : <span className="muted" style={{ fontSize: 13 }}>{t("Vincula primero los contactos al inmueble.", "Link the contacts to the property first.")}</span>}
+      {sorted.length ? sorted.map((p) => <label key={`${name}-${p.id}`}><input type="checkbox" name={name} value={p.id} defaultChecked={selected.includes(p.id)} /> {p.name} <span className="muted t-12">({p.role})</span></label>)
+        : <span className="muted t-13">{t("Vincula primero los contactos al inmueble.", "Link the contacts to the property first.")}</span>}
     </fieldset>
   );
 }
@@ -109,7 +109,7 @@ export function GenerateButton({ id, disabled, again }: { id: string; disabled: 
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div><button className="btn acc" type="button" disabled={disabled || busy} onClick={go}>{busy ? t("El agente está redactando… (1-2 min)", "The agent is drafting… (1-2 min)") : again ? t("Volver a redactar", "Redraft") : t("Redactar con el agente de IA", "Draft with the AI agent")}</button></div>
-      {disabled && <span className="muted" style={{ fontSize: 13 }}>{t("Resuelve las comprobaciones en rojo para poder redactar.", "Resolve the red checks before drafting.")}</span>}
+      {disabled && <span className="muted t-13">{t("Resuelve las comprobaciones en rojo para poder redactar.", "Resolve the red checks before drafting.")}</span>}
       {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
     </div>
   );

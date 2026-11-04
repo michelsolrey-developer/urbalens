@@ -112,7 +112,7 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
           {!userId ? (
             <>
               <Link className="btn acc" href={`/login?next=/informe/${r.id}`}>{t("Crear mi cuenta gratis", "Create my free account")}</Link>
-              <span className="muted" style={{ fontSize: 13 }}>{t(`La cuenta de prueba incluye ${FREE_REPORTS} informes completos. ¿Ya tienes cuenta?`, `The trial account includes ${FREE_REPORTS} full reports. Already have an account?`)} <Link href={`/login?next=/informe/${r.id}`}>{t("Entra", "Log in")}</Link>.</span>
+              <span className="muted t-13">{t(`La cuenta de prueba incluye ${FREE_REPORTS} informes completos. ¿Ya tienes cuenta?`, `The trial account includes ${FREE_REPORTS} full reports. Already have an account?`)} <Link href={`/login?next=/informe/${r.id}`}>{t("Entra", "Log in")}</Link>.</span>
             </>
           ) : type === "agencia" ? (
             <p className="muted" style={{ margin: 0 }}>{tr(PARTICULAR_ONLY, lang)} <Link href="/panel">{t("Ir al panel", "Go to the dashboard")}</Link></p>

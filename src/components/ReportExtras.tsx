@@ -39,7 +39,7 @@ export function UnlockButton({ reportId, left }: { reportId: string; left: numbe
   return (
     <div className="stack" style={{ gap: 8 }}>
       <button type="button" className="btn acc" disabled={busy} onClick={unlock}>{busy ? t("Desbloqueando…", "Unlocking…") : t("Ver el informe completo", "See the full report")}</button>
-      <span className="muted" style={{ fontSize: 13 }}>{t(`Usará 1 de tus ${left} informes gratis de la cuenta de prueba.`, `This will use 1 of your ${left} free trial reports.`)}</span>
+      <span className="muted t-13">{t(`Usará 1 de tus ${left} informes gratis de la cuenta de prueba.`, `This will use 1 of your ${left} free trial reports.`)}</span>
       {error && <p className="error" role="alert" style={{ margin: 0 }}>{error}</p>}
     </div>
   );

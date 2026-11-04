@@ -61,13 +61,13 @@ export function ListingPanel({ assetId, initial, hasReport }: { assetId: string;
         </>
       ) : (
         <>
-          {!!l.warnings.length && <ul className="issues" style={{ fontSize: 13.5 }}>{l.warnings.map((w) => <li key={w}><span className="dot amber" /><span>{w}</span></li>)}</ul>}
+          {!!l.warnings.length && <ul className="issues t-14">{l.warnings.map((w) => <li key={w}><span className="dot amber" /><span>{w}</span></li>)}</ul>}
           <div className="auto-tabs" role="tablist">{LANGS.map(([k, n]) => <button key={k} type="button" role="tab" aria-selected={lang === k} onClick={() => setLang(k)}>{n}</button>)}</div>
           <label className="field">{t("Título", "Title")}<input className="input" value={l[lang].title} onChange={(e) => edit("title", e.target.value)} maxLength={120} /></label>
           <label className="field">{t("Descripción", "Description")}<textarea className="input txt" rows={9} value={l[lang].description} onChange={(e) => edit("description", e.target.value)} /></label>
           {!!l.facts.length && (
-            <details><summary style={{ cursor: "pointer", fontSize: 13.5 }}>{t(`Ficha técnica (${l.facts.length} datos con fuente)`, `Fact sheet (${l.facts.length} sourced facts)`)}</summary>
-              <ul className="doclist" style={{ marginTop: 8 }}>{l.facts.map((f) => <li key={f.label}><span>{f.label}</span><span><b>{f.value}</b> <span className="muted" style={{ fontSize: 12 }}>· {f.source}</span></span></li>)}</ul>
+            <details><summary style={{ cursor: "pointer", fontSize: 14 }}>{t(`Ficha técnica (${l.facts.length} datos con fuente)`, `Fact sheet (${l.facts.length} sourced facts)`)}</summary>
+              <ul className="doclist" style={{ marginTop: 8 }}>{l.facts.map((f) => <li key={f.label}><span>{f.label}</span><span><b>{f.value}</b> <span className="muted t-12">· {f.source}</span></span></li>)}</ul>
             </details>
           )}
           <div className="auto-actions">
@@ -75,7 +75,7 @@ export function ListingPanel({ assetId, initial, hasReport }: { assetId: string;
             <Copy text={`${l[lang].title}\n\n${l[lang].description}`} label={t("Copiar este idioma", "Copy this language")} />
             <button className="as-link" type="button" disabled={!!busy} onClick={generate}>{busy === "gen" ? t("Redactando…", "Writing…") : t("Volver a generar", "Regenerate")}</button>
           </div>
-          <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>{t("Generado el", "Generated on")} {new Date(l.generated_at).toLocaleString(loc)}{l.approved_at ? ` · ${t("aprobado el", "approved on")} ${new Date(l.approved_at).toLocaleString(loc)}` : ""}. {t("La publicación en portales llegará con su integración.", "Publishing to portals will come with their integration.")}</p>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Generado el", "Generated on")} {new Date(l.generated_at).toLocaleString(loc)}{l.approved_at ? ` · ${t("aprobado el", "approved on")} ${new Date(l.approved_at).toLocaleString(loc)}` : ""}. {t("La publicación en portales llegará con su integración.", "Publishing to portals will come with their integration.")}</p>
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}
@@ -101,7 +101,7 @@ export function DocRequestPanel({ assetId, requests, createLink }: { assetId: st
     <section className="card auto-card">
       <div className="auto-head"><div><div className="eyebrow">{t("Agente de documentación · automático", "Documents agent · automatic")}</div><h2>{t("Pedir lo que falta", "Request what's missing")}</h2></div><span className="chip warn"><i />{visible.reduce((n, x) => n + x.items, 0)} {t(`pendiente${visible.reduce((n, x) => n + x.items, 0) === 1 ? "" : "s"}`, "pending")}</span></div>
       {visible.length > 1 && <div className="auto-tabs" role="tablist">{visible.map((x) => <button key={x.audience} type="button" role="tab" aria-selected={tab === x.audience} onClick={() => setTab(x.audience)}>{x.title} ({x.items})</button>)}</div>}
-      <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Lo que consta en registros oficiales ya está verificado. Esto solo lo tiene", "What is in official registries is already verified. Only")} {r.audience === "propietario" ? t("el propietario", "the owner") : t("el administrador de fincas", "the property manager")}{t(": con el enlace lo sube desde el móvil y la IA lo añade al expediente.", " has this: with the link they upload it from their phone and the AI adds it to the file.")}</p>
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Lo que consta en registros oficiales ya está verificado. Esto solo lo tiene", "What is in official registries is already verified. Only")} {r.audience === "propietario" ? t("el propietario", "the owner") : t("el administrador de fincas", "the property manager")}{t(": con el enlace lo sube desde el móvil y la IA lo añade al expediente.", " has this: with the link they upload it from their phone and the AI adds it to the file.")}</p>
       {r.link ? (
         <p style={{ margin: 0, fontSize: 13 }}>{t("Enlace de subida activo hasta el", "Upload link active until")} {r.expires ? new Date(r.expires).toLocaleDateString(loc) : "—"} · {t(`${r.uploads} archivo${r.uploads === 1 ? "" : "s"} recibido${r.uploads === 1 ? "" : "s"}`, `${r.uploads} file${r.uploads === 1 ? "" : "s"} received`)}.</p>
       ) : (
@@ -114,7 +114,7 @@ export function DocRequestPanel({ assetId, requests, createLink }: { assetId: st
         <Copy text={text} />
         {r.link && <form action={createLink}><input type="hidden" name="asset_id" value={assetId} /><input type="hidden" name="audience" value={r.audience} /><button className="as-link" type="submit">{t("Renovar enlace", "Renew link")}</button></form>}
       </div>
-      {!r.email && !r.phone && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>{t("Vincula", "Link")} {r.audience === "propietario" ? t("al propietario", "the owner") : t("al administrador de fincas", "the property manager")} {t("en «Contactos del inmueble» para rellenar su correo y teléfono.", "in «Property contacts» to fill in their email and phone.")}</p>}
+      {!r.email && !r.phone && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Vincula", "Link")} {r.audience === "propietario" ? t("al propietario", "the owner") : t("al administrador de fincas", "the property manager")} {t("en «Contactos del inmueble» para rellenar su correo y teléfono.", "in «Property contacts» to fill in their email and phone.")}</p>}
     </section>
   );
 }

@@ -32,7 +32,7 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
         <p style={{ margin: 0 }}>{t("La invitación es para", "The invitation is for")} <b>{inv.email}</b> {t("como", "as")} {inv.role === "admin" ? t("administrador", "admin") : t("agente", "agent")}.</p>
         {inv.accepted_at ? <p>{t("Ya está aceptada.", "It has already been accepted.")} <Link href="/panel">{t("Ir al panel", "Go to the dashboard")}</Link></p>
           : !user ? <p><Link className="btn acc" href={`/login?tipo=agencia&next=/panel/unirse/${token}`}>{t("Entrar con", "Log in with")} {inv.email}</Link></p>
-          : <form action={acceptInviteAction}><input type="hidden" name="token" value={token} /><button className="btn acc" type="submit">{t("Aceptar invitación", "Accept invitation")}</button>{user.email?.toLowerCase() !== inv.email.toLowerCase() && <p className="muted" style={{ fontSize: 13 }}>{t("Has entrado como", "You are logged in as")} {user.email}. {t("Si no coincide, sal y entra con", "If that doesn't match, log out and log in with")} {inv.email}.</p>}</form>}
+          : <form action={acceptInviteAction}><input type="hidden" name="token" value={token} /><button className="btn acc" type="submit">{t("Aceptar invitación", "Accept invitation")}</button>{user.email?.toLowerCase() !== inv.email.toLowerCase() && <p className="muted t-13">{t("Has entrado como", "You are logged in as")} {user.email}. {t("Si no coincide, sal y entra con", "If that doesn't match, log out and log in with")} {inv.email}.</p>}</form>}
         {error && <p className="error" role="alert">{tr(error, lang)}</p>}
       </div>
     </div>

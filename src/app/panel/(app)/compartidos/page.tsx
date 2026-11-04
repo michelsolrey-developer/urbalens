@@ -45,7 +45,7 @@ export default async function SharesPage({ searchParams }: { searchParams: Promi
                 const a = r.agency_assets;
                 return (
                   <tr key={r.id} style={r.revoked_at ? { opacity: 0.55 } : undefined}>
-                    <td><Link className="addr" href={`/panel/inmuebles/${r.asset_id}`}>{a?.title || a?.address || a?.ref_catastral || t("Inmueble", "Property")}</Link>{r.agent_name && <div className="muted" style={{ fontSize: 12.5 }}>{t("Firmado por", "Signed by")} {r.agent_name}</div>}</td>
+                    <td><Link className="addr" href={`/panel/inmuebles/${r.asset_id}`}>{a?.title || a?.address || a?.ref_catastral || t("Inmueble", "Property")}</Link>{r.agent_name && <div className="muted t-13">{t("Firmado por", "Signed by")} {r.agent_name}</div>}</td>
                     <td style={{ minWidth: 220 }}>{r.revoked_at ? <span className="chip"><i />{t("Revocado", "Revoked")}</span> : <CopyField value={`${base}/r/${r.token}`} />}</td>
                     <td className="num">{r.views}</td>
                     <td>{new Date(r.created_at).toLocaleDateString(locale(lang), { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Madrid" })}</td>

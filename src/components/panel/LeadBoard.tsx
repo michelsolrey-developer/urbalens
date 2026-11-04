@@ -170,10 +170,10 @@ function LeadCard({ l }: { l: BoardLead }) {
     <>
       <div className="crm-lead-top"><span className="eyebrow">{l.kindLabel} · {l.source}</span><span className="crm-grip" aria-hidden="true" title={t("Arrastrar", "Drag")}>⠿</span></div>
       {l.contact ? <Link href={`/panel/contactos/${l.contact.id}`} draggable={false}><b>{l.contact.name}</b></Link> : <b>{t("Sin contacto", "No contact")}</b>}
-      {l.asset && <Link href={`/panel/inmuebles/${l.asset.id}`} className="muted" style={{ fontSize: 13 }} draggable={false}>{l.asset.label}</Link>}
-      {l.meta && <div className="muted" style={{ fontSize: 12.5 }}>{l.meta}</div>}
+      {l.asset && <Link href={`/panel/inmuebles/${l.asset.id}`} className="muted t-13" draggable={false}>{l.asset.label}</Link>}
+      {l.meta && <div className="muted t-13">{l.meta}</div>}
       {l.needs && <p style={{ margin: 0, fontSize: 13 }}>{l.needs.slice(0, 140)}{l.needs.length > 140 ? "…" : ""}</p>}
-      {l.lostReason && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>{t("Motivo", "Reason")}: {l.lostReason}</p>}
+      {l.lostReason && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Motivo", "Reason")}: {l.lostReason}</p>}
     </>
   );
 }

@@ -69,18 +69,18 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
                 return (
                   <tr key={a.id}>
                     <td><Link className="addr" href={`/panel/inmuebles/${a.id}`}>{a.title || a.address || a.ref_catastral}</Link>
-                      <div className="muted" style={{ fontSize: 12.5 }}>{[a.title ? a.address : null, a.floor && `${t("Planta", "Floor")} ${a.floor}`, a.door && `${t("Puerta", "Door")} ${a.door}`, a.external_ref && `Ref. ${a.external_ref}`].filter(Boolean).join(" · ")}</div></td>
+                      <div className="muted t-13">{[a.title ? a.address : null, a.floor && `${t("Planta", "Floor")} ${a.floor}`, a.door && `${t("Puerta", "Door")} ${a.door}`, a.external_ref && `Ref. ${a.external_ref}`].filter(Boolean).join(" · ")}</div></td>
                     <td>{t(...(OP[a.operation ?? "venta"] ?? OP.venta))}</td>
                     <td className="num">{a.price ? (a.operation === "venta" ? eur(Number(a.price), lang) : `${eur(Number(a.price), lang)}${t("/mes", "/mo")}`) : "—"}</td>
                     <td><span className={`chip ${a.report_status === "listo" ? cls : a.report_status === "error" ? "no" : ""}`}><i />{a.report_status === "listo" ? label : STATUS[a.report_status] ? t(...STATUS[a.report_status]) : a.report_status}</span></td>
-                    <td style={{ fontSize: 13 }}>{top ? <span><span className={`dot ${top.level}`} style={{ marginRight: 6 }} />{tr(top.text, lang)}</span> : <span className="muted">—</span>}{a.alerts.length > 1 && <span className="muted"> · +{a.alerts.length - 1}</span>}</td>
+                    <td className="t-13">{top ? <span><span className={`dot ${top.level}`} style={{ marginRight: 6 }} />{tr(top.text, lang)}</span> : <span className="muted">—</span>}{a.alerts.length > 1 && <span className="muted"> · +{a.alerts.length - 1}</span>}</td>
                   </tr>
                 );
               })}</tbody>
             </table>
           </div>
           {!list.length && <p className="muted">{t("Ningún inmueble coincide con el filtro.", "No property matches the filter.")}</p>}
-          <form action={refreshAlertsAction} style={{ marginTop: 12 }}><button className="btn ghost" type="submit">{t("Recalcular alertas", "Recalculate alerts")}</button> <span className="muted" style={{ fontSize: 13 }}>{t("Las caducidades se recalculan cada vez que cambias un expediente.", "Expiry dates are recalculated whenever you change a file.")}</span></form>
+          <form action={refreshAlertsAction} style={{ marginTop: 12 }}><button className="btn ghost" type="submit">{t("Recalcular alertas", "Recalculate alerts")}</button> <span className="muted t-13">{t("Las caducidades se recalculan cada vez que cambias un expediente.", "Expiry dates are recalculated whenever you change a file.")}</span></form>
         </>
       )}
     </PanelShell>

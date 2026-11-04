@@ -20,12 +20,12 @@ export function RequestPowerForm({ assetId, owners, missingLegal }: { assetId: s
   const t = useT();
   const lang = useLang();
   const [s, action] = useActionState(requestPowerAction, {});
-  if (missingLegal) return <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Para pedir autorizaciones, completa la razón social y el NIF de la agencia en", "To request authorisations, fill in the agency's legal name and tax ID in")} <Link href="/panel/ajustes#legal">{t("Marca e integración", "Brand and integration")}</Link>.</p>;
+  if (missingLegal) return <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Para pedir autorizaciones, completa la razón social y el NIF de la agencia en", "To request authorisations, fill in the agency's legal name and tax ID in")} <Link href="/panel/ajustes#legal">{t("Marca e integración", "Brand and integration")}</Link>.</p>;
   return (
     <form action={action} className="stack" style={{ gap: 10 }}>
       <input type="hidden" name="asset_id" value={assetId} />
       <fieldset className="crm-roles"><legend>{t("Trámites que hará la agencia en nombre del propietario", "Procedures the agency will carry out on the owner's behalf")}</legend>
-        {(Object.keys(SCOPES) as Scope[]).map((k) => <label key={k}><input type="checkbox" name="scopes" value={k} defaultChecked /> {tr(SCOPES[k].label, lang)} <span className="muted" style={{ fontSize: 12 }}>({tr(SCOPES[k].organism, lang)})</span></label>)}
+        {(Object.keys(SCOPES) as Scope[]).map((k) => <label key={k}><input type="checkbox" name="scopes" value={k} defaultChecked /> {tr(SCOPES[k].label, lang)} <span className="muted t-12">({tr(SCOPES[k].organism, lang)})</span></label>)}
       </fieldset>
       {owners.length > 0 ? (
         <label className="field">{t("Propietario", "Owner")}<select className="input" name="contact_id">{owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
@@ -56,7 +56,7 @@ export function PowerCard({ p }: { p: PowerView }) {
           <CopyField value={p.link} label={t("Copiar enlace", "Copy link")} />
         </>
       )}
-      {p.evidenceUrl && <p style={{ margin: 0, fontSize: 13.5 }}><a href={p.evidenceUrl} target="_blank" rel="noreferrer">{t("Ver el justificante que ha subido el propietario", "See the proof the owner uploaded")}</a></p>}
+      {p.evidenceUrl && <p style={{ margin: 0, fontSize: 14 }}><a href={p.evidenceUrl} target="_blank" rel="noreferrer">{t("Ver el justificante que ha subido el propietario", "See the proof the owner uploaded")}</a></p>}
       {(p.status === "pendiente" || p.status === "declarado") && (
         <form action={action} className="rp-verify">
           <input type="hidden" name="id" value={p.id} />
@@ -84,7 +84,7 @@ function ProcedureRow({ assetId, kind, t: proc, covered, card }: { assetId: stri
   const done = proc?.status === "recibido";
   return (
     <li className="rp-proc">
-      <div className="auto-head"><div><b>{tr(sc.label, lang)}</b><div className="muted" style={{ fontSize: 12.5 }}>{tr(sc.organism, lang)}</div></div><span className={`chip ${cls}`}><i />{label}</span></div>
+      <div className="auto-head"><div><b>{tr(sc.label, lang)}</b><div className="muted t-13">{tr(sc.organism, lang)}</div></div><span className={`chip ${cls}`}><i />{label}</span></div>
       {!proc || proc.status === "rechazado" || done ? (
         covered && !done ? <form action={prepareProcedureAction}><input type="hidden" name="asset_id" value={assetId} /><input type="hidden" name="kind" value={kind} /><button className="btn ghost" type="submit">{t("Preparar trámite", "Prepare procedure")}</button></form> : null
       ) : (
@@ -127,7 +127,7 @@ export function LegalForm({ legalName, taxId }: { legalName: string | null; taxI
   return (
     <form action={action} className="card stack" style={{ padding: 18 }} id="legal">
       <h2 style={{ margin: 0 }}>{t("Datos legales", "Legal details")}</h2>
-      <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Figuran como representante cuando el propietario os autoriza en Represent@ o en el REA. Los trámites los hacéis con el certificado digital de la agencia; Urbalens no lo guarda.", "These appear as representative when the owner authorises you in Represent@ or the REA. You carry out the procedures with the agency's digital certificate; Urbalens doesn't store it.")}</p>
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Figuran como representante cuando el propietario os autoriza en Represent@ o en el REA. Los trámites los hacéis con el certificado digital de la agencia; Urbalens no lo guarda.", "These appear as representative when the owner authorises you in Represent@ or the REA. You carry out the procedures with the agency's digital certificate; Urbalens doesn't store it.")}</p>
       <div className="form-grid">
         <label className="field">{t("Razón social", "Legal name")}<input className="input" name="legal_name" defaultValue={legalName ?? ""} placeholder="Finques Gràcia, S.L." required /></label>
         <label className="field">NIF<input className="input" name="tax_id" defaultValue={taxId ?? ""} placeholder="B12345678" required /></label>

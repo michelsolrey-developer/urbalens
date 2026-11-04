@@ -69,7 +69,7 @@ export function CostCalculator({ initialPrice, usefulM2, eurPerKwh, kwhPerM2Year
       <div className="card" style={{ padding: 18 }}>
         <div className="eyebrow">{t(`Coste total en ${years} años`, `Total cost over ${years} years`)}</div>
         <div className="big num">{e(c.total)}</div>
-        <div className="muted" style={{ fontSize: 13 }}>{t("Precio + entrada", "Price + purchase costs")} {e(c.entry)} + {t("gastos de vivir", "running costs")} {e(c.runningTotal)} ({e(c.runningTotal / years / 12)} {t("al mes de media", "a month on average")})</div>
+        <div className="muted t-13">{t("Precio + entrada", "Price + purchase costs")} {e(c.entry)} + {t("gastos de vivir", "running costs")} {e(c.runningTotal)} ({e(c.runningTotal / years / 12)} {t("al mes de media", "a month on average")})</div>
         <div className="chart"><Chart rows={c.rows} lang={lang} /></div>
         <div className="legend">{CATS.map(([k, l, col]) => <span key={k}><i style={{ background: `var(${col})` }} />{l}</span>)}</div>
         <table className="breakdown"><tbody>
@@ -77,7 +77,7 @@ export function CostCalculator({ initialPrice, usefulM2, eurPerKwh, kwhPerM2Year
           <tr><td>{t("Notaría, registro y gestoría", "Notary, registry and agency fees")}</td><td>{e(c.closing)}</td></tr>
           {CATS.map(([k, l]) => <tr key={k}><td>{l}</td><td>{e(c.running[k])}</td></tr>)}
         </tbody></table>
-        {(c.assumptions.length > 0 || energyNote) && <ul className="muted" style={{ fontSize: 12.5, paddingLeft: 18 }}>{energyNote && <li>{energyNote}</li>}{c.assumptions.map((a) => <li key={a}>{tr(a, lang)}</li>)}</ul>}
+        {(c.assumptions.length > 0 || energyNote) && <ul className="muted" style={{ fontSize: 13, paddingLeft: 18 }}>{energyNote && <li>{energyNote}</li>}{c.assumptions.map((a) => <li key={a}>{tr(a, lang)}</li>)}</ul>}
       </div>
     </div>
   );

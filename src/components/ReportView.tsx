@@ -112,7 +112,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
           <>
             <h3 style={{ marginTop: 22 }}>{t("A menos de 800 m", "Within 800 m")}</h3>
             <ul className="near">{s.cerca.map((n) => <li key={n.kind}><b>{n.label} · {n.distanceM} m</b>{n.name}</li>)}</ul>
-            <p className="muted" style={{ fontSize: 12.5 }}>{t("Distancias en línea recta. Datos © colaboradores de OpenStreetMap (ODbL), Bicing y TMB.", "Straight-line distances. Data © OpenStreetMap contributors (ODbL), Bicing and TMB.")}</p>
+            <p className="muted t-13">{t("Distancias en línea recta. Datos © colaboradores de OpenStreetMap (ODbL), Bicing y TMB.", "Straight-line distances. Data © OpenStreetMap contributors (ODbL), Bicing and TMB.")}</p>
           </>
         )}
       </section>
@@ -136,7 +136,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
               <figcaption>{h.year}</figcaption>
             </figure>
           ))}</div>
-          <p className="muted" style={{ fontSize: 12.5 }}>{t("Ortofotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).", "Orthophotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).")}</p>
+          <p className="muted t-13">{t("Ortofotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).", "Orthophotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).")}</p>
         </section>
       )}
 

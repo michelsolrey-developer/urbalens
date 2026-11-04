@@ -34,7 +34,7 @@ export default async function TeamPage() {
           <h2 style={{ margin: 0 }}>{t("Miembros", "Members")}</h2>
           <ul className="doclist">{people.map((p) => (
             <li key={p.user_id}>
-              <div><b>{p.email}</b>{p.user_id === m.userId && <span className="muted"> · {t("tú", "you")}</span>}<div className="muted" style={{ fontSize: 13 }}>{t(...(ROLE[p.role] ?? [p.role, p.role]))} · {t("desde", "since")} {new Date(p.created_at).toLocaleDateString(locale(lang))}</div></div>
+              <div><b>{p.email}</b>{p.user_id === m.userId && <span className="muted"> · {t("tú", "you")}</span>}<div className="muted t-13">{t(...(ROLE[p.role] ?? [p.role, p.role]))} · {t("desde", "since")} {new Date(p.created_at).toLocaleDateString(locale(lang))}</div></div>
               {canManage(m) && p.role !== "owner" && p.user_id !== m.userId && (
                 <form action={removeMemberAction}><input type="hidden" name="user_id" value={p.user_id} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>{t("Quitar", "Remove")}</button></form>
               )}
@@ -42,7 +42,7 @@ export default async function TeamPage() {
           ))}</ul>
           {!!invites?.length && (<>
             <h3 style={{ margin: "8px 0 0" }}>{t("Invitaciones pendientes", "Pending invitations")}</h3>
-            <ul className="doclist">{invites.map((i) => <li key={i.email + i.created_at}><div><b>{i.email}</b><div className="muted" style={{ fontSize: 13 }}>{t(...(ROLE[i.role] ?? [i.role, i.role]))} · {new Date(i.created_at).toLocaleDateString(locale(lang))}</div></div></li>)}</ul>
+            <ul className="doclist">{invites.map((i) => <li key={i.email + i.created_at}><div><b>{i.email}</b><div className="muted t-13">{t(...(ROLE[i.role] ?? [i.role, i.role]))} · {new Date(i.created_at).toLocaleDateString(locale(lang))}</div></div></li>)}</ul>
           </>)}
         </section>
         <section className="stack">

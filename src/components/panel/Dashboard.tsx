@@ -205,7 +205,7 @@ export function Dashboard({ d, name, lang = "es" }: { d: DashboardData; name: st
             {(["red", "amber", "green", "unknown"] as const).map((k) => lv[k] > 0 && <span key={k} className={k} style={{ width: `${(lv[k] / total) * 100}%` }} />)}
           </div>
           <ul className="dc-legend">{(["red", "amber", "green", "unknown"] as const).map((k) => <li key={k}><span className={`sq ${k}`} />{tx(...LEVEL_LABEL[k])}<b>{lv[k]}</b></li>)}</ul>
-          <div className="dc-h" style={{ marginTop: 18 }}><h2 style={{ fontSize: 18 }}>{tx("Últimos movimientos", "Latest activity")}</h2></div>
+          <div className="dc-h" style={{ marginTop: 18 }}><h2 className="t-18">{tx("Últimos movimientos", "Latest activity")}</h2></div>
           <ul className="dc-recent">{d.recent.map((r) => (
             <li key={r.id}><Link href={`/panel/inmuebles/${r.id}`}><span className={`dot ${r.level}`} /><span className="tt"><b>{r.address}</b><span>{STATUS_LABEL[r.status] ? tx(...STATUS_LABEL[r.status]) : r.status} · {r.when}</span></span><IcChevron size={16} /></Link></li>
           ))}{!d.recent.length && <li className="muted">{tx("Sin movimientos todavía.", "No activity yet.")}</li>}</ul>

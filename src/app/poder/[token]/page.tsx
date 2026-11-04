@@ -55,7 +55,7 @@ export default async function PowerPage({ params }: { params: Promise<{ token: s
             <div><a className="btn acc" href={REGISTRIES[r].url} target="_blank" rel="noreferrer">{t("Abrir", "Open")} {r === "represent" ? "Represent@" : t("el REA", "the REA")}</a></div>
           </section>
         ))}
-        {p.scopes.includes("ibi") && <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Si no puedes usar Represent@ para el IBI: descarga la", "If you can't use Represent@ for the property tax: download the")} <a href={REGISTRIES.documento.url} target="_blank" rel="noreferrer">{t("autorización de representación del Institut Municipal d'Hisenda", "Municipal Tax Institute's authorisation of representation")}</a>, {t("fírmala y súbela aquí abajo.", "sign it and upload it below.")}</p>}
+        {p.scopes.includes("ibi") && <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Si no puedes usar Represent@ para el IBI: descarga la", "If you can't use Represent@ for the property tax: download the")} <a href={REGISTRIES.documento.url} target="_blank" rel="noreferrer">{t("autorización de representación del Institut Municipal d'Hisenda", "Municipal Tax Institute's authorisation of representation")}</a>, {t("fírmala y súbela aquí abajo.", "sign it and upload it below.")}</p>}
 
         <h2>{t("Justificante (opcional)", "Proof (optional)")}</h2>
         <p className="muted" style={{ margin: 0 }}>{t("Sube el justificante del apoderamiento o la autorización firmada para que la inmobiliaria lo compruebe antes.", "Upload the power of attorney receipt or the signed authorisation so the agency can check it sooner.")}</p>

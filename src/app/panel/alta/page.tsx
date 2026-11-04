@@ -24,7 +24,7 @@ export default async function AltaPage() {
         <p>{t("Tu cartera con información verificada: expediente de cada inmueble, alertas de caducidad e informes con tu marca. Empiezas con 30 días de prueba gratis, hasta 10 inmuebles. Puedes cambiar todo después.", "Your portfolio with verified information: a file for every property, expiry alerts and branded reports. You start with a 30-day free trial, up to 10 properties. You can change everything later.")}</p>
       </section>
       <AgencyForm mode="alta" />
-      <p className="muted" style={{ fontSize: 13 }}>{t("Al crear la agencia aceptas el", "By creating the agency you accept the")} <Link href="/encargo-tratamiento" target="_blank">{t("contrato de encargo de tratamiento", "data processing agreement")}</Link> {t("y la", "and the")} <Link href="/privacidad" target="_blank">{t("política de privacidad", "privacy policy")}</Link>. {t("¿Te han invitado a una agencia? Abre el enlace de invitación que te enviaron.", "Been invited to an agency? Open the invitation link you were sent.")}</p>
+      <p className="muted t-13">{t("Al crear la agencia aceptas el", "By creating the agency you accept the")} <Link href="/encargo-tratamiento" target="_blank">{t("contrato de encargo de tratamiento", "data processing agreement")}</Link> {t("y la", "and the")} <Link href="/privacidad" target="_blank">{t("política de privacidad", "privacy policy")}</Link>. {t("¿Te han invitado a una agencia? Abre el enlace de invitación que te enviaron.", "Been invited to an agency? Open the invitation link you were sent.")}</p>
     </div>
   );
 }

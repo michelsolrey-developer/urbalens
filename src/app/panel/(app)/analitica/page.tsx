@@ -74,7 +74,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <section className="dcard glow rise" style={{ ["--d" as string]: 1 }}>
           <div className="dc-h"><h2>{t("Motivos de pérdida", "Loss reasons")}</h2><p>{t("Lo que anotáis al marcar una oportunidad como perdida.", "What you note when marking an opportunity as lost.")}</p></div>
           {a.lost.length ? <BarList label={t("Motivos de pérdida", "Loss reasons")} color="var(--s2)" rows={a.lost.map((x) => ({ key: x.label, label: L(x.label), value: x.value }))} />
-            : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t(`No hay oportunidades perdidas en ${period}.`, `No opportunities lost in ${period}.`)}</p>}
+            : <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t(`No hay oportunidades perdidas en ${period}.`, `No opportunities lost in ${period}.`)}</p>}
         </section>
         <section className="dcard glow rise wide">
           <div className="dc-h"><h2>{t("Antigüedad del pipeline", "Pipeline age")}</h2><p>{t("Oportunidades activas hoy por tiempo en su etapa. Pulsa una columna para verlas.", "Active opportunities today by time in their stage. Click a column to see them.")}</p></div>

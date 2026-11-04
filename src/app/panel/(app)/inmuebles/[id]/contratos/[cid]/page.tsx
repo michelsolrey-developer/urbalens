@@ -42,7 +42,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
       <div className="ct-steps">
         <section className="stack no-print">
           <h2 className="ct-h"><span>1</span>{t("Datos del contrato", "Contract details")}</h2>
-          <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Rellenado con lo que ya sabe el expediente. Las partes salen de «Contactos del inmueble»; sus documentos y domicilios, de su ficha de contacto.", "Filled in with what the file already knows. The parties come from «Property contacts»; their IDs and addresses, from their contact record.")}</p>
+          <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Rellenado con lo que ya sabe el expediente. Las partes salen de «Contactos del inmueble»; sus documentos y domicilios, de su ficha de contacto.", "Filled in with what the file already knows. The parties come from «Property contacts»; their IDs and addresses, from their contact record.")}</p>
           {c.kind === "alquiler" ? <RentalDataForm id={c.id} d={c.data as RentalData} people={uniq} locked={locked} /> : <DepositDataForm id={c.id} d={c.data as DepositData} people={uniq} locked={locked} />}
         </section>
 

@@ -68,7 +68,7 @@ export function MediaManager({ assetId, files }: { assetId: string; files: Media
     router.refresh();
   }
 
-  if (!items.length) return <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Aún no hay fotos ni vídeos. El agente de anuncios los usará para describir el inmueble.", "No photos or videos yet. The listings agent will use them to describe the property.")}</p>;
+  if (!items.length) return <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Aún no hay fotos ni vídeos. El agente de anuncios los usará para describir el inmueble.", "No photos or videos yet. The listings agent will use them to describe the property.")}</p>;
 
   return (
     <div className="mm">

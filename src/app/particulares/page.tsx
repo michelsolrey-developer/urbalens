@@ -182,7 +182,7 @@ export default async function ParticularesPage() {
             <div className="card price hl" data-reveal style={dl(".08s")}><div className="eyebrow">{t("Mensual", "Monthly")}</div><div className="amt">{t("19,99 €", "€19.99")}{perMonth}</div><ul><li>{t("Hasta 3 pisos al mes", "Up to 3 flats a month")}</li><li>{t("Ideal si alquilas", "Ideal if you're renting")}</li></ul></div>
             <div className="card price" data-reveal style={dl(".16s")}><div className="eyebrow">Plus</div><div className="amt">{t("29,99 €", "€29.99")}{perMonth}</div><ul><li>{t("Pisos ilimitados", "Unlimited flats")}</li><li>{t("Ideal si compras", "Ideal if you're buying")}</li></ul></div>
           </div>
-          <p className="muted" data-reveal style={{ fontSize: 13.5, margin: "12px 0 0" }}>{t("IVA incluido. Nota simple del Registro aparte, 12,99 €.", "VAT included. Land registry extract extra, €12.99.")} <Link href="/precios">{t("Ver todos los planes, también para inmobiliarias →", "See all plans, including for agencies →")}</Link></p>
+          <p className="muted" data-reveal style={{ fontSize: 14, margin: "12px 0 0" }}>{t("IVA incluido. Nota simple del Registro aparte, 12,99 €.", "VAT included. Land registry extract extra, €12.99.")} <Link href="/precios">{t("Ver todos los planes, también para inmobiliarias →", "See all plans, including for agencies →")}</Link></p>
         </section>
 
         {/* Preguntas */}

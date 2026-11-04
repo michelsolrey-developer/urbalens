@@ -163,7 +163,7 @@ export function ContactsImportForm() {
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
       <h2 style={{ margin: 0 }}>{t("Contactos", "Contacts")}</h2>
-      <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Pega el CSV de clientes de tu CRM: nombre, apellidos, email, teléfono, DNI, dirección, tipo (propietario, comprador, inquilino) y consentimiento. No duplicamos: emparejamos por referencia, email o teléfono.", "Paste your CRM's client CSV: first name, surname, email, phone, ID, address, type (owner, buyer, tenant) and consent. We don't duplicate: we match by reference, email or phone.")}</p>
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Pega el CSV de clientes de tu CRM: nombre, apellidos, email, teléfono, DNI, dirección, tipo (propietario, comprador, inquilino) y consentimiento. No duplicamos: emparejamos por referencia, email o teléfono.", "Paste your CRM's client CSV: first name, surname, email, phone, ID, address, type (owner, buyer, tenant) and consent. We don't duplicate: we match by reference, email or phone.")}</p>
       <textarea className="input" name="csv" rows={6} required placeholder={"nombre;apellidos;email;telefono;tipo\nLaura;Puig;laura@ejemplo.com;600000000;propietaria"} />
       <div><Submit pending={t("Importando…", "Importing…")}>{t("Importar contactos", "Import contacts")}</Submit></div>
       <Msg s={s} />
@@ -179,7 +179,7 @@ export function FeedForm({ url, syncedAt, error }: { url: string | null; syncedA
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
       <h2 style={{ margin: 0 }}>{t("Conectar el CRM por feed XML", "Connect the CRM via XML feed")}</h2>
-      <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("La mayoría de CRM (Inmovilla, Witei, Mobilia…) exportan la cartera en XML para portales (formato Kyero). Pega la dirección del feed: lo leemos ahora y cada noche, damos de alta lo nuevo y actualizamos lo que cambia.", "Most CRMs (Inmovilla, Witei, Mobilia…) export the portfolio as XML for portals (Kyero format). Paste the feed URL: we read it now and every night, add what's new and update what changes.")}</p>
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("La mayoría de CRM (Inmovilla, Witei, Mobilia…) exportan la cartera en XML para portales (formato Kyero). Pega la dirección del feed: lo leemos ahora y cada noche, damos de alta lo nuevo y actualizamos lo que cambia.", "Most CRMs (Inmovilla, Witei, Mobilia…) export the portfolio as XML for portals (Kyero format). Paste the feed URL: we read it now and every night, add what's new and update what changes.")}</p>
       <label className="field">{t("Dirección del feed", "Feed URL")}<input className="input" name="feed_url" type="url" required defaultValue={url ?? ""} placeholder="https://tucrm.com/export/kyero/agencia.xml" /></label>
       <div><Submit pending={t("Leyendo el feed…", "Reading the feed…")}>{url ? t("Sincronizar ahora", "Sync now") : t("Conectar y sincronizar", "Connect and sync")}</Submit></div>
       {syncedAt && !s.error && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Última sincronización:", "Last sync:")} {new Date(syncedAt).toLocaleString(locale(lang))}</p>}

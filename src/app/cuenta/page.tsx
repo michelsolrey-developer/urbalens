@@ -41,7 +41,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <b className="num">{left} {t("de", "of")} {FREE_REPORTS}</b>
           <span className="muted">{t("informes completos disponibles", "full reports available")}</span>
           <Link className="btn acc" href="/particulares#informe">{t("Crear un informe", "Create a report")}</Link>
-          <Link href="/precios" className="muted" style={{ fontSize: 13 }}>{t("Ver planes", "See plans")}</Link>
+          <Link href="/precios" className="muted t-13">{t("Ver planes", "See plans")}</Link>
           <form action="/auth/logout" method="post"><button type="submit" className="as-link" style={{ padding: 0 }}>{t("Salir", "Log out")}</button></form>
         </div>
         <div className="acc-list">

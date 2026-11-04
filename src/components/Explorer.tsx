@@ -31,7 +31,7 @@ export function Explorer({ data }: { data: Neighborhood[] }) {
         <div><div className="eyebrow" style={{ marginBottom: 8 }}>{t("Me importa", "What matters to me")}</div>
           <div className="prio">{PRIORITIES.map(([k, l, le]) => <button key={k} type="button" className="toggle" aria-pressed={prios.includes(k)} onClick={() => toggle(k)}>{t(l, le)}</button>)}</div>
         </div>
-        {illustrative && <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>{t("Datos de barrio ilustrativos mientras se completa la ingesta de ruido, pisos turísticos, equipamientos y precios.", "Illustrative neighbourhood data while noise, tourist flat, amenities and price data finish loading.")}</p>}
+        {illustrative && <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t("Datos de barrio ilustrativos mientras se completa la ingesta de ruido, pisos turísticos, equipamientos y precios.", "Illustrative neighbourhood data while noise, tourist flat, amenities and price data finish loading.")}</p>}
       </div>
       <div className="card" style={{ padding: 18 }}>
         <div className="eyebrow" style={{ marginBottom: 8 }}>{t("Encaje por barrio", "Fit by neighbourhood")}</div>
@@ -50,7 +50,7 @@ export function Explorer({ data }: { data: Neighborhood[] }) {
               <div style={{ minWidth: 0 }}>
                 <b>{x.n.name}</b>
                 <div className="meter"><i style={{ width: `${Math.round(x.score * 100)}%` }} /></div>
-                <div className="muted" style={{ fontSize: 12.5 }}>{x.n.metrics.noise_night_db} {t("dB de noche", "dB at night")} · {x.n.metrics.tourist_pct}% {t("pisos turísticos", "tourist flats")} · ≈ {eur(x.cost, lang)}{mode === "rent" ? t(" /mes", " /month") : ""}{x.fits ? "" : t(" · fuera de presupuesto", " · over budget")}</div>
+                <div className="muted t-13">{x.n.metrics.noise_night_db} {t("dB de noche", "dB at night")} · {x.n.metrics.tourist_pct}% {t("pisos turísticos", "tourist flats")} · ≈ {eur(x.cost, lang)}{mode === "rent" ? t(" /mes", " /month") : ""}{x.fits ? "" : t(" · fuera de presupuesto", " · over budget")}</div>
               </div>
               <span className="num" style={{ fontWeight: 600 }}>{Math.round(x.score * 100)}%</span>
             </li>
