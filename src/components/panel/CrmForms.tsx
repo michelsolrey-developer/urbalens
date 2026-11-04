@@ -124,10 +124,16 @@ export function LeadForm({ contacts, assets }: { contacts: Option[]; assets: Opt
 
 export function ActivityForm({ contactId, assetId, leadId, back }: { contactId?: string; assetId?: string; leadId?: string; back: string }) {
   const t = useT();
-  const [s, action] = useActionState(addActivityAction, {});
+  // Cada guardado correcto vacía el formulario (nueva «key»), sin volver a montarlo en cada render.
+  const [saved, setSaved] = useState(0);
+  const [s, action] = useActionState(async (prev: Awaited<ReturnType<typeof addActivityAction>>, fd: FormData) => {
+    const r = await addActivityAction(prev, fd);
+    if (r.ok) setSaved((n) => n + 1);
+    return r;
+  }, {});
   const [kind, setKind] = useState("nota");
   return (
-    <form action={action} className="stack" style={{ gap: 8 }} key={s.ok ? Math.random() : "f"}>
+    <form action={action} className="stack" style={{ gap: 8 }} key={saved}>
       {contactId && <input type="hidden" name="contact_id" value={contactId} />}
       {assetId && <input type="hidden" name="asset_id" value={assetId} />}
       {leadId && <input type="hidden" name="lead_id" value={leadId} />}

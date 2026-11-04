@@ -30,7 +30,7 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
   const main: [string, string, React.FC<{ size?: number }>, boolean, React.ReactNode?][] = [
     ["/panel", t("Vista general", "Overview"), IcGrid, path === "/panel"],
     ["/panel/analitica", t("Analítica", "Analytics"), IcChart, path === "/panel/analitica"],
-    ["/panel/asistente", t("Asistente", "Assistant"), IcChat, path === "/panel/asistente", <span className="badge new">{t("IA", "AI")}</span>],
+    ["/panel/asistente", t("Asistente", "Assistant"), IcChat, path === "/panel/asistente", <span key="ia" className="badge new">{t("IA", "AI")}</span>],
     ["/panel/inmuebles", t("Inmuebles", "Properties"), IcHome, path === "/panel/inmuebles" && !nivel, counts.assets ? <span className="badge">{counts.assets}</span> : null],
     ["/panel/inmuebles?nivel=red", t("Alertas", "Alerts"), IcAlert, path === "/panel/inmuebles" && nivel === "red", counts.red ? <span className="badge red">{counts.red}</span> : null],
     ["/panel/inmuebles/nuevo", t("Añadir inmueble", "Add property"), IcPlus, path === "/panel/inmuebles/nuevo"],

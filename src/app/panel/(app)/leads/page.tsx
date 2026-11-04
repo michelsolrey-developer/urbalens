@@ -33,6 +33,8 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const ageI = AGE_BUCKETS.findIndex((b) => b.key === sp.antiguedad);
   const age = ageI >= 0 ? AGE_BUCKETS[ageI] : null;
   if (age) {
+    // Componente de servidor: se ejecuta una vez por petición.
+    // eslint-disable-next-line react-hooks/purity
     const day = 86_400_000, now = Date.now();
     q = q.in("status", ["nuevo", "contactado", "visita", "oferta"]).order("stage_changed_at", { ascending: true });
     if (Number.isFinite(age.maxDays)) q = q.gte("stage_changed_at", new Date(now - age.maxDays * day).toISOString());

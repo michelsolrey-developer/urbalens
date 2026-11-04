@@ -7,6 +7,7 @@ import { mediaForListing } from "@/lib/agency/files";
 import { ceeLetterFrom, listingWarnings, type Listing } from "@/lib/agency/automations";
 import type { AgencyDoc } from "@/lib/agency/alerts";
 import type { ReportSections } from "@/lib/report/types";
+import { limited } from "@/lib/rate-limit";
 
 export const maxDuration = 120;
 
@@ -14,6 +15,8 @@ export const maxDuration = 120;
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const r = await memberAsset(ctx);
   if (r.error) return r.error;
+  const lim = await limited("writer", r.m.agency.id);
+  if (lim) return lim;
   const a = r.asset;
   if (!a.report_id) return NextResponse.json({ error: "Espera a que el informe del inmueble esté listo." }, { status: 409 });
   const { notes } = (await req.json().catch(() => ({}))) as { notes?: string };

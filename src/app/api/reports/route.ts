@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createReport, friendlyError } from "@/lib/report/build";
 import { claimAccountType, getAccountType, reportsLeft } from "@/lib/accounts";
 import { addToClaimCookie, CLAIM_COOKIE } from "@/lib/accounts-core";
+import { clientIp, limited } from "@/lib/rate-limit";
 
 export const maxDuration = 120;
 
@@ -21,6 +22,8 @@ const Body = z.object({
  * Sin cuenta, o sin informes gratis, se guarda como vista previa; con cuenta de particular, completo.
  */
 export async function POST(req: Request) {
+  const lim = await limited("reportCreate", clientIp(req));
+  if (lim) return lim;
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Elige la vivienda y confirma su referencia catastral." }, { status: 400 });
   const supabase = await createClient();
@@ -32,7 +35,9 @@ export async function POST(req: Request) {
     unlocked = type === "particular" && (await reportsLeft(user.id)) > 0;
   }
   try {
-    const { ref, confirmed: _c, ...rest } = parsed.data;
+    // «confirmed» solo sirve para validar la petición: no se pasa al informe.
+    const { ref, confirmed, ...rest } = parsed.data;
+    void confirmed;
     const r = await createReport({ query: ref, ...rest }, user?.id ?? null, { unlocked });
     const res = NextResponse.json({ id: r.id, unlocked }, { status: 201 });
     if (!user) {

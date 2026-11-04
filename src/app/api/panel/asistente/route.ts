@@ -3,6 +3,7 @@ import { z } from "zod";
 import { startChat } from "@/lib/agency/assistant";
 import { friendlyError } from "@/lib/report/build";
 import { member } from "@/lib/agency/api-auth";
+import { limited } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 
@@ -12,6 +13,8 @@ const Body = z.object({ query: z.string().trim().min(5).max(200) });
 export async function POST(req: Request) {
   const r = await member();
   if ("error" in r) return r.error;
+  const lim = await limited("assistant", r.m.userId);
+  if (lim) return lim;
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Escribe la dirección con calle y número (y planta y puerta si las sabes), o la referencia catastral." }, { status: 400 });
   try {

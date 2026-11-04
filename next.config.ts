@@ -3,6 +3,21 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // La portada es ahora la de agencias; /agencias queda como alias.
+  // Cabeceras de seguridad. La CSP es mínima a propósito: impide incrustar la web en otra (clickjacking),
+  // cargar plugins y enviar formularios a otros dominios, sin romper scripts ni estilos de Next.
+  async headers() {
+    return [{
+      source: "/:path*",
+      headers: [
+        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        // Mantiene la ruta en las llamadas internas (el idioma de la API sale de ella) y no la envía fuera.
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+      ],
+    }];
+  },
   async redirects() {
     return [{ source: "/agencias", destination: "/", permanent: true }];
   },

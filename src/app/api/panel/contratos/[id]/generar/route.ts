@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { member } from "@/lib/agency/api-auth";
 import { generateContract, getContract } from "@/lib/contracts/service";
+import { limited } from "@/lib/rate-limit";
 
 export const maxDuration = 300;
 
@@ -8,6 +9,8 @@ export const maxDuration = 300;
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const r = await member();
   if (r.error) return r.error;
+  const lim = await limited("writer", r.m.agency.id);
+  if (lim) return lim;
   const c = await getContract(r.m, (await ctx.params).id);
   if (!c) return NextResponse.json({ error: "Contrato no encontrado." }, { status: 404 });
   try {

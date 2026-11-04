@@ -3,6 +3,7 @@ import { z } from "zod";
 import { memberAsset } from "@/lib/agency/api-auth";
 import { draftReply } from "@/lib/ai/agency-agents";
 import type { Listing } from "@/lib/agency/automations";
+import { limited } from "@/lib/rate-limit";
 
 export const maxDuration = 90;
 
@@ -12,6 +13,8 @@ const Body = z.object({ message: z.string().trim().min(5).max(4000) });
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const r = await memberAsset(ctx);
   if (r.error) return r.error;
+  const lim = await limited("writer", r.m.agency.id);
+  if (lim) return lim;
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Pega el mensaje del interesado." }, { status: 400 });
   const l = r.asset.listing as Listing | null;

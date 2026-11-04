@@ -5,6 +5,7 @@ import { agencyAccess } from "@/lib/accounts-core";
 import { TRIAL_OVER } from "@/lib/agency/service";
 import { memberChat } from "@/lib/agency/api-auth";
 import { getLang } from "@/i18n/server";
+import { limited } from "@/lib/rate-limit";
 
 export const maxDuration = 120;
 
@@ -14,6 +15,8 @@ const Body = z.object({ message: z.string().trim().min(2).max(2000) });
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const r = await memberChat(ctx);
   if ("error" in r) return r.error;
+  const lim = await limited("assistant", r.m.userId);
+  if (lim) return lim;
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Escribe una pregunta." }, { status: 400 });
   if (!agencyAccess(r.m.agency).writable) return NextResponse.json({ error: TRIAL_OVER }, { status: 402 });

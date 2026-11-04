@@ -121,7 +121,7 @@ export const API_EXACT: Record<string, string> = {
   "Pega el mensaje del interesado.": "Paste the interested party's message.", "Primero genera el anuncio.": "Generate the listing first.",
   "Revisa el título y la descripción de cada idioma.": "Check the title and description for each language.",
   "Se ha alcanzado el máximo de archivos de este enlace. Pide uno nuevo a la inmobiliaria.": "This link has reached its file limit. Ask the agency for a new one.",
-  "Sin agencia.": "No agency.", "Solo quien creó el informe puede preguntar sobre él.": "Only the person who created the report can ask about it.",
+  "Sin agencia.": "No agency.", "Has hecho muchas peticiones seguidas. Espera unos minutos y vuelve a intentarlo.": "You've made a lot of requests in a row. Wait a few minutes and try again.", "Solo quien creó el informe puede preguntar sobre él.": "Only the person who created the report can ask about it.",
   "Solo quien creó el informe puede usar el lector de documentos.": "Only the person who created the report can use the document reader.",
   "Solo los administradores o quien subió el archivo pueden borrarlo.": "Only admins or the person who uploaded the file can delete it.", "No se han podido borrar los archivos del inmueble. Vuelve a intentarlo.": "Couldn't delete the property's files. Please try again.",
   "No se pudo guardar el orden.": "Couldn't save the order.", "No se pudo borrar el archivo.": "Couldn't delete the file.", "No se ha podido borrar el archivo. Vuelve a intentarlo.": "Couldn't delete the file. Please try again.",

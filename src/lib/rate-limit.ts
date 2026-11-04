@@ -1,0 +1,38 @@
+import "server-only";
+import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/** Límites por hora (o por la ventana indicada). Son generosos: frenan abusos, no el uso normal. */
+export const LIMITS = {
+  reportCreate: { limit: 20, window: 3600 },     // crear informes sin cuenta, por IP
+  locate: { limit: 60, window: 3600 },           // buscar una dirección en el Catastro, por IP
+  agent: { limit: 150, window: 3600 },           // mensajes al agente, por persona
+  assistant: { limit: 150, window: 3600 },       // asistente de la vivienda, por persona
+  reader: { limit: 60, window: 3600 },           // lector de documentos y actas (particulares), por persona
+  files: { limit: 400, window: 3600 },           // archivos leídos por la IA, por agencia
+  writer: { limit: 80, window: 3600 },           // anuncios, respuestas y contratos, por agencia
+  uploadLink: { limit: 60, window: 3600 },       // subidas por un enlace de propietario, por enlace
+} as const;
+
+export const RATE_LIMITED = "Has hecho muchas peticiones seguidas. Espera unos minutos y vuelve a intentarlo.";
+
+/** IP del cliente detrás del proxy de Vercel. */
+export function clientIp(req: Request): string {
+  return req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconocida";
+}
+
+/**
+ * ¿Puede hacer otra petición? Si la base de datos falla, deja pasar (mejor no bloquear a nadie por error).
+ * Devuelve la respuesta 429 lista si se ha pasado del límite.
+ */
+export async function limited(kind: keyof typeof LIMITS, who: string): Promise<NextResponse | null> {
+  const { limit, window } = LIMITS[kind];
+  try {
+    const { data, error } = await createAdminClient().rpc("rate_hit", { p_key: `${kind}:${who}`, p_window_seconds: window, p_limit: limit });
+    if (error) { console.error("rate limit", error.message); return null; }
+    return data === false ? NextResponse.json({ error: RATE_LIMITED }, { status: 429, headers: { "Retry-After": String(window) } }) : null;
+  } catch (e) {
+    console.error("rate limit", e);
+    return null;
+  }
+}

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { member } from "@/lib/agency/api-auth";
 import { getFile, processFile } from "@/lib/agency/files";
 import type { DocKind } from "@/lib/agency/alerts";
+import { limited } from "@/lib/rate-limit";
 
 export const maxDuration = 300;
 
@@ -15,6 +16,8 @@ const Body = z.object({
 export async function POST(req: Request, ctx: { params: Promise<{ fid: string }> }) {
   const r = await member();
   if (r.error) return r.error;
+  const lim = await limited("files", r.m.agency.id);
+  if (lim) return lim;
   const file = await getFile(r.m, (await ctx.params).fid);
   if (!file) return NextResponse.json({ error: "Archivo no encontrado." }, { status: 404 });
   const parsed = Body.safeParse(await req.json().catch(() => ({})));

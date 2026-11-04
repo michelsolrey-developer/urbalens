@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { extractActas, shareOf } from "@/lib/ai/actas";
+import { limited } from "@/lib/rate-limit";
 
 export const maxDuration = 120;
 
@@ -16,6 +17,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Inicia sesión para usar el lector de actas." }, { status: 401 });
+  const lim = await limited("reader", user.id);
+  if (lim) return lim;
 
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Datos no válidos." }, { status: 400 });

@@ -6,6 +6,7 @@ import { TRIAL_OVER } from "@/lib/agency/service";
 import { agentStream, createAgentChat, getAgentChat } from "@/lib/ai/agent";
 import { MAX_ATTACH, nextAttachN } from "@/lib/agency/agent-core";
 import { getLang } from "@/i18n/server";
+import { limited } from "@/lib/rate-limit";
 
 export const maxDuration = 300;
 
@@ -20,6 +21,8 @@ const Body = z.object({
 export async function POST(req: Request) {
   const r = await member();
   if ("error" in r) return r.error;
+  const lim = await limited("agent", r.m.userId);
+  if (lim) return lim;
   if (!agencyAccess(r.m.agency).writable) return NextResponse.json({ error: TRIAL_OVER }, { status: 402 });
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Escribe un mensaje (máximo 12.000 caracteres)." }, { status: 400 });

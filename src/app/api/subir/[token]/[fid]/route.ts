@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { processFile, type FileRow } from "@/lib/agency/files";
 import { countUpload, linkContext } from "@/lib/agency/upload-links";
+import { limited } from "@/lib/rate-limit";
 
 export const maxDuration = 300;
 
@@ -13,6 +14,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string;
   const { token, fid } = await ctx.params;
   const c = await linkContext(token);
   if (!c) return NextResponse.json({ error: "Este enlace ha caducado o ya no está activo." }, { status: 404 });
+  const lim = await limited("uploadLink", c.link.id);
+  if (lim) return lim;
   if (!/^[0-9a-f-]{36}$/i.test(fid)) return NextResponse.json({ error: "Archivo no válido." }, { status: 400 });
   const { data: file } = await createAdminClient().from("agency_files").select("id, asset_id, category, name, mime, size, path, status, error, doc_kind, document_id, room, ai_description, created_at, uploaded_by, link_id").eq("id", fid).eq("link_id", c.link.id).maybeSingle();
   if (!file) return NextResponse.json({ error: "Archivo no encontrado." }, { status: 404 });

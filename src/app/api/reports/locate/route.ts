@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { friendlyError, resolveProperty } from "@/lib/report/build";
 import { toCandidates } from "@/lib/agency/assistant-core";
+import { clientIp, limited } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 
@@ -13,6 +14,8 @@ const Body = z.object({
 
 /** Paso 1 del informe: finca e inmuebles del Catastro para que la persona confirme la vivienda. */
 export async function POST(req: Request) {
+  const lim = await limited("locate", clientIp(req));
+  if (lim) return lim;
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Escribe una dirección con calle y número, o una referencia catastral." }, { status: 400 });
   try {
