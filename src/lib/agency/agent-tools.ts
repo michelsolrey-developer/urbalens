@@ -1,0 +1,241 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { addActivity, createContact, createLead, setLeadStatus, type LeadStatus } from "./crm";
+import { assertWritable, type Membership } from "./service";
+import { fullAnalytics, parseFilters } from "./analytics";
+import { startChat } from "./assistant";
+import { clip, dueIso, matchedTerms, matches, parseInput, toolJson, type AgentAction, type ToolName } from "./agent-core";
+import { STAGE_LABEL, type LeadStage } from "./analytics-core";
+
+/*
+ * Herramientas del agente. Todas las consultas se filtran por la agencia del usuario (el modelo nunca
+ * elige la agencia) y las altas solo ocurren en executeAction, cuando una persona confirma.
+ */
+
+const DAY = 86_400_000;
+const ACTIVE: LeadStage[] = ["nuevo", "contactado", "visita", "oferta"];
+const one = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArray(x) ? x[0] ?? null : x ?? null);
+const days = (iso: string | null | undefined) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / DAY) : null);
+const madrid = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("sv-SE", { timeZone: "Europe/Madrid" }).slice(0, 16) : null);
+
+type Contact = { id: string; full_name: string; email: string | null; phone: string | null; notes: string | null };
+type AssetRef = { id: string; address: string | null; title: string | null };
+
+async function owned(m: Membership, table: "agency_contacts" | "agency_assets" | "agency_leads", id: string | null | undefined) {
+  if (!id) return true;
+  const { data } = await createAdminClient().from(table).select("id").eq("id", id).eq("agency_id", m.agency.id).maybeSingle();
+  return !!data;
+}
+
+/** Ejecuta una herramienta de consulta y devuelve el texto (JSON) para el modelo. */
+export async function runReadTool(m: Membership, name: ToolName, raw: unknown): Promise<{ content: string; isError?: boolean }> {
+  const p = parseInput(name, raw);
+  if (!p.ok) return { content: `Entrada no válida: ${p.error}`, isError: true };
+  const db = createAdminClient();
+  const id = m.agency.id;
+  try {
+    switch (name) {
+      case "buscar_oportunidades": {
+        const i = p.data as { terminos?: string[]; tipo?: string; etapas?: LeadStage[]; presupuesto_min?: number | null; presupuesto_max?: number | null; limite?: number };
+        const { data } = await db.from("agency_leads").select("id, kind, status, budget, zone, needs, source, lost_reason, stage_changed_at, created_at, updated_at, agency_contacts(id, full_name, email, phone, notes), agency_assets(id, address, title)").eq("agency_id", id).order("updated_at", { ascending: false }).limit(3000);
+        const stages = i.etapas?.length ? i.etapas : ACTIVE;
+        const rows = (data ?? []).filter((l) => {
+          const c = one(l.agency_contacts) as Contact | null, a = one(l.agency_assets) as AssetRef | null;
+          if (!stages.includes(l.status as LeadStage)) return false;
+          if (i.tipo && l.kind !== i.tipo) return false;
+          if (i.presupuesto_min && (!l.budget || Number(l.budget) < i.presupuesto_min)) return false;
+          if (i.presupuesto_max && l.budget && Number(l.budget) > i.presupuesto_max) return false;
+          return matches([l.needs, l.zone, l.lost_reason, c?.full_name, c?.notes, a?.address, a?.title], i.terminos);
+        });
+        const out = rows.slice(0, i.limite ?? 60).map((l) => {
+          const c = one(l.agency_contacts) as Contact | null, a = one(l.agency_assets) as AssetRef | null;
+          return {
+            id: l.id, tipo: l.kind, etapa: STAGE_LABEL[l.status as LeadStage] ?? l.status, dias_en_etapa: days(l.stage_changed_at ?? l.updated_at),
+            contacto: c ? { id: c.id, nombre: c.full_name, telefono: c.phone, email: c.email } : null,
+            presupuesto_eur: l.budget ? Number(l.budget) : null, zona: l.zone, necesidades: clip(l.needs, 600), origen: l.source,
+            inmueble: a ? { id: a.id, nombre: a.title || a.address } : null, motivo_perdida: l.lost_reason, creada: madrid(l.created_at),
+            coincide_con: i.terminos?.length ? matchedTerms([l.needs, l.zone, l.lost_reason, c?.full_name, c?.notes, a?.address, a?.title], i.terminos) : undefined,
+          };
+        });
+        return { content: toolJson({ total: rows.length, mostradas: out.length, etapas_buscadas: stages, oportunidades: out }) };
+      }
+      case "buscar_contactos": {
+        const i = p.data as { terminos?: string[]; rol?: string; limite?: number };
+        const { data } = await db.from("agency_contacts").select("id, full_name, email, phone, roles, notes, source, created_at").eq("agency_id", id).order("created_at", { ascending: false }).limit(5000);
+        const digits = (s: string) => s.replace(/\D/g, "");
+        const rows = (data ?? []).filter((c) => (!i.rol || (c.roles ?? []).includes(i.rol)) && (matches([c.full_name, c.email, c.notes], i.terminos) || (i.terminos ?? []).some((t) => digits(t).length >= 6 && digits(c.phone ?? "").endsWith(digits(t).slice(-9)))));
+        return { content: toolJson({ total: rows.length, contactos: rows.slice(0, i.limite ?? 40).map((c) => ({ id: c.id, nombre: c.full_name, email: c.email, telefono: c.phone, roles: c.roles, notas: clip(c.notes, 300), origen: c.source, alta: madrid(c.created_at) })) }) };
+      }
+      case "ver_contacto": {
+        const cid = (p.data as { id: string }).id;
+        const [{ data: c }, { data: leads }, { data: links }, { data: acts }] = await Promise.all([
+          db.from("agency_contacts").select("id, full_name, email, phone, address, roles, notes, source, legal_basis, marketing_consent, created_at").eq("id", cid).eq("agency_id", id).maybeSingle(),
+          db.from("agency_leads").select("id, kind, status, budget, zone, needs, stage_changed_at, lost_reason, asset_id").eq("contact_id", cid).eq("agency_id", id).order("updated_at", { ascending: false }),
+          db.from("agency_asset_contacts").select("role, agency_assets(id, address, title)").eq("contact_id", cid).eq("agency_id", id),
+          db.from("agency_activities").select("kind, body, due_at, done_at, created_at, actor").eq("contact_id", cid).eq("agency_id", id).order("created_at", { ascending: false }).limit(15),
+        ]);
+        if (!c) return { content: "No existe ese contacto en la agencia.", isError: true };
+        return { content: toolJson({
+          contacto: { ...c, notes: clip(c.notes, 1500), alta: madrid(c.created_at), enlace: `/panel/contactos/${c.id}` },
+          oportunidades: (leads ?? []).map((l) => ({ id: l.id, tipo: l.kind, etapa: l.status, dias_en_etapa: days(l.stage_changed_at), presupuesto_eur: l.budget ? Number(l.budget) : null, zona: l.zone, necesidades: clip(l.needs, 500), motivo_perdida: l.lost_reason, inmueble_id: l.asset_id })),
+          inmuebles: (links ?? []).map((x) => { const a = one(x.agency_assets) as AssetRef | null; return a ? { id: a.id, nombre: a.title || a.address, rol: x.role } : null; }).filter(Boolean),
+          actividad: (acts ?? []).map((a) => ({ tipo: a.kind, texto: clip(a.body, 400), fecha: madrid(a.due_at ?? a.created_at), hecha: !!a.done_at, autor: a.actor })),
+        }) };
+      }
+      case "buscar_inmuebles": {
+        const i = p.data as { terminos?: string[]; operacion?: string; estado?: string; limite?: number };
+        let q = db.from("agency_assets").select("id, title, address, ref_catastral, operation, price, m2, floor, door, alert_level, alerts, report_status, created_at, listing_es:listing->es").eq("agency_id", id).order("created_at", { ascending: false }).limit(3000);
+        if (i.estado) q = q.eq("alert_level", i.estado);
+        const { data } = await q;
+        const rows = (data ?? []).filter((a) => {
+          if (i.operacion && (i.operacion === "alquiler") !== (a.operation ?? "").startsWith("alquiler")) return false;
+          const l = a.listing_es as { title?: string; description?: string } | null;
+          return matches([a.title, a.address, a.ref_catastral, l?.title, l?.description], i.terminos);
+        });
+        return { content: toolJson({ total: rows.length, inmuebles: rows.slice(0, i.limite ?? 40).map((a) => ({
+          id: a.id, nombre: a.title || a.address, direccion: a.address, ref_catastral: a.ref_catastral, operacion: a.operation, precio_eur: a.price ? Number(a.price) : null, m2: a.m2 ? Number(a.m2) : null,
+          estado_expediente: a.alert_level, informe: a.report_status, alertas: ((a.alerts ?? []) as { text: string; level: string }[]).slice(0, 3).map((x) => `${x.level}: ${clip(x.text, 140)}`), alta: madrid(a.created_at),
+        })) }) };
+      }
+      case "ver_inmueble": {
+        const aid = (p.data as { id: string }).id;
+        const [{ data: a }, { data: docs }, { data: contacts }, { data: leads }] = await Promise.all([
+          db.from("agency_assets").select("id, title, address, ref_catastral, operation, price, m2, floor, door, alert_level, alerts, report_status, created_at, listing").eq("id", aid).eq("agency_id", id).maybeSingle(),
+          db.from("agency_documents").select("kind, expires_at, needs_review, created_at").eq("asset_id", aid).eq("agency_id", id).order("created_at", { ascending: false }).limit(30),
+          db.from("agency_asset_contacts").select("role, agency_contacts(id, full_name, phone, email)").eq("asset_id", aid).eq("agency_id", id),
+          db.from("agency_leads").select("id, kind, status, budget, agency_contacts(id, full_name)").eq("asset_id", aid).eq("agency_id", id),
+        ]);
+        if (!a) return { content: "No existe ese inmueble en la cartera.", isError: true };
+        const listing = a.listing as { approved_at?: string | null; es?: { title?: string; description?: string } } | null;
+        return { content: toolJson({
+          inmueble: { id: a.id, nombre: a.title || a.address, direccion: a.address, ref_catastral: a.ref_catastral, operacion: a.operation, precio_eur: a.price ? Number(a.price) : null, m2: a.m2 ? Number(a.m2) : null, planta: a.floor, puerta: a.door, estado_expediente: a.alert_level, informe: a.report_status, enlace: `/panel/inmuebles/${a.id}` },
+          alertas: ((a.alerts ?? []) as { text: string; level: string }[]).map((x) => ({ nivel: x.level, texto: clip(x.text, 300) })),
+          documentos: (docs ?? []).map((d) => ({ tipo: d.kind, caduca: d.expires_at, pendiente_de_revisar: d.needs_review })),
+          anuncio: listing?.es ? { titulo: listing.es.title, descripcion: clip(listing.es.description, 1200), aprobado: !!listing.approved_at } : null,
+          contactos: (contacts ?? []).map((x) => { const c = one(x.agency_contacts) as Contact | null; return c ? { id: c.id, nombre: c.full_name, rol: x.role, telefono: c.phone, email: c.email } : null; }).filter(Boolean),
+          oportunidades: (leads ?? []).map((l) => { const c = one(l.agency_contacts) as Contact | null; return { id: l.id, tipo: l.kind, etapa: l.status, presupuesto_eur: l.budget ? Number(l.budget) : null, contacto: c ? { id: c.id, nombre: c.full_name } : null }; }),
+        }) };
+      }
+      case "buscar_actividad": {
+        const i = p.data as { terminos?: string[]; desde?: string | null; limite?: number };
+        let q = db.from("agency_activities").select("id, kind, body, actor, due_at, done_at, created_at, contact_id, asset_id, lead_id, agency_contacts(full_name)").eq("agency_id", id).neq("kind", "sistema").order("created_at", { ascending: false }).limit(4000);
+        if (i.desde) q = q.gte("created_at", dueIso(i.desde) ?? i.desde);
+        const { data } = await q;
+        const rows = (data ?? []).filter((a) => matches([a.body], i.terminos));
+        return { content: toolJson({ total: rows.length, actividad: rows.slice(0, i.limite ?? 40).map((a) => ({
+          tipo: a.kind, texto: clip(a.body, 700), fecha: madrid(a.due_at ?? a.created_at), contacto: a.contact_id ? { id: a.contact_id, nombre: (one(a.agency_contacts) as { full_name: string } | null)?.full_name ?? null } : null, inmueble_id: a.asset_id, oportunidad_id: a.lead_id,
+        })) }) };
+      }
+      case "agenda": {
+        const i = p.data as { desde?: string | null; hasta?: string | null };
+        const from = dueIso(i.desde) ?? new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+        const to = dueIso(i.hasta) ?? new Date(Date.now() + 7 * DAY).toISOString();
+        const { data } = await db.from("agency_activities").select("kind, body, due_at, contact_id, asset_id, agency_contacts(full_name), agency_assets(address, title)").eq("agency_id", id).is("done_at", null).not("due_at", "is", null).lt("due_at", to).order("due_at").limit(300);
+        const item = (a: NonNullable<typeof data>[number]) => ({ tipo: a.kind, cuando: madrid(a.due_at), texto: clip(a.body, 300), contacto: a.contact_id ? { id: a.contact_id, nombre: (one(a.agency_contacts) as { full_name: string } | null)?.full_name } : null, inmueble: a.asset_id ? { id: a.asset_id, nombre: ((x) => x?.title || x?.address)(one(a.agency_assets) as AssetRef | null) } : null });
+        return { content: toolJson({ desde: madrid(from), hasta: madrid(to), pendientes: (data ?? []).filter((a) => a.due_at! >= from).map(item), vencidas_sin_hacer: (data ?? []).filter((a) => a.due_at! < from).map(item) }) };
+      }
+      case "analitica": {
+        const i = p.data as { meses?: 3 | 6 | 12; operacion?: string };
+        const a = await fullAnalytics(m, parseFilters({ periodo: String(i.meses ?? 6), op: i.operacion }));
+        return { content: toolJson({
+          periodo_meses: i.meses ?? 6, operacion: i.operacion ?? "todas", ...a.kpis,
+          embudo: a.funnel.map((s) => ({ etapa: s.label, oportunidades: s.value, conversion_desde_anterior: s.rate === null ? null : Math.round(s.rate * 100) / 100 })),
+          motivos_perdida: a.lost, antiguedad_pipeline: a.aging.rows.map((r) => ({ tramo: r.label, oportunidades: r.value })), paradas_mas_de_un_mes: a.aging.stale,
+          clientes_nuevos_por_mes: a.clients.rows.map((r) => ({ mes: r.key, ...r.values })), altas_cartera_por_mes: a.assetsPerMonth.rows.map((r) => ({ mes: r.key, ...r.values })),
+          expedientes: a.ready, dias_hasta_anuncio_aprobado: a.toListing, trabajo_ia: { tareas: a.ai.total, horas_estimadas: a.ai.hours, detalle: a.ai.rows.map((r) => ({ tarea: r.label, n: r.value })) },
+          equipo: a.team.map((t) => ({ agente: t.name, hechas: t.hechas, visitas: t.visitas, vencidas: t.vencidas, notas: t.notas })),
+          enlace: "/panel/analitica",
+        }) };
+      }
+      case "consultar_vivienda": {
+        const chat = await startChat(m, (p.data as { direccion: string }).direccion);
+        return { content: toolJson({ finca: chat.address ?? chat.query, viviendas_en_la_finca: chat.candidates.length, enlace: `/panel/asistente?c=${chat.id}`, nota: "La persona tiene que abrir el enlace y validar la vivienda (referencia catastral) para generar el informe." }) };
+      }
+      default:
+        return { content: `«${name}» no es una herramienta de consulta.`, isError: true };
+    }
+  } catch (e) {
+    console.error("agent tool", name, e);
+    return { content: `No se ha podido consultar: ${e instanceof Error ? e.message : "error"}`, isError: true };
+  }
+}
+
+/* ------------------------------ Ejecutar una propuesta confirmada ------------------------------ */
+
+type Done = { status: "hecha" | "error" | "pendiente"; result: NonNullable<AgentAction["result"]> };
+type Opts = { force?: boolean; useContactId?: string | null };
+
+const contactLink = (c: { id: string; full_name: string }) => ({ label: c.full_name, href: `/panel/contactos/${c.id}` });
+
+async function ensureContact(m: Membership, existingId: string | null | undefined, nuevo: { nombre: string; email?: string | null; telefono?: string | null; roles: string[]; notas?: string | null } | null | undefined, opts: Opts) {
+  const pick = opts.useContactId ?? existingId;
+  if (pick) {
+    const { data } = await createAdminClient().from("agency_contacts").select("id, full_name").eq("id", pick).eq("agency_id", m.agency.id).maybeSingle();
+    if (!data) throw new Error("El contacto no existe en la agencia.");
+    return { contact: data, created: false, duplicates: [] as { id: string; full_name: string }[] };
+  }
+  if (!nuevo) throw new Error("Falta el contacto.");
+  const r = await createContact(m, { full_name: nuevo.nombre, email: nuevo.email || null, phone: nuevo.telefono || null, roles: nuevo.roles, notes: nuevo.notas || null, source: "asistente", legal_basis: "precontractual" }, { allowDuplicate: !!opts.force });
+  return { contact: r.contact as { id: string; full_name: string } | null, created: !!r.contact, duplicates: (r.duplicates ?? []) as { id: string; full_name: string }[] };
+}
+
+const dupResult = (dups: { id: string; full_name: string }[]): Done => ({ status: "pendiente", result: { text: `Ya hay ${dups.length === 1 ? "un contacto" : "contactos"} con ese email o teléfono. Elige uno o crea otro igualmente.`, duplicates: dups } });
+
+/** Guarda lo que la persona ha confirmado (con sus ediciones). */
+export async function executeAction(m: Membership, a: AgentAction, input: unknown, opts: Opts = {}): Promise<Done> {
+  assertWritable(m.agency);
+  const p = parseInput(a.type, input);
+  if (!p.ok) return { status: "pendiente", result: { text: `Revisa los datos: ${p.error}` } };
+  try {
+    switch (a.type) {
+      case "proponer_contacto": {
+        const i = p.data as { nombre: string; email?: string | null; telefono?: string | null; roles: string[]; notas?: string | null };
+        const r = await ensureContact(m, null, i, opts);
+        if (!r.contact) return dupResult(r.duplicates);
+        return { status: "hecha", result: { text: `contacto «${r.contact.full_name}» (id ${r.contact.id})`, links: [contactLink(r.contact)] } };
+      }
+      case "proponer_oportunidad": {
+        const i = p.data as { contacto_id: string; tipo: "comprador"; presupuesto?: number | null; zona?: string | null; necesidades?: string | null; inmueble_id?: string | null; origen?: string | null };
+        if (!(await owned(m, "agency_contacts", i.contacto_id)) || !(await owned(m, "agency_assets", i.inmueble_id))) throw new Error("El contacto o el inmueble no son de la agencia.");
+        const leadId = await createLead(m, { contact_id: i.contacto_id, asset_id: i.inmueble_id ?? null, kind: i.tipo, budget: i.presupuesto ?? null, zone: i.zona ?? null, needs: i.necesidades ?? null, source: i.origen || "asistente" });
+        return { status: "hecha", result: { text: `oportunidad creada (id ${leadId}) en «Nuevo»`, links: [{ label: "Ver oportunidades", href: "/panel/leads" }] } };
+      }
+      case "registrar_solicitud": {
+        const i = p.data as { contacto_id?: string | null; contacto_nuevo?: { nombre: string; email?: string | null; telefono?: string | null; roles: string[]; notas?: string | null } | null; oportunidad?: { tipo: "comprador"; presupuesto?: number | null; zona?: string | null; necesidades?: string | null; inmueble_id?: string | null; origen?: string | null } | null; nota?: string | null; canal?: string | null };
+        if (i.oportunidad?.inmueble_id && !(await owned(m, "agency_assets", i.oportunidad.inmueble_id))) throw new Error("El inmueble no es de la agencia.");
+        const nuevo = i.contacto_nuevo ? { ...i.contacto_nuevo, roles: i.contacto_nuevo.roles.length ? i.contacto_nuevo.roles : i.oportunidad ? [i.oportunidad.tipo] : [] } : null;
+        const r = await ensureContact(m, i.contacto_id, nuevo, opts);
+        if (!r.contact) return dupResult(r.duplicates);
+        const parts = [r.created ? `contacto «${r.contact.full_name}» creado (id ${r.contact.id})` : `contacto «${r.contact.full_name}» (id ${r.contact.id})`];
+        let leadId: string | null = null;
+        if (i.oportunidad) {
+          const o = i.oportunidad;
+          leadId = await createLead(m, { contact_id: r.contact.id, asset_id: o.inmueble_id ?? null, kind: o.tipo, budget: o.presupuesto ?? null, zone: o.zona ?? null, needs: o.necesidades ?? null, source: o.origen || i.canal || "asistente" });
+          parts.push(`oportunidad creada (id ${leadId})`);
+        }
+        if (i.nota) {
+          const kind = i.canal === "whatsapp" ? "whatsapp" : i.canal === "email" ? "email" : i.canal === "llamada" ? "llamada" : "nota";
+          await addActivity(m, { contact_id: r.contact.id, lead_id: leadId, asset_id: i.oportunidad?.inmueble_id ?? null, kind, body: i.nota });
+          parts.push("nota guardada en la actividad");
+        }
+        return { status: "hecha", result: { text: parts.join(", "), links: [contactLink(r.contact), ...(leadId ? [{ label: "Ver oportunidades", href: "/panel/leads" }] : [])] } };
+      }
+      case "mover_oportunidad": {
+        const i = p.data as { id: string; etapa: LeadStatus; motivo?: string | null };
+        await setLeadStatus(m, i.id, i.etapa, i.motivo ?? null);
+        return { status: "hecha", result: { text: `oportunidad movida a «${STAGE_LABEL[i.etapa as LeadStage]}»${i.motivo ? ` (motivo: ${i.motivo})` : ""}`, links: [{ label: "Ver oportunidades", href: "/panel/leads" }] } };
+      }
+      case "proponer_nota": {
+        const i = p.data as { tipo: string; texto: string; fecha?: string | null; contacto_id?: string | null; inmueble_id?: string | null; oportunidad_id?: string | null };
+        if (!(await owned(m, "agency_contacts", i.contacto_id)) || !(await owned(m, "agency_assets", i.inmueble_id)) || !(await owned(m, "agency_leads", i.oportunidad_id))) throw new Error("El contacto, el inmueble o la oportunidad no son de la agencia.");
+        if (!i.contacto_id && !i.inmueble_id && !i.oportunidad_id) throw new Error("Vincula la nota a un contacto, un inmueble o una oportunidad.");
+        const due = i.tipo === "tarea" || i.tipo === "visita" ? dueIso(i.fecha) : null;
+        await addActivity(m, { contact_id: i.contacto_id ?? null, asset_id: i.inmueble_id ?? null, lead_id: i.oportunidad_id ?? null, kind: i.tipo, body: i.texto, due_at: due });
+        const href = i.inmueble_id ? `/panel/inmuebles/${i.inmueble_id}` : i.contacto_id ? `/panel/contactos/${i.contacto_id}` : "/panel/leads";
+        return { status: "hecha", result: { text: due ? `${i.tipo} programada para el ${madrid(due)}` : `${i.tipo} guardada en la actividad`, links: [{ label: "Abrir", href }] } };
+      }
+    }
+  } catch (e) {
+    return { status: "error", result: { text: e instanceof Error ? e.message : "No se pudo guardar." } };
+  }
+}

@@ -118,3 +118,31 @@
 @media (prefers-reduced-motion: reduce) {
   .as-stage::before, .as-msg, .as-chips, .as-steps li, .as-typing i { animation: none; }
 }
+
+/* ============================== Agente de IA: herramientas y propuestas ============================== */
+.ag-caps { margin-top: 10px !important; font-size: 14.5px; }
+.ag-tool { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; margin-top: 8px !important; animation: as-in .25s both; }
+.ag-note { justify-self: center; font-size: 12.5px; color: rgba(255, 255, 255, .9); background: rgba(20, 30, 24, .45); border: 1px solid rgba(255, 255, 255, .25); border-radius: 999px; padding: 5px 12px; backdrop-filter: blur(8px); animation: as-in .3s both; }
+.ag-cards { display: grid; gap: 10px; margin-top: 12px; }
+.ag-card { border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 10px; background: linear-gradient(160deg, var(--accent-soft), #fff 55%); animation: as-in .35s both; }
+.ag-card.hecha { background: #F4FAF6; border-color: #CFE6D7; }
+.ag-card.descartada { background: var(--soft); opacity: .8; }
+.ag-card-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ag-card-h b { font-size: 15px; }
+.ag-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+.ag-fields label { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); min-width: 0; }
+.ag-fields label.wide, .ag-roles { grid-column: 1 / -1; }
+.ag-fields input, .ag-fields select, .ag-fields textarea { font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; min-width: 0; width: 100%; }
+.ag-fields textarea { resize: vertical; line-height: 1.45; }
+.ag-fields input:focus, .ag-fields select:focus, .ag-fields textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.ag-roles { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 13.5px; color: var(--ink); }
+.ag-roles legend { font-size: 12.5px; color: var(--muted); padding: 0; margin-bottom: 4px; }
+.ag-roles label { display: inline-flex; gap: 6px; align-items: center; color: var(--ink); font-size: 13.5px; }
+.ag-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ag-actions .btn { padding: 8px 14px; font-size: 14px; }
+.ag-links { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13.5px; }
+.ag-result { font-size: 14px; }
+.ag-err { color: var(--no); font-size: 13.5px; }
+.ag-dups { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; background: #FBF0DA; border-radius: 12px; padding: 10px; }
+.ag-dups p { flex-basis: 100%; margin: 0; }
+@media (max-width: 560px) { .ag-fields { grid-template-columns: 1fr; } }

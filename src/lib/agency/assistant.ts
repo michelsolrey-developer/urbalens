@@ -34,14 +34,14 @@ const MAX_TURNS = 40; // mensajes guardados por conversación
 
 export async function listChats(m: Membership, limit = 12) {
   const db = createAdminClient();
-  const { data } = await db.from("agency_chats").select("id, query, address, ref_catastral, verified_at, updated_at").eq("agency_id", m.agency.id).eq("user_id", m.userId).order("updated_at", { ascending: false }).limit(limit);
+  const { data } = await db.from("agency_chats").select("id, kind, query, address, ref_catastral, verified_at, updated_at").eq("agency_id", m.agency.id).eq("user_id", m.userId).order("updated_at", { ascending: false }).limit(limit);
   return data ?? [];
 }
 
 export async function getChat(m: Membership, id: string): Promise<Chat | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const db = createAdminClient();
-  const { data } = await db.from("agency_chats").select(COLS).eq("id", id).eq("agency_id", m.agency.id).eq("user_id", m.userId).maybeSingle();
+  const { data } = await db.from("agency_chats").select(COLS).eq("id", id).eq("agency_id", m.agency.id).eq("user_id", m.userId).eq("kind", "vivienda").maybeSingle();
   return (data as Chat | null) ?? null;
 }
 

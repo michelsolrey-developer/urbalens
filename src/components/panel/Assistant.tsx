@@ -35,8 +35,15 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
 /* ----------------------------- Texto con formato mínimo ----------------------------- */
 
 function Inline({ text }: { text: string }) {
-  const parts = text.split(/(\*\*[^*]+\*\*|https?:\/\/[^\s)]+)/g);
-  return <>{parts.map((p, i) => p.startsWith("**") && p.endsWith("**") ? <b key={i}>{p.slice(2, -2)}</b> : /^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noreferrer">{p.replace(/^https?:\/\/(www\d?\.)?/, "").slice(0, 42)}{p.length > 50 ? "…" : ""}</a> : <span key={i}>{p}</span>)}</>;
+  // Negrita, enlaces del panel en formato [texto](/panel/…) y direcciones web.
+  const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]{1,120}\]\((?:\/panel\/[^\s)]*|https?:\/\/[^\s)]+)\)|https?:\/\/[^\s)]+)/g);
+  return <>{parts.map((p, i) => {
+    if (p.startsWith("**") && p.endsWith("**")) return <b key={i}>{p.slice(2, -2)}</b>;
+    const md = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(p);
+    if (md) return md[2].startsWith("/panel/") ? <Link key={i} href={md[2]}>{md[1]}</Link> : <a key={i} href={md[2]} target="_blank" rel="noreferrer">{md[1]}</a>;
+    if (/^https?:\/\//.test(p)) return <a key={i} href={p} target="_blank" rel="noreferrer">{p.replace(/^https?:\/\/(www\d?\.)?/, "").slice(0, 42)}{p.length > 50 ? "…" : ""}</a>;
+    return <span key={i}>{p}</span>;
+  })}</>;
 }
 
 export function RichText({ text }: { text: string }) {
@@ -57,7 +64,7 @@ export function RichText({ text }: { text: string }) {
 /* ----------------------------- Piezas ----------------------------- */
 
 const Shield = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3.5 5 6v5.5c0 4.3 2.9 7.6 7 9 4.1-1.4 7-4.7 7-9V6Z" /><path d="m9 12 2.2 2.2L15.5 10" /></svg>;
-const Send = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>;
+export const Send = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></svg>;
 
 export function Bubble({ who, children, wide }: { who: "user" | "bot"; children: React.ReactNode; wide?: boolean }) {
   return <div className={`as-msg ${who}${wide ? " wide" : ""}`}><div className="as-bubble">{children}</div></div>;
@@ -157,7 +164,7 @@ export function Assistant({ initial, initialSummary, starters }: { initial: Chat
 
   function reset() {
     setChat(null); setSummary(null); setError(null); setAdded(null); setInput("");
-    window.history.replaceState(null, "", "/panel/asistente");
+    window.history.replaceState(null, "", "/panel/asistente?modo=vivienda");
     field.current?.focus();
   }
 
