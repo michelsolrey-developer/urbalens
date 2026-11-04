@@ -33,10 +33,11 @@ async function json<T>(res: Response): Promise<T> {
  * e imágenes y detecta qué documento es. «multimedia»: fotos, planos y vídeos; la IA describe las fotos
  * para el agente de anuncios.
  */
-export function FileUploader({ assetId, section, token, compact }: { assetId?: string; section: "documentos" | "multimedia"; token?: string; compact?: boolean }) {
+export function FileUploader({ assetId, section, token, compact, base }: { assetId?: string; section: "documentos" | "multimedia"; token?: string; compact?: boolean; base?: string }) {
   // Con «token» sube por el enlace del propietario o del administrador (sin cuenta).
-  const createUrl = token ? `/api/subir/${token}` : `/api/panel/inmuebles/${assetId}/archivos`;
-  const processUrl = (id: string) => (token ? `/api/subir/${token}/${id}` : `/api/panel/archivos/${id}`);
+  const root = base ?? (token ? `/api/subir/${token}` : null);
+  const createUrl = root ?? `/api/panel/inmuebles/${assetId}/archivos`;
+  const processUrl = (id: string) => (root ? `${root}/${id}` : `/api/panel/archivos/${id}`);
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);

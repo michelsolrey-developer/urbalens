@@ -9,14 +9,15 @@ import { crossCheck, extractDocument, type DocKind as AiDocKind } from "@/lib/ai
 import type { ReportSections } from "@/lib/report/types";
 import { agencyAccess, newAssetsCount, TRIAL_ASSETS, trialEnd } from "@/lib/accounts-core";
 import { isSensitiveDoc } from "./activity";
+import { representationAlerts } from "./representation-core";
 import { claimAccountType, getAccountType, AGENCY_ONLY } from "@/lib/accounts";
 import { computeAlerts, DOC_LABEL, docDates, worstLevel, type AgencyDoc, type ContractLite, type DocKind, type Operation } from "./alerts";
 
-export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string; trial_ends_at: string | null };
+export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string; trial_ends_at: string | null; legal_name: string | null; tax_id: string | null };
 export type Role = "owner" | "admin" | "agent";
 export type Membership = { agency: Agency; role: Role; userId: string; email: string | null };
 
-const AGENCY_COLS = "id, name, slug, brand_color, logo_url, contact_email, contact_phone, website, plan, trial_ends_at";
+const AGENCY_COLS = "id, name, slug, brand_color, logo_url, contact_email, contact_phone, website, plan, trial_ends_at, legal_name, tax_id";
 
 /* ------------------------------ Sesión y pertenencia ------------------------------ */
 
@@ -201,7 +202,12 @@ export async function recomputeAlerts(assetId: string) {
     a.report_id ? db.from("reports").select("sections").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
     db.from("agency_contracts").select("kind, status, start_date, end_date, data").eq("asset_id", assetId),
   ]);
+  const [{ data: powers }, { data: procedures }] = await Promise.all([
+    db.from("agency_powers").select("status, expires_at").eq("asset_id", assetId),
+    db.from("agency_procedures").select("kind, status, submitted_at").eq("asset_id", assetId),
+  ]);
   const alerts = computeAlerts({ operation: a.operation as Operation, docs: (docs ?? []) as AgencyDoc[], report: report as { sections: ReportSections } | null, reportStatus: a.report_status, contracts: (contracts ?? []) as ContractLite[] });
+  alerts.push(...representationAlerts({ powers: powers ?? [], procedures: (procedures ?? []) as { kind: "ibi" | "cedula" | "catastro"; status: string; submitted_at: string | null }[] }));
   await db.from("agency_assets").update({ alerts, alert_level: worstLevel(alerts, !!a.report_id), updated_at: new Date().toISOString() }).eq("id", assetId);
 }
 

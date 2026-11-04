@@ -1,7 +1,7 @@
 /* Actividad del expediente: agenda, registros automáticos agrupados y revisiones pendientes (puro: tiene tests). */
 
 export type Actor = "persona" | "ia" | "sistema";
-export type Section = "documentacion" | "anuncio" | "contrato" | "informe" | "crm" | "importacion" | "multimedia";
+export type Section = "documentacion" | "anuncio" | "contrato" | "informe" | "crm" | "importacion" | "multimedia" | "representacion";
 export type ActivityItem = { id: string; kind: string; body: string; due_at: string | null; done_at: string | null; created_at: string; actor?: Actor | null; section?: string | null };
 
 /**
@@ -44,6 +44,7 @@ export function groupTitle(section: string, items: ActivityItem[], ctx: { docsCo
     case "contrato": return has(/firmado/i) ? "Contrato firmado" : has(/validado/i) ? "Contrato redactado y validado" : has(/anulado/i) ? "Contrato anulado" : "Contrato redactado por el agente";
     case "informe": return "Informe del inmueble generado con fuentes oficiales";
     case "importacion": return "Inmueble importado desde el CRM";
+    case "representacion": return has(/presentado|recibida/i) ? "Trámites ante organismos públicos actualizados" : has(/verificada/i) ? "Autorización de representación verificada" : "Autorización de representación en curso";
     case "multimedia": {
       const f = items.filter((i) => /^Foto/.test(i.body)).length, v = items.filter((i) => /^Vídeo/.test(i.body)).length;
       return `Multimedia añadida: ${[f && `${f} foto${f === 1 ? "" : "s"}`, v && `${v} vídeo${v === 1 ? "" : "s"}`, n - f - v > 0 && `${n - f - v} archivo${n - f - v === 1 ? "" : "s"}`].filter(Boolean).join(", ")}`;

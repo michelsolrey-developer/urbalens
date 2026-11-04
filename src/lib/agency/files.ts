@@ -15,14 +15,14 @@ import { DOC_LABEL, type DocKind } from "./alerts";
 export type FileRow = { id: string; asset_id: string; category: FileCategory; name: string; mime: string; size: number; path: string; status: string; error: string | null; doc_kind: string | null; document_id: string | null; room: string | null; ai_description: string | null; created_at: string };
 const COLS = "id, asset_id, category, name, mime, size, path, status, error, doc_kind, document_id, room, ai_description, created_at";
 
-export async function createUpload(m: Membership, assetId: string, f: { name: string; size: number; mime: string; section: "documentos" | "multimedia" }, linkId: string | null = null) {
+export async function createUpload(m: Membership, assetId: string, f: { name: string; size: number; mime: string; section: "documentos" | "multimedia" }, linkId: string | null = null, powerId: string | null = null) {
   assertWritable(m.agency);
   const why = validateFile(f);
   if (why) throw new Error(why);
   const category = categorize(f.section, f.mime, f.name);
   const path = `${m.agency.id}/${assetId}/${randomUUID()}-${safeName(f.name)}`;
   const db = createAdminClient();
-  const { data: row, error } = await db.from("agency_files").insert({ agency_id: m.agency.id, asset_id: assetId, category, name: f.name.slice(0, 200), mime: f.mime || "application/octet-stream", size: f.size, path, uploaded_by: m.userId, link_id: linkId }).select("id").single();
+  const { data: row, error } = await db.from("agency_files").insert({ agency_id: m.agency.id, asset_id: assetId, category, name: f.name.slice(0, 200), mime: f.mime || "application/octet-stream", size: f.size, path, uploaded_by: m.userId, link_id: linkId, power_id: powerId }).select("id").single();
   if (error) throw new Error(error.message);
   const { data: up, error: e2 } = await db.storage.from(BUCKET).createSignedUploadUrl(path);
   if (e2 || !up) throw new Error("No se ha podido preparar la subida. Vuelve a intentarlo.");

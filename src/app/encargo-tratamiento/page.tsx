@@ -16,7 +16,7 @@ export default function DpaPage() {
       <p><b>Responsable:</b> la inmobiliaria que se da de alta en Urbalens. <b>Encargado:</b> {COMPANY.name}, NIF {COMPANY.nif}, con domicilio en {COMPANY.address}.</p>
 
       <h2>2. Objeto, naturaleza y finalidad</h2>
-      <p>El encargado trata los datos para prestar la plataforma: guardar contactos y su relación con los inmuebles, gestionar oportunidades y actividad, preparar con agentes de IA anuncios, mensajes y borradores de contratos de alquiler y arras, y conservar los documentos y su trazabilidad. No los usa para fines propios.</p>
+      <p>El encargado trata los datos para prestar la plataforma: guardar contactos y su relación con los inmuebles, gestionar oportunidades y actividad, preparar con agentes de IA anuncios, mensajes y borradores de contratos de alquiler y arras, y conservar los documentos y su trazabilidad, y llevar el control de las autorizaciones de representación ante organismos públicos que el propietario otorga a la agencia y de los trámites que la agencia hace con su propio certificado digital (Urbalens no guarda certificados digitales). No los usa para fines propios.</p>
 
       <h2>3. Tipos de datos e interesados</h2>
       <ul>

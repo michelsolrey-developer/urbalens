@@ -537,3 +537,15 @@ textarea.input.txt { font-family: var(--f-body); font-size: 14.5px; min-height: 
 .sb-sent { list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--ok); display: grid; gap: 2px; }
 .sb-legal { font-size: 12px; color: var(--muted); }
 .sb-page .up-drop { padding: 30px 16px; background: var(--surface); border-color: var(--brand, var(--accent)); }
+
+/* Representación ante organismos públicos */
+.rp-power { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.rp-verify { display: grid; gap: 8px; }
+.rp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rp-proc { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.rp-card { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 13.5px; padding: 10px 12px; background: var(--soft); border-radius: 10px; }
+.rp-card dt { color: var(--muted); }
+.rp-card dd { margin: 0; }
+.pw-data { padding: 14px; display: grid; gap: 10px; }
+.pw-step { padding: 16px; display: grid; gap: 8px; }
+.pw-declare { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--brand, var(--accent)); border-radius: 14px; background: var(--surface); }

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { canManage, requireMembership } from "@/lib/agency/service";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { AgencyForm, ApiKeyForm } from "@/components/panel/Forms";
+import { LegalForm } from "@/components/panel/Representation";
 import { revokeApiKeyAction } from "@/app/panel/actions";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function SettingsPage() {
       <div className="stack" style={{ maxWidth: 900 }}>
         <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Marca</h2>
         {admin ? <AgencyForm mode="ajustes" defaults={m.agency} /> : <p className="muted">Solo los administradores pueden cambiar la marca.</p>}
+        {admin && <LegalForm legalName={m.agency.legal_name} taxId={m.agency.tax_id} />}
 
         <h2 id="api" style={{ fontFamily: "var(--f-display)", margin: "18px 0 0" }}>Integración con tu CRM</h2>
         <p style={{ margin: 0 }}>Urbalens no sustituye a tu CRM: se conecta a él. Con una clave de API, el CRM envía cada inmueble nuevo y recibe el enlace del informe y sus alertas.</p>

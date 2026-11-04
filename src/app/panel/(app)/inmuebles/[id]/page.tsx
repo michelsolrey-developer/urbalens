@@ -15,6 +15,9 @@ import { eur } from "@/lib/format";
 import { assetContacts, ROLE_LABEL } from "@/lib/agency/crm";
 import { adminRequestMessage, docRequestMessage, docRequests, missingDocs, type Listing } from "@/lib/agency/automations";
 import { activeLinks } from "@/lib/agency/upload-links";
+import { listRepresentation } from "@/lib/agency/representation";
+import { powerCovers, powerRequestMessage, type Scope } from "@/lib/agency/representation-core";
+import { PowerCard, ProcedureList, RequestPowerForm } from "@/components/panel/Representation";
 import type { ReportSections } from "@/lib/report/types";
 import { listContracts } from "@/lib/contracts/service";
 import { createContractAction } from "@/app/panel/contract-actions";
@@ -73,6 +76,14 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const uploadLinks = await activeLinks(m.agency.id, a.id);
   const linkUrl = (aud: "propietario" | "administrador") => (uploadLinks[aud] ? `${site}/subir/${uploadLinks[aud]!.token}` : null);
   const agentName = m.email?.split("@")[0] ?? null;
+  // Representación ante organismos públicos.
+  const rep = await listRepresentation(m.agency.id, a.id);
+  const power = rep.powers.find((p) => p.status !== "revocado" && p.status !== "rechazado") ?? null;
+  const powerOwner = power?.contact_id ? links.find((l) => l.contact.id === power.contact_id)?.contact ?? owner : owner;
+  const evidence = power?.evidence_file_id ? files.find((f) => f.id === power.evidence_file_id) : null;
+  const powerView = power ? { ...power, link: `${site}/poder/${power.token}`, email: powerOwner?.email ?? null, phone: powerOwner?.phone ?? null, evidenceUrl: evidence?.url ?? null,
+    message: powerRequestMessage({ agency: m.agency.name, legalName: m.agency.legal_name, taxId: m.agency.tax_id, owner: powerOwner?.full_name ?? null, address: where, scopes: power.scopes, link: `${site}/poder/${power.token}` }) } : null;
+  const covered = { ibi: powerCovers(power, "ibi"), cedula: powerCovers(power, "cedula"), catastro: powerCovers(power, "catastro") } as Record<Scope, boolean>;
   const requests = [
     { audience: "propietario" as const, title: "Propietario", items: reqs.propietario.length, email: owner?.email ?? null, phone: owner?.phone ?? null, contactId: owner?.id ?? null, subject: `Documentación de ${where}`, link: linkUrl("propietario"), expires: uploadLinks.propietario?.expires_at ?? null, uploads: uploadLinks.propietario?.uploads ?? 0,
       message: docRequestMessage({ agency: m.agency.name, agent: agentName, owner: owner?.full_name ?? null, address: where, items: reqs.propietario, link: linkUrl("propietario") }) },
@@ -192,6 +203,13 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
               </li>
             ))}</ul> : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Vincula al propietario y a los interesados: los contratos y los mensajes se rellenan con sus datos.</p>}
             <details><summary style={{ cursor: "pointer", fontSize: 14 }}>Vincular contacto</summary><div style={{ marginTop: 10 }}><LinkContactForm assetId={a.id} contacts={(allContacts ?? []).map((c) => ({ id: c.id, label: [c.full_name, c.email].filter(Boolean).join(" · ") }))} /></div></details>
+          </section>
+
+          <section className="card stack" style={{ padding: 18 }} id="representacion">
+            <div className="auto-head"><div><div className="eyebrow">Representación · organismos públicos</div><h2>Trámites en nombre del propietario</h2></div></div>
+            <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Con una autorización del propietario en el registro oficial de apoderamientos, la agencia pide el IBI, la cédula y la certificación catastral con su certificado digital, sin que él tenga que buscarlos.</p>
+            {powerView ? <PowerCard p={powerView} /> : <RequestPowerForm assetId={a.id} owners={links.filter((l) => l.role === "propietario").map((l) => ({ id: l.contact.id, name: l.contact.full_name }))} missingLegal={!m.agency.legal_name || !m.agency.tax_id} />}
+            {power?.status === "verificado" && <ProcedureList assetId={a.id} procedures={rep.procedures} covered={covered} card={{ owner: powerOwner?.full_name ?? null, ownerDoc: powerOwner?.id_doc ?? null, ownerAddress: powerOwner?.address ?? null, address: where, rc: prop?.ref_catastral ?? a.ref_catastral, legalName: m.agency.legal_name, taxId: m.agency.tax_id }} />}
           </section>
 
           <section className="card stack" style={{ padding: 18 }}>
