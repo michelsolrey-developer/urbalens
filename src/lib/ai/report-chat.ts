@@ -22,7 +22,7 @@ export async function reportContext(reportId: string): Promise<string> {
  * así que las preguntas siguientes de la misma conversación cuestan poco. Al terminar llama a onDone
  * con el texto completo para guardarlo.
  */
-export async function streamReportAnswer(opts: { reportId: string; system: string; history: ChatMessage[]; question: string; onDone: (text: string) => Promise<void>; lang?: Lang }): Promise<ReadableStream<Uint8Array>> {
+export async function streamReportAnswer(opts: { reportId: string; system: string; history: ChatMessage[]; question: string; onDone: (text: string, ok: boolean) => Promise<void>; lang?: Lang }): Promise<ReadableStream<Uint8Array>> {
   const context = await reportContext(opts.reportId);
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     ...opts.history.slice(-20).map((h) => ({ role: h.role, content: h.text })),
@@ -46,6 +46,7 @@ export async function streamReportAnswer(opts: { reportId: string; system: strin
   return new ReadableStream<Uint8Array>({
     async start(ctrl) {
       let text = "";
+      let ok = true;
       try {
         for await (const ev of stream) {
           if (ev.type === "content_block_delta" && ev.delta.type === "text_delta") {
@@ -61,11 +62,12 @@ export async function streamReportAnswer(opts: { reportId: string; system: strin
         }
       } catch (e) {
         console.error("report chat stream", e);
+        ok = false;
         const note = text ? "\n\n(La respuesta se ha cortado. Vuelve a preguntar.)" : "No he podido responder ahora mismo. Vuelve a intentarlo en unos segundos.";
         text += note;
         ctrl.enqueue(enc.encode(note));
       }
-      await opts.onDone(text.trim()).catch((e) => console.error("report chat save", e));
+      await opts.onDone(text.trim(), ok).catch((e) => console.error("report chat save", e));
       ctrl.close();
     },
     cancel() { stream.abort(); },

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createReport, friendlyError } from "@/lib/report/build";
 import { claimAccountType, getAccountType, reportsLeft } from "@/lib/accounts";
-import { addToClaimCookie, CLAIM_COOKIE } from "@/lib/accounts-core";
+import { addToClaimCookie, CLAIM_COOKIE, FREE_REPORTS } from "@/lib/accounts-core";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { clientIp, limited } from "@/lib/rate-limit";
 
 export const maxDuration = 120;
@@ -29,16 +30,22 @@ export async function POST(req: Request) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  let unlocked = false;
+  let canUnlock = false;
   if (user) {
     const type = (await getAccountType(user.id)) ?? (await claimAccountType(user.id, "particular"));
-    unlocked = type === "particular" && (await reportsLeft(user.id)) > 0;
+    canUnlock = type === "particular" && (await reportsLeft(user.id)) > 0;
   }
   try {
     // «confirmed» solo sirve para validar la petición: no se pasa al informe.
     const { ref, confirmed, ...rest } = parsed.data;
     void confirmed;
-    const r = await createReport({ query: ref, ...rest }, user?.id ?? null, { unlocked });
+    // Se crea como vista previa y se desbloquea después de forma atómica (cuenta los informes gratis).
+    const r = await createReport({ query: ref, ...rest }, user?.id ?? null, { unlocked: false });
+    let unlocked = false;
+    if (user && canUnlock) {
+      const { data } = await createAdminClient().rpc("unlock_report", { p_report: r.id, p_user: user.id, p_limit: FREE_REPORTS });
+      unlocked = data === true;
+    }
     const res = NextResponse.json({ id: r.id, unlocked }, { status: 201 });
     if (!user) {
       const jar = await cookies();

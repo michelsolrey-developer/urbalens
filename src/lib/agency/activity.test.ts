@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { compileTimeline, initialDoneAt, isOverdue, isScheduled, isSensitiveDoc, pendingReviews, type ActivityItem } from "./activity";
+import { tr } from "@/i18n/dict";
+import { compileTimeline, groupTitle, initialDoneAt, isOverdue, isScheduled, isSensitiveDoc, pendingReviews, type ActivityItem } from "./activity";
 
 const now = new Date("2026-11-04T12:00:00Z");
 const it_ = (o: Partial<ActivityItem>): ActivityItem => ({ id: Math.random().toString(36).slice(2), kind: "nota", body: "x", due_at: null, done_at: null, created_at: "2026-11-04T10:00:00Z", ...o });
@@ -55,5 +56,21 @@ describe("actividad · revisión", () => {
     expect(r.map((x) => x.kind)).toEqual(["anuncio", "contrato", "documento"]);
     expect(r[1].href).toBe("/panel/inmuebles/a1/contratos/c1");
     expect(pendingReviews("a1", { listing: { approved_at: "2026-11-01" } })).toEqual([]);
+  });
+});
+
+describe("títulos con borrados y rechazos", () => {
+  const it_ = (body: string) => ({ id: body, kind: "sistema", body, due_at: null, done_at: null, actor: "sistema", section: "x", created_at: "2026-11-04T10:00:00Z" }) as never;
+  it("los borrados no cuentan como multimedia añadida", () => {
+    expect(groupTitle("multimedia", [it_("Archivo borrado: a.jpg.")])).toBe("Multimedia: 1 archivo borrado");
+    expect(groupTitle("multimedia", [it_("Foto descrita por la IA (salón): a.jpg."), it_("Archivo borrado: b.jpg.")])).toBe("Multimedia añadida: 1 foto; 1 archivo borrado");
+  });
+  it("los rechazados aparecen en el título de documentación", () => {
+    expect(groupTitle("documentacion", [it_("Documento rechazado y no guardado (Nota simple · x.pdf): motivo.")])).toBe("Documentación: 1 rechazado");
+    expect(groupTitle("documentacion", [it_("Leído: Nota simple."), it_("Documento rechazado (Cédula): motivo.")])).toBe("Documentación recopilada: 1 documento leído, 1 rechazado");
+  });
+  it("en inglés", () => {
+    expect(tr("Multimedia: 1 archivo borrado", "en")).toBe("Media: 1 file deleted");
+    expect(tr("Documentación recopilada: 1 documento leído, 1 rechazado", "en")).toBe("Documents collected: 1 document read, 1 rejected");
   });
 });

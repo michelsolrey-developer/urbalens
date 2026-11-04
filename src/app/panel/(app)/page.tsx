@@ -5,6 +5,7 @@ import { DOC_LABEL, type Alert, type DocKind } from "@/lib/agency/alerts";
 import { Dashboard, MONTHS_SHORT, type DashboardData } from "@/components/panel/Dashboard";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
 import { overviewAnalytics } from "@/lib/agency/analytics";
+import { madridDay, madridDayStartIso, madridMonth, madridMonthsBack } from "@/lib/time";
 import { getLang } from "@/i18n/server";
 import { locale, type Lang } from "@/i18n/core";
 import { tr } from "@/i18n/dict";
@@ -32,7 +33,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const en = lang === "en";
   const sp = await searchParams;
   const now = new Date();
-  const [yy, mm] = /^\d{4}-\d{2}$/.test(sp.mes ?? "") ? sp.mes!.split("-").map(Number) : [now.getFullYear(), now.getMonth() + 1];
+  // Mes en hora de Madrid (el servidor va en UTC).
+  const [yy, mm] = (/^\d{4}-\d{2}$/.test(sp.mes ?? "") ? sp.mes! : madridMonth(now)).split("-").map(Number);
   const year = yy, month = Math.min(11, Math.max(0, mm - 1));
   const from = `${year}-${String(month + 1).padStart(2, "0")}-01`;
   const toD = new Date(Date.UTC(year, month + 1, 1));
@@ -45,7 +47,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     db.from("agency_documents").select("asset_id, kind, expires_at, created_at").eq("agency_id", m.agency.id).gte("expires_at", from).lt("expires_at", to).order("created_at", { ascending: false }),
     db.from("agency_shares").select("views").eq("agency_id", m.agency.id).is("revoked_at", null),
     // Agenda: visitas y tareas programadas del mes (las del equipo; lo hecho no aparece).
-    db.from("agency_activities").select("id, kind, body, due_at, asset_id, contact_id").eq("agency_id", m.agency.id).is("done_at", null).gte("due_at", from).lt("due_at", to).order("due_at"),
+    db.from("agency_activities").select("id, kind, body, due_at, asset_id, contact_id").eq("agency_id", m.agency.id).is("done_at", null).gte("due_at", madridDayStartIso(from)).lt("due_at", madridDayStartIso(to)).order("due_at"),
     db.from("agency_contracts").select("asset_id").eq("agency_id", m.agency.id).eq("status", "borrador").not("body", "is", null),
     db.from("agency_documents").select("asset_id").eq("agency_id", m.agency.id).eq("needs_review", true).is("reviewed_at", null),
   ]);
@@ -100,11 +102,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
   // Altas por mes, últimos 12 meses.
   const perMonth: DashboardData["perMonth"] = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    perMonth.push({ label: MONTHS_SHORT[d.getMonth()], value: list.filter((a) => a.created_at.slice(0, 7) === key).length });
-  }
+  const byMonth = new Map<string, number>();
+  for (const a of list) { const k = madridMonth(a.created_at); byMonth.set(k, (byMonth.get(k) ?? 0) + 1); }
+  for (const x of madridMonthsBack(12, now)) perMonth.push({ label: MONTHS_SHORT[x.month], value: byMonth.get(x.key) ?? 0 });
 
   const levels = { red: 0, amber: 0, green: 0, unknown: 0 };
   for (const a of list) levels[(a.alert_level in levels ? a.alert_level : "unknown") as keyof typeof levels]++;
@@ -123,7 +123,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     },
     tasks,
     reviews,
-    month: { year, month, days },
+    month: { year, month, days, today: madridDay(now) },
     perMonth,
     levels,
     ana: await anaP,

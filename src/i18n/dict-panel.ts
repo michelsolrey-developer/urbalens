@@ -94,7 +94,9 @@ export const PANEL_MORE: Record<string, string> = {
 const pl = (n: string, w: string) => `${n} ${w}${n === "1" ? "" : "s"}`;
 export const PANEL_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Documentación recopilada: (\d+) documentos? leídos?$/, (m) => `Documents collected: ${pl(m[1], "document")} read`],
-  [/^Multimedia añadida: (.+)$/, (m) => `Media added: ${m[1].replace(/(\d+) fotos?/, (_, n) => pl(n, "photo")).replace(/(\d+) vídeos?/, (_, n) => pl(n, "video")).replace(/(\d+) archivos?/, (_, n) => pl(n, "file"))}`],
+  [/^Multimedia: (\d+) archivos? borrados?$/, (m) => `Media: ${pl(m[1], "file")} deleted`],
+  [/^Documentación(?: recopilada)?: (.+)$/, (m) => `Documents${/leíd/.test(m[1]) ? " collected" : ""}: ${m[1].replace(/(\d+) documentos? leídos?/, (_, n) => `${pl(n, "document")} read`).replace(/(\d+) rechazados?/, (_, n) => `${n} rejected`).replace(/(\d+) archivos? borrados?/, (_, n) => `${pl(n, "file")} deleted`)}`],
+  [/^Multimedia añadida: (.+)$/, (m) => `Media added: ${m[1].replace(/(\d+) fotos?/, (_, n) => pl(n, "photo")).replace(/(\d+) vídeos?/, (_, n) => pl(n, "video")).replace(/(\d+) archivos? borrados?/, (_, n) => `${pl(n, "file")} deleted`).replace(/(\d+) archivos?(?! deleted)/, (_, n) => pl(n, "file"))}`],
   [/^CRM actualizado: (\d+) cambios?$/, (m) => `CRM updated: ${pl(m[1], "change")}`],
   [/^«(.+)» es un tipo de archivo que no se puede subir\.$/, (m) => `«${m[1]}» is a file type that can't be uploaded.`],
   [/^«(.+)» ocupa ([\d.]+) MB: el máximo es (\d+) MB por (vídeo|archivo)\.$/, (m) => `«${m[1]}» is ${m[2]} MB: the maximum is ${m[3]} MB per ${m[4] === "vídeo" ? "video" : "file"}.`],

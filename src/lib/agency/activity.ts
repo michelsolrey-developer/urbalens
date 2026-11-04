@@ -37,8 +37,16 @@ export function groupTitle(section: string, items: ActivityItem[], ctx: { docsCo
   switch (section) {
     case "documentacion": {
       const read = items.filter((i) => /^Le[íi]d/.test(i.body)).length;
-      if (ctx.docsComplete) return "Documentación completa recopilada";
-      return read ? `Documentación recopilada: ${read} documento${read === 1 ? "" : "s"} leído${read === 1 ? "" : "s"}` : "Documentación revisada";
+      const rejected = items.filter((i) => /^Documento rechazado/.test(i.body)).length;
+      const deleted = items.filter((i) => /^Archivo borrado/.test(i.body)).length;
+      if (ctx.docsComplete && read) return "Documentación completa recopilada";
+      const parts = [
+        read && `${read} documento${read === 1 ? "" : "s"} leído${read === 1 ? "" : "s"}`,
+        rejected && `${rejected} rechazado${rejected === 1 ? "" : "s"}`,
+        deleted && `${deleted} archivo${deleted === 1 ? "" : "s"} borrado${deleted === 1 ? "" : "s"}`,
+      ].filter(Boolean);
+      if (!parts.length) return ctx.docsComplete ? "Documentación completa recopilada" : "Documentación revisada";
+      return read ? `Documentación recopilada: ${parts.join(", ")}` : `Documentación: ${parts.join(", ")}`;
     }
     case "anuncio": return has(/aprobado/i) ? "Anuncio preparado y aprobado" : "Anuncio preparado en castellano, catalán e inglés";
     case "contrato": return has(/firmado/i) ? "Contrato firmado" : has(/validado/i) ? "Contrato redactado y validado" : has(/anulado/i) ? "Contrato anulado" : "Contrato redactado por el agente";
@@ -46,8 +54,13 @@ export function groupTitle(section: string, items: ActivityItem[], ctx: { docsCo
     case "importacion": return "Inmueble importado desde el CRM";
     case "representacion": return has(/presentado|recibida/i) ? "Trámites ante organismos públicos actualizados" : has(/verificada/i) ? "Autorización de representación verificada" : "Autorización de representación en curso";
     case "multimedia": {
+      const del = items.filter((i) => /^Archivo borrado/.test(i.body)).length;
       const f = items.filter((i) => /^Foto/.test(i.body)).length, v = items.filter((i) => /^Vídeo/.test(i.body)).length;
-      return `Multimedia añadida: ${[f && `${f} foto${f === 1 ? "" : "s"}`, v && `${v} vídeo${v === 1 ? "" : "s"}`, n - f - v > 0 && `${n - f - v} archivo${n - f - v === 1 ? "" : "s"}`].filter(Boolean).join(", ")}`;
+      const other = n - f - v - del;
+      const added = [f && `${f} foto${f === 1 ? "" : "s"}`, v && `${v} vídeo${v === 1 ? "" : "s"}`, other > 0 && `${other} archivo${other === 1 ? "" : "s"}`].filter(Boolean).join(", ");
+      const removed = del ? `${del} archivo${del === 1 ? "" : "s"} borrado${del === 1 ? "" : "s"}` : "";
+      if (!added) return `Multimedia: ${removed}`;
+      return `Multimedia añadida: ${added}${removed ? `; ${removed}` : ""}`;
     }
     default: return `CRM actualizado: ${n} cambio${n === 1 ? "" : "s"}`;
   }

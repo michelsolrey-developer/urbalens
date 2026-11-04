@@ -9,7 +9,7 @@ import { tr } from "@/i18n/dict";
 export type DashboardData = {
   totals: { assets: number; complete: number; red: number; expiring: number; missing: number; views: number; shares: number; pending: number };
   tasks: { assetId: string; address: string; level: "red" | "amber"; text: string; kind: "falta" | "caduca" | "informe" | "otro" }[];
-  month: { year: number; month: number; days: Record<number, { count: number; items: { href: string; label: string; kind: "agenda" | "caducidad" }[] }> };
+  month: { year: number; month: number; today?: string; days: Record<number, { count: number; items: { href: string; label: string; kind: "agenda" | "caducidad" }[] }> };
   reviews: { anuncios: number; contratos: number; documentos: number; assets: { id: string; address: string; count: number }[] };
   perMonth: { label: string; value: number }[];
   levels: { red: number; amber: number; green: number; unknown: number };
@@ -109,8 +109,8 @@ function Calendar({ month, lang }: { month: DashboardData["month"]; lang: Lang }
   const days = new Date(Date.UTC(month.year, month.month + 1, 0)).getUTCDate();
   const lead = (first.getUTCDay() + 6) % 7; // lunes primero
   const prevDays = new Date(Date.UTC(month.year, month.month, 0)).getUTCDate();
-  const today = new Date();
-  const isToday = (d: number) => today.getFullYear() === month.year && today.getMonth() === month.month && today.getDate() === d;
+  // «Hoy» en hora de Madrid (llega calculado del servidor).
+  const isToday = (d: number) => month.today === `${month.year}-${String(month.month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   const cells: { d: number; cur: boolean }[] = [];
   for (let i = lead; i > 0; i--) cells.push({ d: prevDays - i + 1, cur: false });
   for (let d = 1; d <= days; d++) cells.push({ d, cur: true });
