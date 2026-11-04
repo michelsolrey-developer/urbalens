@@ -576,3 +576,32 @@ textarea.input.txt { font-family: var(--f-body); font-size: 14.5px; min-height: 
 .app-content h3 { font-family: var(--f-body); font-weight: 600; font-size: 16px; line-height: 1.35; letter-spacing: normal; }
 .app .dash-ana-h h2 { font-size: 24px; }
 .app .ana-sec { font-size: 21px; }
+
+/* Buscador global de la barra superior */
+.app-search.gs { position: relative; }
+.gs-pop { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 60; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 24px 60px -24px rgba(10, 20, 18, .35); padding: 8px; max-height: min(70vh, 560px); overflow-y: auto; animation: gs-in .16s ease-out both; }
+@keyframes gs-in { from { opacity: 0; transform: translateY(-4px); } }
+.gs-group + .gs-group { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
+.gs-h { font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 6px 10px 4px; }
+.gs-pop a { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; color: var(--ink); text-decoration: none; min-width: 0; }
+.gs-pop a.on, .gs-pop a:hover { background: var(--soft); }
+.gs-ic { width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex: none; }
+.gs-t { display: grid; min-width: 0; }
+.gs-t b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-t span { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-empty { margin: 0; padding: 12px 10px; font-size: 13.5px; color: var(--muted); }
+.gs-pop a.gs-all { justify-content: center; color: var(--accent); font-size: 13.5px; font-weight: 500; margin-top: 4px; }
+
+/* Página de resultados */
+.sr { display: grid; gap: 14px; }
+.sr-sec { padding: 16px 18px; }
+.sr-sec header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.sr-sec header h2 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.sr-sec header a { font-size: 14px; }
+.sr-sec ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.sr-sec li + li { border-top: 1px solid var(--line); }
+.sr-sec li a { display: grid; gap: 2px; padding: 10px 4px; text-decoration: none; color: var(--ink); }
+.sr-sec li a:hover b { color: var(--accent); }
+.sr-sec li b { font-weight: 500; }
+.sr-sec li span { font-size: 13px; color: var(--muted); }
+.sr-sec p { margin: 0; font-size: 14px; }

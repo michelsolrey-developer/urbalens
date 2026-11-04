@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requireMembership } from "@/lib/agency/service";
+import { searchContactIds } from "@/lib/agency/search";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { ContactForm } from "@/components/panel/CrmForms";
@@ -14,7 +15,8 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const db = createAdminClient();
   let q = db.from("agency_contacts").select("id, full_name, email, phone, roles, marketing_consent, updated_at").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(200);
-  if (sp.q) { const t = sp.q.replace(/[%,()]/g, " ").trim(); q = q.or(`full_name.ilike.%${t}%,email.ilike.%${t}%,phone.ilike.%${t}%`); }
+  // Búsqueda común: nombre, email, teléfono, notas, inmuebles vinculados y zona o necesidades de sus oportunidades.
+  if (sp.q?.trim()) { const { ids } = await searchContactIds(m.agency.id, sp.q); q = q.in("id", ids.length ? ids.slice(0, 500) : ["00000000-0000-0000-0000-000000000000"]); }
   if (sp.rol) q = q.contains("roles", [sp.rol]);
   const { data: contacts } = await q;
   return (
@@ -22,7 +24,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       {sp.suprimido && <p className="ok-msg" role="status">Contacto suprimido.</p>}
       {sp.nuevo && <div style={{ maxWidth: 820, marginBottom: 16 }}><ContactForm /></div>}
       <form className="crm-filter" role="search">
-        <input className="input" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar por nombre, email o teléfono" aria-label="Buscar contactos" />
+        <input className="input" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar por nombre, teléfono, email, inmueble o zona" aria-label="Buscar contactos" />
         <select className="input" name="rol" defaultValue={sp.rol ?? ""} aria-label="Papel"><option value="">Todos</option>{Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <button className="btn ghost" type="submit">Filtrar</button>
       </form>

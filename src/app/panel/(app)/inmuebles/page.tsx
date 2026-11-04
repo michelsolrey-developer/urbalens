@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { searchAssetIds } from "@/lib/agency/search";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireMembership } from "@/lib/agency/service";
 import type { Alert } from "@/lib/agency/alerts";
@@ -24,7 +25,8 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   let q = db.from("agency_assets").select("id, external_ref, title, address, ref_catastral, floor, door, operation, price, report_status, alert_level, alerts, updated_at").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(500);
   if (sp.nivel && ["red", "amber", "green", "unknown"].includes(sp.nivel)) q = q.eq("alert_level", sp.nivel);
   if (sp.op && OP[sp.op]) q = q.eq("operation", sp.op);
-  if (sp.q) q = q.or(`address.ilike.%${sp.q.replace(/[%,()]/g, "")}%,external_ref.ilike.%${sp.q.replace(/[%,()]/g, "")}%,title.ilike.%${sp.q.replace(/[%,()]/g, "")}%`);
+  // Búsqueda común del panel: dirección, título, referencias, barrio, distrito y contactos vinculados.
+  if (sp.q?.trim()) { const { ids } = await searchAssetIds(m.agency.id, sp.q); q = q.in("id", ids.length ? ids.slice(0, 500) : ["00000000-0000-0000-0000-000000000000"]); }
   const [{ data: rows }, { data: all }] = await Promise.all([
     q,
     db.from("agency_assets").select("alert_level, report_status, alerts").eq("agency_id", m.agency.id),
@@ -45,7 +47,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
       ) : (
         <>
           <form className="toolbar" action="/panel/inmuebles">
-            <input className="input" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar por dirección, referencia o título" aria-label="Buscar" />
+            <input className="input" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar por dirección, barrio, referencia, título o contacto" aria-label="Buscar inmuebles" />
             <select className="input" name="nivel" defaultValue={sp.nivel ?? ""} aria-label="Estado" style={{ flex: "0 1 180px" }}><option value="">Todos los estados</option><option value="red">Bloqueante</option><option value="amber">Atención</option><option value="green">Listo</option><option value="unknown">Sin informe</option></select>
             <select className="input" name="op" defaultValue={sp.op ?? ""} aria-label="Operación" style={{ flex: "0 1 160px" }}><option value="">Venta y alquiler</option><option value="venta">Venta</option><option value="alquiler">Alquiler</option><option value="alquiler_temporada">Temporada</option></select>
             <button className="btn ghost" type="submit">Filtrar</button>

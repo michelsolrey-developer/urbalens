@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { IcAlert, IcBrush, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSearch, IcShare, IcUpload, IcUsers } from "./Icons";
+import { GlobalSearch } from "./GlobalSearch";
+import { IcAlert, IcBrush, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcShare, IcUpload, IcUsers } from "./Icons";
 
 type Props = {
   agency: { name: string; logo_url: string | null; brand_color: string; plan: string };
@@ -77,10 +78,7 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
       <div className="app-main">
         <header className="app-top">
           <button type="button" className="app-burger" aria-label="Abrir menú" aria-expanded={open} onClick={() => setOpen(true)}><IcMenu /></button>
-          <form action="/panel/inmuebles" className="app-search" role="search">
-            <input name="q" placeholder="Buscar inmueble, dirección o referencia…" aria-label="Buscar inmuebles" defaultValue={path === "/panel/inmuebles" ? sp.get("q") ?? "" : ""} />
-            <button type="submit" aria-label="Buscar"><IcSearch size={18} /></button>
-          </form>
+          <GlobalSearch />
           <Link href="/" className="app-link">Ver web</Link>
           <Link href="/panel/inmuebles/nuevo" className="app-icbtn" aria-label="Añadir inmueble" title="Añadir inmueble"><IcPlus size={18} /></Link>
           <Link href="/panel/inmuebles?nivel=red" className="app-icbtn" aria-label={`${counts.red} inmuebles con alertas`} title="Alertas"><IcAlert size={18} />{counts.red > 0 && <i>{counts.red > 99 ? "99+" : counts.red}</i>}</Link>
