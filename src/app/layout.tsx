@@ -4,6 +4,7 @@ import "./landing.css";
 import { SiteChrome } from "@/components/SiteChrome";
 import { LangProvider } from "@/i18n/client";
 import { getLang } from "@/i18n/server";
+import { fontVars } from "./fonts";
 
 export async function generateMetadata(): Promise<Metadata> {
   const lang = await getLang();
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const lang = await getLang();
   return (
-    <html lang={lang}>
+    <html lang={lang} className={fontVars}>
       <body>
         <LangProvider lang={lang}>
           <SiteChrome>{children}</SiteChrome>
