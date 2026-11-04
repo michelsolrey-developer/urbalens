@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decisionNote, dueIso, matchedTerms, matches, norm, parseInput, toolDefinitions, toolJson, WRITE_TOOLS } from "./agent-core";
+import { attachmentsText, decisionNote, dueIso, nextAttachN, resolveFiling, matchedTerms, matches, norm, parseInput, toolDefinitions, toolJson, WRITE_TOOLS } from "./agent-core";
 
 describe("búsqueda de texto", () => {
   it("ignora mayúsculas y acentos", () => {
@@ -36,7 +36,7 @@ describe("entradas de las herramientas", () => {
 describe("definiciones para la API", () => {
   it("todas las herramientas con esquema de objeto y sin $schema", () => {
     const t = toolDefinitions();
-    expect(t).toHaveLength(14);
+    expect(t).toHaveLength(15);
     for (const x of t) { expect(x.input_schema.type).toBe("object"); expect("$schema" in x.input_schema).toBe(false); expect(x.description.length).toBeGreaterThan(20); }
     expect(t.filter((x) => WRITE_TOOLS.has(x.name)).every((x) => /confirm/.test(x.description))).toBe(true);
   });
@@ -57,5 +57,28 @@ describe("utilidades", () => {
     const a = { id: "1", type: "proponer_contacto" as const, input: {}, status: "hecha" as const, created_at: "", result: { text: "contacto «Ana» (id x)" } };
     expect(decisionNote(a)).toBe("[Nota del sistema] La persona ha confirmado «crear contacto»: contacto «Ana» (id x).");
     expect(decisionNote({ ...a, status: "descartada" })).toMatch(/descartado/);
+  });
+});
+
+describe("adjuntos del chat", () => {
+  const all = [{ n: 1, name: "salon.jpg", mime: "image/jpeg", size: 2_000_000 }, { n: 2, name: "nota_simple.pdf", mime: "application/pdf", size: 300_000 }];
+  it("numera los adjuntos de forma única en la conversación", () => {
+    expect(nextAttachN([])).toBe(1);
+    expect(nextAttachN([{ attachments: all }, {}])).toBe(3);
+  });
+  it("lista los adjuntos para el modelo", () => {
+    expect(attachmentsText(all)).toContain("Adjunto n.º 2: nota_simple.pdf (application/pdf, 293 KB)");
+    expect(attachmentsText([])).toBe("");
+  });
+  it("completa la propuesta con los nombres y rechaza números que no existen", () => {
+    const ok = resolveFiling({ inmueble_id: "x", archivos: [{ n: 1, seccion: "multimedia" }, { n: 2, seccion: "documentos" }, { n: 1, seccion: "multimedia" }] }, all);
+    expect(ok.ok && (ok.input.archivos as { nombre: string }[]).map((x) => x.nombre)).toEqual(["salon.jpg", "nota_simple.pdf"]);
+    const bad = resolveFiling({ inmueble_id: "x", archivos: [{ n: 7, seccion: "multimedia" }] }, all);
+    expect(bad.ok).toBe(false);
+  });
+  it("la herramienta de archivar es de escritura y valida la sección", () => {
+    expect(WRITE_TOOLS.has("archivar_archivos")).toBe(true);
+    expect(parseInput("archivar_archivos", { inmueble_id: "00000000-0000-0000-0000-000000000001", archivos: [{ n: 1, seccion: "fotos" }] }).ok).toBe(false);
+    expect(parseInput("archivar_archivos", { inmueble_id: "00000000-0000-0000-0000-000000000001", archivos: [{ n: 1, seccion: "multimedia" }] }).ok).toBe(true);
   });
 });

@@ -234,6 +234,23 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         const href = i.inmueble_id ? `/panel/inmuebles/${i.inmueble_id}` : i.contacto_id ? `/panel/contactos/${i.contacto_id}` : "/panel/leads";
         return { status: "hecha", result: { text: due ? `${i.tipo} programada para el ${madrid(due)}` : `${i.tipo} guardada en la actividad`, links: [{ label: "Abrir", href }] } };
       }
+      case "archivar_archivos": {
+        const i = p.data as { inmueble_id: string; subidos?: { file_id: string; nombre: string; seccion: "multimedia" | "documentos"; detalle?: string | null }[] };
+        const db = createAdminClient();
+        const { data: asset } = await db.from("agency_assets").select("id, title, address, ref_catastral").eq("id", i.inmueble_id).eq("agency_id", m.agency.id).maybeSingle();
+        if (!asset) throw new Error("El inmueble no es de la agencia.");
+        const ups = i.subidos ?? [];
+        if (!ups.length) return { status: "pendiente", result: { text: "Aún no se ha subido ningún archivo. Vuelve a adjuntarlos y confirma." } };
+        // Solo cuenta lo que de verdad está en el expediente de ese inmueble.
+        const { data: rows } = await db.from("agency_files").select("id, category").eq("agency_id", m.agency.id).eq("asset_id", asset.id).in("id", ups.map((u) => u.file_id));
+        const ok = new Set((rows ?? []).map((r) => r.id as string));
+        const saved = ups.filter((u) => ok.has(u.file_id));
+        if (!saved.length) throw new Error("No se ha encontrado ningún archivo subido en ese inmueble.");
+        const media = saved.filter((u) => u.seccion === "multimedia").length, docs = saved.length - media;
+        const label = asset.title || asset.address || asset.ref_catastral || "inmueble";
+        const what = [media && `${media} a fotos y multimedia`, docs && `${docs} a documentos`].filter(Boolean).join(" y ");
+        return { status: "hecha", result: { text: `${saved.length} archivo${saved.length === 1 ? "" : "s"} archivado${saved.length === 1 ? "" : "s"} en «${label}» (${what})`, links: [{ label: String(label), href: `/panel/inmuebles/${asset.id}${media && !docs ? "#multimedia" : docs && !media ? "#documento" : ""}` }] } };
+      }
     }
   } catch (e) {
     return { status: "error", result: { text: e instanceof Error ? e.message : "No se pudo guardar." } };

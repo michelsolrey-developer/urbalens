@@ -29,6 +29,25 @@ async function json<T>(res: Response): Promise<T> {
   return j as T;
 }
 
+export type UploadResult = { fileId: string; status: string; label?: string; docKind?: string; needsReview?: boolean; room?: string; isDocument?: boolean };
+
+/**
+ * Sube un archivo al expediente y lo procesa (la IA lee el documento o describe la foto).
+ * La usan el subidor del expediente y el agente de IA del chat.
+ */
+export async function uploadAssetFile(file: File, opts: { createUrl: string; processUrl: (id: string) => string; section: "documentos" | "multimedia"; onStage?: (stage: "subiendo" | "leyendo") => void }): Promise<UploadResult> {
+  const mime = file.type || "application/octet-stream";
+  const why = validateFile({ name: file.name, size: file.size, mime });
+  if (why) throw new Error(why);
+  opts.onStage?.("subiendo");
+  const up = await json<{ fileId: string; path: string; token: string }>(await fetch(opts.createUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size, mime, section: opts.section }) }));
+  const { error } = await createClient().storage.from(BUCKET).uploadToSignedUrl(up.path, up.token, file, { contentType: mime });
+  if (error) throw new Error(/size|large|exceed/i.test(error.message) ? "El archivo supera el límite de subida del almacén." : "No se ha podido subir el archivo.");
+  opts.onStage?.("leyendo");
+  const r = await json<Omit<UploadResult, "fileId">>(await fetch(opts.processUrl(up.fileId), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preview: await preview(file) }) }));
+  return { fileId: up.fileId, ...r };
+}
+
 /**
  * Subida de archivos del inmueble. «documentos»: PDF, fotos de documentos, Word, Excel…; la IA lee los PDF
  * e imágenes y detecta qué documento es. «multimedia»: fotos, planos y vídeos; la IA describe las fotos
@@ -49,16 +68,9 @@ export function FileUploader({ assetId, section, token, compact, base }: { asset
 
   async function one(file: File) {
     const key = `${file.name}-${file.size}-${Math.random()}`;
-    const mime = file.type || "application/octet-stream";
     setItems((xs) => [...xs, { key, name: file.name, state: "subiendo", text: t("Subiendo…", "Uploading…") }]);
-    const why = validateFile({ name: file.name, size: file.size, mime });
-    if (why) { set(key, { state: "error", text: tr(why, lang) }); return; }
     try {
-      const up = await json<{ fileId: string; path: string; token: string }>(await fetch(createUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size, mime, section }) }));
-      const { error } = await createClient().storage.from(BUCKET).uploadToSignedUrl(up.path, up.token, file, { contentType: mime });
-      if (error) throw new Error(/size|large|exceed/i.test(error.message) ? "El archivo supera el límite de subida del almacén." : "No se ha podido subir el archivo.");
-      set(key, { state: "leyendo", text: section === "documentos" ? t("Leyendo con IA…", "Reading with AI…") : file.type.startsWith("image/") ? t("Describiendo la foto…", "Describing the photo…") : t("Guardando…", "Saving…") });
-      const r = await json<{ status: string; label?: string; docKind?: string; needsReview?: boolean; room?: string; isDocument?: boolean }>(await fetch(processUrl(up.fileId), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preview: await preview(file) }) }));
+      const r = await uploadAssetFile(file, { createUrl, processUrl, section, onStage: (st) => { if (st === "leyendo") set(key, { state: "leyendo", text: section === "documentos" ? t("Leyendo con IA…", "Reading with AI…") : file.type.startsWith("image/") ? t("Describiendo la foto…", "Describing the photo…") : t("Guardando…", "Saving…") }); } });
       const text = r.label ? `${t("Leído", "Read")}: ${tr(r.label, lang)}${r.needsReview ? t(" · pendiente de revisar", " · awaiting review") : ""}`
         : r.docKind === "otro" ? t("Guardado (documento no reconocido por el lector)", "Saved (document not recognised by the reader)")
         : r.room ? `${t("Foto", "Photo")}: ${r.room}${r.isDocument ? t(" · parece un documento: súbelo en Documentos para leerlo", " · looks like a document: upload it under Documents to read it") : ""}`

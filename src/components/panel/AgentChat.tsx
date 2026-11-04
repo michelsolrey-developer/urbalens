@@ -6,9 +6,12 @@ import { ACTION_TITLE, ACTION_TITLE_EN, TOOL_LABEL, TOOL_LABEL_EN, type AgentAct
 import { useLang, useLocalize, useT } from "@/i18n/client";
 import { tr } from "@/i18n/dict";
 import type { Lang } from "@/i18n/core";
+import { FilingCard } from "./AgentFiling";
+import { MAX_ATTACH, type Attachment } from "@/lib/agency/agent-core";
+import { validateFile } from "@/lib/agency/files-core";
 import "./assistant.css";
 
-export type AgentMessageView = { role: "user" | "assistant"; text: string; at: string; actions?: string[]; note?: boolean };
+export type AgentMessageView = { role: "user" | "assistant"; text: string; at: string; actions?: string[]; note?: boolean; attachments?: Attachment[] };
 export type AgentChatView = { id: string; messages: AgentMessageView[]; actions: AgentAction[] };
 
 /* ------------------------------ Campos editables de cada propuesta ------------------------------ */
@@ -36,6 +39,8 @@ function agentText(s: string, lang: Lang): string {
     .replace(/^(\w+) guardada en la actividad$/, (_, k) => `${KIND_EN[k] ?? k} saved to activity`)
     .replace(/^Ya hay (un contacto|contactos) con ese email o teléfono\. Elige uno o crea otro igualmente\.$/, (_, n) => `There ${n === "un contacto" ? "is already a contact" : "are already contacts"} with that email or phone. Pick one or create another anyway.`)
     .replace(/^Revisa los datos: /, "Check the details: ")
+    .replace(/^(\d+) archivos? archivados? en «(.+)» \((.+)\)$/, (_, n, where, what) => `${n} file${n === "1" ? "" : "s"} filed in «${where}» (${String(what).replace(/(\d+) a fotos y multimedia/, "$1 to photos and media").replace(/(\d+) a documentos/, "$1 to documents").replace(" y ", " and ")})`)
+    .replace(/^Aún no se ha subido ningún archivo\. Vuelve a adjuntarlos y confirma\.$/, "No file has been uploaded yet. Attach them again and confirm.")
     .replace(/^hecho$/, "done");
 }
 type T = (es: string, en: string) => string;
@@ -71,6 +76,7 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
     ];
     case "mover_oportunidad": return [{ path: "etapa", label: t("Etapa", "Stage"), kind: "select", options: STAGES(t) }, { path: "motivo", label: t("Motivo (si se pierde)", "Reason (if lost)"), kind: "text" }];
     case "proponer_nota": return [{ path: "tipo", label: t("Tipo", "Type"), kind: "select", options: ACT(t) }, { path: "texto", label: t("Texto", "Text"), kind: "textarea" }, { path: "fecha", label: t("Fecha y hora (agenda)", "Date and time (schedule)"), kind: "datetime" }];
+    case "archivar_archivos": return [];
   }
 }
 
@@ -88,7 +94,7 @@ function clean(o: unknown): unknown {
   return o;
 }
 
-function ActionCard({ chatId, a, onChange }: { chatId: string; a: AgentAction; onChange: (a: AgentAction) => void }) {
+function ActionCard({ chatId, a, onChange, files }: { chatId: string; a: AgentAction; onChange: (a: AgentAction) => void; files: Map<number, File> }) {
   const t = useT();
   const lang = useLang();
   const [draft, setDraft] = useState<Record<string, unknown>>(a.input);
@@ -110,7 +116,7 @@ function ActionCard({ chatId, a, onChange }: { chatId: string; a: AgentAction; o
   const linked: { label: string; href: string }[] = [];
   const cid = (a.input.contacto_id as string | undefined) ?? undefined;
   if (cid) linked.push({ label: t("Contacto vinculado", "Linked contact"), href: `/panel/contactos/${cid}` });
-  if (a.input.inmueble_id || (a.input.oportunidad as Record<string, unknown> | undefined)?.inmueble_id) linked.push({ label: t("Inmueble vinculado", "Linked property"), href: `/panel/inmuebles/${a.input.inmueble_id ?? (a.input.oportunidad as Record<string, unknown>).inmueble_id}` });
+  if (a.type !== "archivar_archivos" && (a.input.inmueble_id || (a.input.oportunidad as Record<string, unknown> | undefined)?.inmueble_id)) linked.push({ label: t("Inmueble vinculado", "Linked property"), href: `/panel/inmuebles/${a.input.inmueble_id ?? (a.input.oportunidad as Record<string, unknown>).inmueble_id}` });
   if (a.type === "mover_oportunidad" || a.input.oportunidad_id) linked.push({ label: t("Oportunidad", "Opportunity"), href: "/panel/leads" });
 
   return (
@@ -120,7 +126,7 @@ function ActionCard({ chatId, a, onChange }: { chatId: string; a: AgentAction; o
         <span className={`chip ${a.status === "hecha" ? "ok" : a.status === "descartada" ? "" : a.status === "error" ? "no" : "warn"}`}><i />{a.status === "hecha" ? t("Guardado", "Saved") : a.status === "descartada" ? t("Descartado", "Discarded") : a.status === "error" ? "Error" : t("Pendiente de confirmar", "Awaiting confirmation")}</span>
       </div>
       {!!linked.length && <div className="ag-links">{linked.map((l) => <Link key={l.label} href={l.href}>{l.label}</Link>)}</div>}
-      {open ? (
+      {open && a.type === "archivar_archivos" ? <FilingCard chatId={chatId} a={a} files={files} onChange={onChange} /> : open ? (
         <div className="ag-fields">
           {fieldsFor(a, t).map((f) => {
             const v = get(draft, f.path);
@@ -145,7 +151,7 @@ function ActionCard({ chatId, a, onChange }: { chatId: string; a: AgentAction; o
       {open && a.result?.duplicates?.length ? (
         <div className="ag-dups"><p>{agentText(a.result.text, lang)}</p>{a.result.duplicates.map((d) => <button key={d.id} type="button" className="btn ghost" disabled={busy} onClick={() => decide("confirmar", { use_contact_id: d.id })}>{t("Usar", "Use")} «{d.full_name}»</button>)}<button type="button" className="as-link" disabled={busy} onClick={() => decide("confirmar", { force: true })}>{t("Crear otro igualmente", "Create another anyway")}</button></div>
       ) : open && a.result?.text ? <p className="ag-err" role="alert">{agentText(a.result.text, lang)}</p> : null}
-      {open && (
+      {open && a.type !== "archivar_archivos" && (
         <div className="ag-actions">
           <button type="button" className="btn acc" disabled={busy} onClick={() => decide("confirmar")}>{busy ? t("Guardando…", "Saving…") : t("Confirmar", "Confirm")}</button>
           <button type="button" className="btn ghost" disabled={busy} onClick={() => decide("descartar")}>{t("Descartar", "Discard")}</button>
@@ -172,9 +178,14 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
   const [chatId, setChatId] = useState<string | null>(initial?.id ?? null);
   const [messages, setMessages] = useState<AgentMessageView[]>(initial?.messages ?? []);
   const [actions, setActions] = useState<Record<string, AgentAction>>(Object.fromEntries((initial?.actions ?? []).map((a) => [a.id, a])));
-  const [live, setLive] = useState<{ q: string; text: string; tool: string | null; actions: string[] } | null>(null);
+  const [live, setLive] = useState<{ q: string; text: string; tool: string | null; actions: string[]; files: number } | null>(null);
   const [input, setInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Adjuntos: los archivos se quedan en el navegador (por número de adjunto) hasta que se confirma dónde archivarlos.
+  const [pending, setPending] = useState<File[]>([]);
+  const [files, setFiles] = useState<Map<number, File>>(new Map());
+  const [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const busy = !!live;
@@ -182,13 +193,36 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, live, error]);
   useEffect(() => { const f = field.current; if (f) { f.style.height = "auto"; f.style.height = `${Math.min(220, f.scrollHeight)}px`; } }, [input]);
 
+  function attach(list: FileList | File[]) {
+    setError(null);
+    const add: File[] = [];
+    for (const f of [...list]) {
+      const why = validateFile({ name: f.name, size: f.size, mime: f.type || "application/octet-stream" });
+      if (why) { setError(tr(why, lang)); continue; }
+      add.push(f);
+    }
+    setPending((xs) => {
+      const next = [...xs, ...add];
+      if (next.length > MAX_ATTACH) setError(t(`Puedes adjuntar hasta ${MAX_ATTACH} archivos por mensaje.`, `You can attach up to ${MAX_ATTACH} files per message.`));
+      return next.slice(0, MAX_ATTACH);
+    });
+    field.current?.focus();
+  }
+
   async function send(q: string) {
     setError(null); setInput("");
-    let state = { q, text: "", tool: null as string | null, actions: [] as string[] };
+    const sending = pending;
+    const meta = sending.map((f) => ({ name: f.name, mime: f.type || "application/octet-stream", size: f.size }));
+    setPending([]);
+    let state = { q, text: "", tool: null as string | null, actions: [] as string[], files: sending.length };
     setLive(state);
+    let atts: Attachment[] = [];
     try {
-      const res = await fetch("/api/panel/agente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, message: q }) });
+      const res = await fetch("/api/panel/agente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, message: q, ...(meta.length ? { attachments: meta } : {}) }) });
       if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? t("No he podido responder.", "I couldn't answer."));
+      const first = Number(res.headers.get("X-Attach-Start") ?? "1");
+      atts = meta.map((x, i) => ({ ...x, n: first + i }));
+      if (atts.length) setFiles((m) => { const n = new Map(m); atts.forEach((x, i) => n.set(x.n, sending[i])); return n; });
       const id = res.headers.get("X-Chat-Id");
       if (id && id !== chatId) { setChatId(id); if (location.pathname === L("/panel/asistente")) window.history.replaceState(null, "", L(`/panel/asistente?c=${id}`)); }
       const reader = res.body.getReader();
@@ -210,10 +244,11 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
         }
       }
       const at = new Date().toISOString();
-      setMessages((m) => [...m, { role: "user", text: q, at }, { role: "assistant", text: state.text.trim(), at, actions: state.actions }]);
+      setMessages((m) => [...m, { role: "user", text: q, at, ...(atts.length ? { attachments: atts } : {}) }, { role: "assistant", text: state.text.trim(), at, actions: state.actions }]);
     } catch (e) {
       setError(e instanceof Error ? tr(e.message, lang) : String(e));
       setInput(q);
+      if (!atts.length) setPending(sending);
     } finally {
       setLive(null);
       setTimeout(() => field.current?.focus(), 30);
@@ -222,7 +257,7 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
 
   function submit(e?: React.FormEvent) {
     e?.preventDefault();
-    const q = input.trim();
+    const q = input.trim() || (pending.length ? t("Archiva estos archivos en su inmueble.", "File these attachments in their property.") : "");
     if (q && !busy) send(q);
   }
 
@@ -230,10 +265,13 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
     setActions((m) => ({ ...m, [a.id]: a }));
     if (a.status === "hecha" || a.status === "descartada") setMessages((m) => [...m, { role: "user", note: true, at: new Date().toISOString(), text: a.status === "hecha" ? `${t("Guardado", "Saved")}: ${(lang === "en" ? ACTION_TITLE_EN : ACTION_TITLE)[a.type].toLowerCase()}` : `${t("Descartado", "Discarded")}: ${(lang === "en" ? ACTION_TITLE_EN : ACTION_TITLE)[a.type].toLowerCase()}` }]);
   };
-  const cards = (ids?: string[]) => chatId && ids?.length ? <div className="ag-cards">{ids.map((id) => actions[id] && <ActionCard key={id} chatId={chatId} a={actions[id]} onChange={onActionChange} />)}</div> : null;
+  const cards = (ids?: string[]) => chatId && ids?.length ? <div className="ag-cards">{ids.map((id) => actions[id] && <ActionCard key={id} chatId={chatId} a={actions[id]} onChange={onActionChange} files={files} />)}</div> : null;
 
   return (
-    <div className="as-stage">
+    <div className={`as-stage${over ? " ag-drop" : ""}`}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }}
+      onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setOver(false); attach(e.dataTransfer.files); } }}>
       <div className="as-scroll" aria-live="polite">
         <div className="as-thread">
           {!messages.length && !live && (
@@ -247,11 +285,11 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
           )}
           {messages.map((m, i) => m.note
             ? <div key={i} className="ag-note">{agentText(m.text, lang).replace(/^\[Nota del sistema\]\s*/, "")}</div>
-            : m.role === "user" ? <Bubble key={i} who="user"><p style={{ whiteSpace: "pre-wrap" }}>{m.text}</p></Bubble>
+            : m.role === "user" ? <Bubble key={i} who="user"><p style={{ whiteSpace: "pre-wrap" }}>{m.text}</p>{!!m.attachments?.length && <AttachList items={m.attachments.map((x) => ({ key: String(x.n), name: x.name, n: x.n }))} />}</Bubble>
             : <Bubble key={i} who="bot" wide={!!m.actions?.length}>{m.text ? <RichText text={m.text} /> : null}{cards(m.actions)}</Bubble>)}
           {live && (
             <>
-              <Bubble who="user"><p style={{ whiteSpace: "pre-wrap" }}>{live.q}</p></Bubble>
+              <Bubble who="user"><p style={{ whiteSpace: "pre-wrap" }}>{live.q}</p>{live.files > 0 && <p className="ag-att-n">{t(`${live.files} adjunto${live.files === 1 ? "" : "s"}`, `${live.files} attachment${live.files === 1 ? "" : "s"}`)}</p>}</Bubble>
               <Bubble who="bot" wide={!!live.actions.length}>
                 {live.text ? <RichText text={live.text} /> : null}
                 {live.tool && <p className="ag-tool"><Typing /> {live.tool}…</p>}
@@ -264,12 +302,34 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
           <div ref={end} />
         </div>
       </div>
+      {!!pending.length && (
+        <div className="ag-pending">
+          <AttachList items={pending.map((f, i) => ({ key: `${f.name}-${i}`, name: f.name }))} onRemove={(i) => setPending((xs) => xs.filter((_, k) => k !== i))} />
+          <span className="muted">{t("Dime de qué inmueble son y los archivo en su expediente. No se sube nada hasta que confirmes.", "Tell me which property they belong to and I'll file them. Nothing is uploaded until you confirm.")}</span>
+        </div>
+      )}
       <form className="as-composer" onSubmit={submit}>
+        <input ref={picker} type="file" multiple hidden accept="image/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx" onChange={(e) => { if (e.target.files?.length) attach(e.target.files); e.target.value = ""; }} />
+        <button type="button" className="ag-clip" aria-label={t("Adjuntar archivos", "Attach files")} title={t("Adjuntar fotos, vídeos o documentos", "Attach photos, videos or documents")} disabled={busy} onClick={() => picker.current?.click()}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21.4 11.6-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8" /></svg>
+        </button>
         <textarea ref={field} rows={1} value={input} onChange={(e) => setInput(e.target.value)} placeholder={t("Pregunta, pide la analítica o pega una solicitud que te ha llegado…", "Ask, request analytics or paste an enquiry you've received…")} aria-label={t("Mensaje para el agente", "Message for the agent")}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} disabled={busy} />
-        <button type="submit" className="as-send" aria-label={t("Enviar", "Send")} disabled={busy || !input.trim()}><Send /></button>
+        <button type="submit" className="as-send" aria-label={t("Enviar", "Send")} disabled={busy || (!input.trim() && !pending.length)}><Send /></button>
       </form>
       <p className="as-disc">{t("El agente prepara; tú confirmas. Información con fuente, no asesoramiento jurídico.", "The agent prepares; you confirm. Sourced information, not legal advice.")}</p>
     </div>
+  );
+}
+
+/** Lista de adjuntos (en el mensaje enviado o pendientes de enviar). */
+function AttachList({ items, onRemove }: { items: { key: string; name: string; n?: number }[]; onRemove?: (i: number) => void }) {
+  const t = useT();
+  return (
+    <ul className="ag-atts">{items.map((x, i) => (
+      <li key={x.key}>{x.n ? <span className="muted">#{x.n}</span> : null}<span className="ag-att-name" title={x.name}>{x.name}</span>
+        {onRemove && <button type="button" aria-label={t(`Quitar ${x.name}`, `Remove ${x.name}`)} onClick={() => onRemove(i)}>×</button>}
+      </li>
+    ))}</ul>
   );
 }

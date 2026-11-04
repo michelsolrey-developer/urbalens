@@ -39,6 +39,9 @@ export function toolJson(data: unknown, max = 40_000): string {
 
 /* ------------------------------ Entradas ------------------------------ */
 
+/** Máximo de archivos que se adjuntan al chat del agente en una conversación. */
+export const MAX_ATTACH = 30;
+
 const terms = z.array(z.string().trim().min(1).max(60)).max(25).optional();
 const uuid = z.string().regex(/^[0-9a-f-]{36}$/i, "Identificador no válido");
 const STAGE = z.enum(["nuevo", "contactado", "visita", "oferta", "ganado", "perdido"]);
@@ -88,11 +91,22 @@ export const INPUTS = {
     tipo: ACT_KIND, texto: z.string().trim().min(2).max(4000), fecha,
     contacto_id: uuid.optional().nullable(), inmueble_id: uuid.optional().nullable(), oportunidad_id: uuid.optional().nullable(),
   }),
+  archivar_archivos: z.object({
+    inmueble_id: uuid,
+    archivos: z.array(z.object({
+      n: z.number().int().min(1).max(500),
+      seccion: z.enum(["multimedia", "documentos"]),
+      nombre: z.string().max(200).optional().nullable(),
+    })).min(1).max(MAX_ATTACH),
+    inmueble_etiqueta: z.string().trim().max(200).optional().nullable(),
+    // Lo rellena el chat al confirmar: los archivos ya subidos al expediente.
+    subidos: z.array(z.object({ file_id: uuid, nombre: z.string().max(200), seccion: z.enum(["multimedia", "documentos"]), detalle: z.string().max(200).optional().nullable() })).max(MAX_ATTACH).optional(),
+  }),
 } as const;
 
 export type ToolName = keyof typeof INPUTS;
-export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota"]);
-export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota";
+export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos"]);
+export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos";
 
 export function parseInput<T extends ToolName>(name: T, input: unknown): { ok: true; data: z.infer<(typeof INPUTS)[T]> } | { ok: false; error: string } {
   const schema = INPUTS[name];
@@ -118,6 +132,7 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   registrar_solicitud: "Preparando el registro de la solicitud",
   mover_oportunidad: "Preparando el cambio de etapa",
   proponer_nota: "Preparando la nota",
+  archivar_archivos: "Preparando dónde archivar los archivos",
 };
 
 export const TOOL_LABEL_EN: Record<ToolName, string> = {
@@ -135,6 +150,7 @@ export const TOOL_LABEL_EN: Record<ToolName, string> = {
   registrar_solicitud: "Preparing the enquiry record",
   mover_oportunidad: "Preparing the stage change",
   proponer_nota: "Preparing the note",
+  archivar_archivos: "Preparing where to file the attachments",
 };
 
 /* ------------------------------ Acciones propuestas ------------------------------ */
@@ -152,6 +168,7 @@ export const ACTION_TITLE: Record<ActionType, string> = {
   registrar_solicitud: "Registrar solicitud",
   mover_oportunidad: "Cambiar de etapa",
   proponer_nota: "Guardar en la actividad",
+  archivar_archivos: "Archivar en el expediente",
 };
 export const ACTION_TITLE_EN: Record<ActionType, string> = {
   proponer_contacto: "Create contact",
@@ -159,6 +176,7 @@ export const ACTION_TITLE_EN: Record<ActionType, string> = {
   registrar_solicitud: "Log enquiry",
   mover_oportunidad: "Change stage",
   proponer_nota: "Save to activity",
+  archivar_archivos: "File in the property record",
 };
 
 /** Lo que se le devuelve al modelo al preparar una propuesta: no está hecha hasta que la persona confirme. */
@@ -197,6 +215,13 @@ Qué puedes hacer:
 - Registrar lo que llega de una solicitud (un correo, un WhatsApp, una llamada o un mensaje de portal que la persona pega en el chat): extrae nombre, teléfono, email, qué busca, presupuesto y zona, busca antes si el contacto ya existe (por teléfono, email o nombre) y prepara «registrar_solicitud».
 - Crear contactos, oportunidades y notas o tareas, y mover oportunidades de etapa, siempre como propuesta.
 - Abrir una consulta sobre una vivienda concreta (Catastro y fuentes públicas) con «consultar_vivienda».
+- Archivar en el expediente del inmueble correcto los archivos que la persona adjunta en el chat (fotos, planos, vídeos y documentos) con «archivar_archivos».
+
+Archivos adjuntos:
+- Cuando la persona adjunta archivos, el mensaje trae la lista «[Adjuntos]» con su número, nombre, tipo y tamaño. Solo ves esos datos, no el contenido.
+- Averigua a qué inmueble van: por lo que diga la persona («son del piso de Verdi»), por la conversación o por el nombre del archivo. Búscalo con «buscar_inmuebles». Si hay varios candidatos o ninguno, pregunta antes de proponer (y ofrece los candidatos con su enlace).
+- Decide la sección por tipo y nombre: imágenes y vídeos del inmueble a «multimedia»; PDF y nombres como nota simple, cédula, CEE, IBI, ITE, actas o escrituras a «documentos». Un PDF de plano va a «multimedia». Si dudas, «multimedia» para fotos y «documentos» para PDF.
+- Puedes agrupar en una sola propuesta todos los archivos del mismo inmueble.
 
 Cómo buscas:
 - Para preguntas en lenguaje natural («quién busca algo cerca de la playa», «compradores con terraza»), pasa en «terminos» la palabra y sus variantes y sinónimos en castellano y catalán, y barrios relacionados cuando tenga sentido (playa: playa, platja, mar, primera línea, Barceloneta, Poblenou, Diagonal Mar, Vila Olímpica). Lee después los resultados y quédate solo con los que de verdad encajan, explicando por qué.
@@ -248,6 +273,7 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   registrar_solicitud: "Prepara el registro de una solicitud que ha llegado (correo, WhatsApp, llamada, portal): contacto existente (contacto_id) o nuevo (contacto_nuevo), la oportunidad si la hay y una nota con el mensaje resumido. No guarda nada hasta que la persona confirme.",
   mover_oportunidad: "Prepara el cambio de etapa de una oportunidad (con motivo si se pierde). No se aplica hasta que la persona confirme.",
   proponer_nota: "Prepara una nota, llamada, correo o mensaje para la actividad, o una tarea o visita con fecha para la agenda. No se guarda hasta que la persona confirme.",
+  archivar_archivos: "Prepara el archivo de los adjuntos del chat en el expediente de un inmueble de la cartera. «n» es el número del adjunto (Adjunto n.º). «seccion»: «multimedia» para fotos del inmueble, planos y vídeos; «documentos» para documentos (nota simple, cédula, certificado energético, IBI, ITE, actas, contratos…), también si son fotos o escaneos de un documento. Pon en «inmueble_etiqueta» la dirección o el título del inmueble. Busca antes el inmueble con «buscar_inmuebles». No sube nada hasta que la persona confirme; al confirmar, la IA describe las fotos y lee los documentos.",
 };
 
 /** Definiciones de herramientas para la API (JSON Schema a partir de los esquemas de validación). */
@@ -257,4 +283,28 @@ export function toolDefinitions() {
     delete schema.$schema;
     return { name, description: DESCRIPTIONS[name], input_schema: { type: "object" as const, ...schema }, eager_input_streaming: true };
   });
+}
+
+/* ------------------------------ Adjuntos del chat ------------------------------ */
+
+/** Archivo adjuntado en el chat. Solo viajan sus datos: el archivo sigue en el navegador hasta confirmar. */
+export type Attachment = { n: number; name: string; mime: string; size: number };
+
+const fmtSize = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+
+/** Texto con la lista de adjuntos que acompaña al mensaje de la persona. */
+export const attachmentsText = (atts: Attachment[] | undefined) =>
+  atts?.length ? `\n\n[Adjuntos]\n${atts.map((a) => `Adjunto n.º ${a.n}: ${a.name} (${a.mime || "tipo desconocido"}, ${fmtSize(a.size)})`).join("\n")}` : "";
+
+/** Siguiente número de adjunto de la conversación (numeración única en todo el chat). */
+export const nextAttachN = (msgs: { attachments?: Attachment[] }[]) => msgs.reduce((n, m) => Math.max(n, ...(m.attachments ?? []).map((a) => a.n)), 0) + 1;
+
+/** Completa la propuesta de archivo con el nombre real de cada adjunto y comprueba que existen. */
+export function resolveFiling(input: { archivos: { n: number; seccion: "multimedia" | "documentos"; nombre?: string | null }[] } & Record<string, unknown>, all: Attachment[]): { ok: true; input: Record<string, unknown> } | { ok: false; error: string } {
+  const byN = new Map(all.map((a) => [a.n, a]));
+  const missing = input.archivos.filter((x) => !byN.has(x.n)).map((x) => x.n);
+  if (missing.length) return { ok: false, error: `No hay ningún adjunto con el número ${missing.join(", ")}. Los adjuntos de esta conversación son: ${all.map((a) => a.n).join(", ") || "ninguno"}.` };
+  const seen = new Set<number>();
+  const archivos = input.archivos.filter((x) => (seen.has(x.n) ? false : (seen.add(x.n), true))).map((x) => ({ ...x, nombre: byN.get(x.n)!.name }));
+  return { ok: true, input: { ...input, archivos } };
 }
