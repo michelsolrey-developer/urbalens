@@ -4,6 +4,7 @@ import { member } from "@/lib/agency/api-auth";
 import { agencyAccess } from "@/lib/accounts-core";
 import { TRIAL_OVER } from "@/lib/agency/service";
 import { agentStream, createAgentChat, getAgentChat } from "@/lib/ai/agent";
+import { getLang } from "@/i18n/server";
 
 export const maxDuration = 300;
 
@@ -18,5 +19,5 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "Escribe un mensaje (máximo 12.000 caracteres)." }, { status: 400 });
   const chat = parsed.data.chat_id ? await getAgentChat(r.m, parsed.data.chat_id) : await createAgentChat(r.m, parsed.data.message);
   if (!chat) return NextResponse.json({ error: "Conversación no encontrada." }, { status: 404 });
-  return new Response(agentStream(r.m, chat, parsed.data.message), { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Chat-Id": chat.id } });
+  return new Response(agentStream(r.m, chat, parsed.data.message, await getLang()), { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Chat-Id": chat.id } });
 }

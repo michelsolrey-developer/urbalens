@@ -1,12 +1,14 @@
 "use client";
 import { useState } from "react";
-import { useLRouter as useRouter, useT } from "@/i18n/client";
+import { useLRouter as useRouter, useLang, useT } from "@/i18n/client";
 import type { Registry } from "@/lib/agency/representation-core";
+import { tr } from "@/i18n/dict";
 
 /** El propietario marca dónde ha otorgado la autorización. */
 export function PowerDeclare({ token, registries, done }: { token: string; registries: { id: Registry; label: string }[]; done: boolean }) {
   const router = useRouter();
   const t = useT();
+  const lang = useLang();
   const [sel, setSel] = useState<Registry[]>([]);
   const [exp, setExp] = useState("");
   const [busy, setBusy] = useState(false);
@@ -16,7 +18,7 @@ export function PowerDeclare({ token, registries, done }: { token: string; regis
     const res = await fetch(`/api/poder/${token}/declarar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ registries: sel, expires_at: exp || null }) });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) { setMsg(j.error ?? t("No se ha podido guardar.", "Couldn't save.")); return; }
+    if (!res.ok) { setMsg(j.error ? tr(j.error, lang) : t("No se ha podido guardar.", "Couldn't save.")); return; }
     setMsg(t("Gracias. La inmobiliaria comprobará la autorización y te avisará.", "Thank you. The agency will check the authorisation and let you know."));
     router.refresh();
   }

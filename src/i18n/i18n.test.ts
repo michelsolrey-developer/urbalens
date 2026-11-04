@@ -43,3 +43,15 @@ describe("diccionario de textos del servidor", () => {
     expect(trUnit("Bajos · Puerta 1", "en")).toBe("Ground floor · Door 1");
   });
 });
+
+describe("diccionario del panel", () => {
+  it("traduce mensajes de acciones, actividad y analítica", () => {
+    expect(tr("No se pudo guardar.", "en")).toBe("Couldn't save.");
+    expect(tr("Estado: Ganado.", "en")).toBe("Status: Won.");
+    expect(tr("Leído: Nota simple (pendiente de revisar: tiene datos sensibles).", "en")).toBe("Read: Land registry extract (awaiting review: contains sensitive data).");
+    expect(tr("Multimedia añadida: 3 fotos, 1 vídeo", "en")).toBe("Media added: 3 photos, 1 video");
+    expect(tr("Feed leído: 10 inmuebles, 8 dados de alta o actualizados, 2 ya estaban (misma referencia catastral). Generando informes…", "en")).toBe("Feed read: 10 properties, 8 added or updated, 2 were already there (same cadastral reference). Generating reports…");
+    expect(tr("≤ 1 semana", "en")).toBe("≤ 1 week");
+    expect(tr("No se pudo guardar.", "es")).toBe("No se pudo guardar.");
+  });
+});

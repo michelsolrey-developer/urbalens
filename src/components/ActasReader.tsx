@@ -4,6 +4,7 @@ import Link from "@/i18n/Link";
 import type { Actas } from "@/lib/ai/actas";
 import { eur } from "@/lib/format";
 import { useLang, useT } from "@/i18n/client";
+import { tr } from "@/i18n/dict";
 
 export function ActasReader({ reportId, signedIn }: { reportId: string; signedIn: boolean }) {
   const t = useT();
@@ -27,7 +28,7 @@ export function ActasReader({ reportId, signedIn }: { reportId: string; signedIn
       if (!res.ok) throw new Error(json.error);
       setResult(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Error inesperado.", "Unexpected error."));
+      setError(e instanceof Error ? tr(e.message, lang) : t("Error inesperado.", "Unexpected error."));
     } finally {
       setBusy(false);
     }

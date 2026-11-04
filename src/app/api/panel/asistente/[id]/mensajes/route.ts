@@ -4,6 +4,7 @@ import { answerStream } from "@/lib/agency/assistant";
 import { agencyAccess } from "@/lib/accounts-core";
 import { TRIAL_OVER } from "@/lib/agency/service";
 import { memberChat } from "@/lib/agency/api-auth";
+import { getLang } from "@/i18n/server";
 
 export const maxDuration = 120;
 
@@ -18,7 +19,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!agencyAccess(r.m.agency).writable) return NextResponse.json({ error: TRIAL_OVER }, { status: 402 });
   if (!r.chat.verified_at) return NextResponse.json({ error: "Valida primero la referencia catastral de la vivienda." }, { status: 409 });
   try {
-    const body = await answerStream(r.chat, parsed.data.message);
+    const body = await answerStream(r.chat, parsed.data.message, await getLang());
     return new Response(body, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("assistant answer", e);

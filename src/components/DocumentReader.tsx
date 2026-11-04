@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "@/i18n/Link";
-import { useT } from "@/i18n/client";
+import { useLang, useT } from "@/i18n/client";
+import { tr } from "@/i18n/dict";
 
 const KINDS: [string, string, string][] = [
   ["ite", "Informe o certificado de la ITE", "Building inspection (ITE) report or certificate"],
@@ -19,6 +20,7 @@ type Result = {
 
 export function DocumentReader({ reportId, signedIn }: { reportId: string; signedIn: boolean }) {
   const t = useT();
+  const lang = useLang();
   const [kind, setKind] = useState(KINDS[0][0]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,7 @@ export function DocumentReader({ reportId, signedIn }: { reportId: string; signe
       if (!res.ok) throw new Error(json.error);
       setResult(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("Error inesperado.", "Unexpected error."));
+      setError(e instanceof Error ? tr(e.message, lang) : t("Error inesperado.", "Unexpected error."));
     } finally {
       setBusy(false);
     }

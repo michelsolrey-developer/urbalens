@@ -3,7 +3,7 @@ import { useLRouter as useRouter } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/lib/agency/assistant-core";
 import { useLang, useT } from "@/i18n/client";
-import { trUnit, trUse } from "@/i18n/dict";
+import { tr, trUnit, trUse } from "@/i18n/dict";
 
 type Found = { address: string | null; parcelRef: string; candidates: Candidate[]; suggestedRef: string | null };
 
@@ -43,7 +43,7 @@ export function SearchForm() {
       if (!res.ok) throw new Error(json.error ?? t("No encontramos esa dirección.", "We couldn't find that address."));
       setFound(json); setRef(json.suggestedRef);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Error inesperado.", "Unexpected error."));
+      setError(err instanceof Error ? tr(err.message, lang) : t("Error inesperado.", "Unexpected error."));
     } finally {
       setBusy(null);
     }
@@ -59,7 +59,7 @@ export function SearchForm() {
       if (!res.ok) throw new Error(json.error ?? t("No hemos podido generar el informe.", "We couldn't generate the report."));
       router.push(`/informe/${json.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("Error inesperado.", "Unexpected error."));
+      setError(err instanceof Error ? tr(err.message, lang) : t("Error inesperado.", "Unexpected error."));
       setBusy(null);
     }
   }

@@ -60,7 +60,7 @@ export function AssetForm() {
   const [s, action] = useActionState(addAssetAction, {});
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
-      <label className="field">{t("Dirección o referencia catastral", "Address or cadastral reference")}<input className="input" name="query" required placeholder="Carrer de Verdi 34, Barcelona · o 0427610DF3802G" /></label>
+      <label className="field">{t("Dirección o referencia catastral", "Address or cadastral reference")}<input className="input" name="query" required placeholder={t("Carrer de Verdi 34, Barcelona · o 0427610DF3802G", "Carrer de Verdi 34, Barcelona · or 0427610DF3802G")} /></label>
       <div className="form-grid">
         <label className="field">{t("Planta", "Floor")}<input className="input" name="floor" placeholder="3 · PR · BJ" /></label>
         <label className="field">{t("Puerta", "Door")}<input className="input" name="door" placeholder="1" /></label>

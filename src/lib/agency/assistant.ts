@@ -5,6 +5,7 @@ import type { ReportSummary } from "@/lib/report/types";
 import { streamReportAnswer } from "@/lib/ai/report-chat";
 import { isValidChoice, operationFromReport, SYSTEM_PROMPT, toCandidates, type Candidate, type ChatMessage } from "./assistant-core";
 import { addAssets, assertWritable, recomputeAlerts, type Membership } from "./service";
+import type { Lang } from "@/i18n/core";
 
 /**
  * Asistente del panel. Tres pasos:
@@ -84,10 +85,10 @@ export async function reportSummary(reportId: string) {
 }
 
 /** Paso 3: respuesta en streaming de texto. Al terminar se guardan la pregunta y la respuesta. */
-export async function answerStream(chat: Chat, question: string): Promise<ReadableStream<Uint8Array>> {
+export async function answerStream(chat: Chat, question: string, lang: Lang = "es"): Promise<ReadableStream<Uint8Array>> {
   if (!chat.verified_at || !chat.report_id) throw new Error("Valida primero la referencia catastral de la vivienda.");
   return streamReportAnswer({
-    reportId: chat.report_id, system: SYSTEM_PROMPT, history: chat.messages, question,
+    reportId: chat.report_id, system: SYSTEM_PROMPT, history: chat.messages, question, lang,
     onDone: async (text) => {
       const at = new Date().toISOString();
       const next: ChatMessage[] = [...chat.messages, { role: "user" as const, text: question, at }, { role: "assistant" as const, text, at }].slice(-MAX_TURNS);

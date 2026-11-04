@@ -1,10 +1,11 @@
 "use client";
 import Link from "@/i18n/Link";
-import { useLRouter as useRouter, useT } from "@/i18n/client";
+import { useLRouter as useRouter, useLang, useT } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import { Bubble, RichText, Typing } from "@/components/panel/Assistant";
 import type { ChatMessage } from "@/lib/agency/assistant-core";
 import "@/components/panel/assistant.css";
+import { tr } from "@/i18n/dict";
 
 /** Descargar en PDF (impresión del navegador con estilos de impresión) y copiar el enlace para compartir. */
 export function ReportTools() {
@@ -24,6 +25,7 @@ export function ReportTools() {
 /** Desbloqueo del informe completo con la cuenta de prueba. */
 export function UnlockButton({ reportId, left }: { reportId: string; left: number }) {
   const t = useT();
+  const lang = useLang();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +33,7 @@ export function UnlockButton({ reportId, left }: { reportId: string; left: numbe
     setBusy(true); setError(null);
     const res = await fetch(`/api/reports/${reportId}/unlock`, { method: "POST" });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) { setError(json.error ?? t("No se ha podido desbloquear.", "Couldn't unlock it.")); setBusy(false); return; }
+    if (!res.ok) { setError(json.error ? tr(json.error, lang) : t("No se ha podido desbloquear.", "Couldn't unlock it.")); setBusy(false); return; }
     router.refresh();
   }
   return (
@@ -46,6 +48,7 @@ export function UnlockButton({ reportId, left }: { reportId: string; left: numbe
 /** Asistente de IA del particular sobre su informe. */
 export function ReportAssistant({ reportId, initial, left, starters }: { reportId: string; initial: ChatMessage[]; left: number; starters: string[] }) {
   const t = useT();
+  const lang = useLang();
   const [messages, setMessages] = useState<ChatMessage[]>(initial);
   const [remaining, setRemaining] = useState(left);
   const [asking, setAsking] = useState<{ q: string; a: string } | null>(null);
@@ -73,7 +76,7 @@ export function ReportAssistant({ reportId, initial, left, starters }: { reportI
       setMessages((m) => [...m, { role: "user", text: q, at }, { role: "assistant", text: a.trim(), at }]);
       setRemaining((n) => n - 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(e instanceof Error ? tr(e.message, lang) : String(e));
       setInput(q);
     } finally {
       setAsking(null);

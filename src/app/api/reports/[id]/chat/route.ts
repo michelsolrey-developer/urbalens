@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { streamReportAnswer } from "@/lib/ai/report-chat";
 import { PARTICULAR_PROMPT, type ChatMessage } from "@/lib/agency/assistant-core";
 import { REPORT_CHAT_LIMIT } from "@/lib/accounts-core";
+import { getLang } from "@/i18n/server";
 
 export const maxDuration = 120;
 
@@ -31,7 +32,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const question = parsed.data.message;
   try {
     const body = await streamReportAnswer({
-      reportId: id, system: PARTICULAR_PROMPT, history, question,
+      reportId: id, system: PARTICULAR_PROMPT, history, question, lang: await getLang(),
       onDone: async (text) => {
         const at = new Date().toISOString();
         const next = [...history, { role: "user", text: question, at }, { role: "assistant", text, at }].slice(-60);
