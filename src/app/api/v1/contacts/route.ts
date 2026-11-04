@@ -9,7 +9,7 @@ const Contact = z.object({
   email: z.string().trim().max(200).optional().nullable(),
   phone: z.string().trim().max(30).optional().nullable(),
   address: z.string().trim().max(240).optional().nullable(),
-  roles: z.array(z.enum(["propietario", "comprador", "inquilino", "avalista", "otro"])).default([]),
+  roles: z.array(z.enum(["propietario", "comprador", "inquilino", "avalista", "administrador", "otro"])).default([]),
   notes: z.string().trim().max(4000).optional().nullable(),
   marketing_consent: z.boolean().default(false),
 });

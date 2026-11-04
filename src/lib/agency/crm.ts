@@ -9,10 +9,10 @@ import { initialDoneAt, type Actor } from "./activity";
  * Datos personales del plan de agencias: la agencia es responsable y Urbalens encargado del tratamiento.
  */
 
-export type ContactRole = "propietario" | "comprador" | "inquilino" | "avalista" | "otro";
+export type ContactRole = "propietario" | "comprador" | "inquilino" | "avalista" | "administrador" | "otro";
 export type LeadStatus = "nuevo" | "contactado" | "visita" | "oferta" | "ganado" | "perdido";
 export const LEAD_STATUS: [LeadStatus, string][] = [["nuevo", "Nuevo"], ["contactado", "Contactado"], ["visita", "Visita"], ["oferta", "Oferta"], ["ganado", "Ganado"], ["perdido", "Perdido"]];
-export const ROLE_LABEL: Record<ContactRole, string> = { propietario: "Propietario", comprador: "Comprador", inquilino: "Inquilino", avalista: "Avalista", otro: "Otro" };
+export const ROLE_LABEL: Record<ContactRole, string> = { propietario: "Propietario", comprador: "Comprador", inquilino: "Inquilino", avalista: "Avalista", administrador: "Administrador de fincas", otro: "Otro" };
 
 export type ContactInput = {
   full_name: string; email?: string | null; phone?: string | null; id_doc?: string | null; address?: string | null;
@@ -29,7 +29,7 @@ function clean(i: ContactInput) {
     phone: i.phone?.replace(/[^\d+]/g, "").slice(0, 20) || null,
     id_doc: i.id_doc?.replace(/\s/g, "").toUpperCase().slice(0, 20) || null,
     address: i.address?.trim().slice(0, 240) || null,
-    roles: [...new Set((i.roles ?? []).filter((r) => ["propietario", "comprador", "inquilino", "avalista", "otro"].includes(r)))],
+    roles: [...new Set((i.roles ?? []).filter((r) => ["propietario", "comprador", "inquilino", "avalista", "administrador", "otro"].includes(r)))],
     notes: i.notes?.trim().slice(0, 4000) || null,
     source: i.source ?? "manual",
     external_ref: i.external_ref?.trim() || null,

@@ -7,7 +7,7 @@ import { ProcessQueue } from "./ProcessQueue";
 type ContactDefaults = { id?: string; full_name?: string; email?: string | null; phone?: string | null; id_doc?: string | null; address?: string | null; roles?: string[]; notes?: string | null; legal_basis?: string; marketing_consent?: boolean };
 type Option = { id: string; label: string };
 
-const ROLES: [string, string][] = [["propietario", "Propietario"], ["comprador", "Comprador"], ["inquilino", "Inquilino"], ["avalista", "Avalista"], ["otro", "Otro"]];
+const ROLES: [string, string][] = [["propietario", "Propietario"], ["comprador", "Comprador"], ["inquilino", "Inquilino"], ["avalista", "Avalista"], ["administrador", "Administrador de fincas"], ["otro", "Otro"]];
 const BASES: [string, string][] = [["precontractual", "Medidas precontractuales (lo ha pedido el interesado)"], ["contrato", "Ejecución de un contrato (encargo, arras, alquiler)"], ["consentimiento", "Consentimiento expreso"], ["interes_legitimo", "Interés legítimo (cliente actual)"]];
 
 function ContactFields({ d = {}, full = true }: { d?: ContactDefaults; full?: boolean }) {

@@ -77,23 +77,36 @@ export function ListingPanel({ assetId, initial, hasReport }: { assetId: string;
   );
 }
 
-/** Mensaje listo para pedir al propietario lo que falta del expediente. */
-export function DocRequestPanel({ message, items, email, phone, subject }: { message: string; items: number; email: string | null; phone: string | null; subject: string }) {
-  const [text, setText] = useState(message);
-  if (!items) return null;
-  const wa = `https://wa.me/${(() => { const d = (phone ?? "").replace(/[^\d]/g, ""); return d.length === 9 ? `34${d}` : d; })()}?text=${encodeURIComponent(text)}`;
-  const mail = `mailto:${encodeURIComponent(email ?? "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+type Req = { audience: "propietario" | "administrador"; title: string; message: string; items: number; email: string | null; phone: string | null; subject: string; link: string | null; expires: string | null; uploads: number; contactId: string | null };
+
+/** Petición de documentación: al propietario y al administrador de fincas, con su enlace de subida. */
+export function DocRequestPanel({ assetId, requests, createLink }: { assetId: string; requests: Req[]; createLink: (fd: FormData) => Promise<void> }) {
+  const visible = requests.filter((r) => r.items > 0);
+  const [tab, setTab] = useState(visible[0]?.audience ?? "propietario");
+  const r = visible.find((x) => x.audience === tab) ?? visible[0];
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  if (!r) return null;
+  const text = texts[r.audience] ?? r.message;
+  const wa = `https://wa.me/${(() => { const d = (r.phone ?? "").replace(/[^\d]/g, ""); return d.length === 9 ? `34${d}` : d; })()}?text=${encodeURIComponent(text)}`;
+  const mail = `mailto:${encodeURIComponent(r.email ?? "")}?subject=${encodeURIComponent(r.subject)}&body=${encodeURIComponent(text)}`;
   return (
     <section className="card auto-card">
-      <div className="auto-head"><div><div className="eyebrow">Documentación · automático</div><h2>Pedir lo que falta</h2></div><span className="chip warn"><i />{items} pendiente{items === 1 ? "" : "s"}</span></div>
-      <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Mensaje preparado con los documentos que faltan o han caducado. Revísalo y envíalo.</p>
-      <textarea className="input txt" rows={9} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="auto-head"><div><div className="eyebrow">Agente de documentación · automático</div><h2>Pedir lo que falta</h2></div><span className="chip warn"><i />{visible.reduce((n, x) => n + x.items, 0)} pendiente{visible.reduce((n, x) => n + x.items, 0) === 1 ? "" : "s"}</span></div>
+      {visible.length > 1 && <div className="auto-tabs" role="tablist">{visible.map((x) => <button key={x.audience} type="button" role="tab" aria-selected={tab === x.audience} onClick={() => setTab(x.audience)}>{x.title} ({x.items})</button>)}</div>}
+      <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Lo que consta en registros oficiales ya está verificado. Esto solo lo tiene {r.audience === "propietario" ? "el propietario" : "el administrador de fincas"}: con el enlace lo sube desde el móvil y la IA lo añade al expediente.</p>
+      {r.link ? (
+        <p style={{ margin: 0, fontSize: 13 }}>Enlace de subida activo hasta el {r.expires ? new Date(r.expires).toLocaleDateString("es-ES") : "—"} · {r.uploads} archivo{r.uploads === 1 ? "" : "s"} recibido{r.uploads === 1 ? "" : "s"}.</p>
+      ) : (
+        <form action={createLink}><input type="hidden" name="asset_id" value={assetId} /><input type="hidden" name="audience" value={r.audience} />{r.contactId && <input type="hidden" name="contact_id" value={r.contactId} />}<button className="btn ghost" type="submit">Crear enlace de subida y añadirlo al mensaje</button></form>
+      )}
+      <textarea className="input txt" rows={10} value={text} onChange={(e) => setTexts((t) => ({ ...t, [r.audience]: e.target.value }))} />
       <div className="auto-actions">
         <a className="btn acc" href={mail}>Enviar por correo</a>
         <a className="btn ghost" href={wa} target="_blank" rel="noreferrer">Enviar por WhatsApp</a>
         <Copy text={text} />
+        {r.link && <form action={createLink}><input type="hidden" name="asset_id" value={assetId} /><input type="hidden" name="audience" value={r.audience} /><button className="as-link" type="submit">Renovar enlace</button></form>}
       </div>
-      {!email && !phone && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Vincula al propietario en «Contactos del inmueble» para rellenar su correo y teléfono.</p>}
+      {!r.email && !r.phone && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Vincula {r.audience === "propietario" ? "al propietario" : "al administrador de fincas"} en «Contactos del inmueble» para rellenar su correo y teléfono.</p>}
     </section>
   );
 }

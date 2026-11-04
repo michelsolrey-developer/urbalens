@@ -61,6 +61,29 @@ export function docDates(kind: DocKind, datos: Record<string, unknown> = {}): { 
   return { issued, expires, freshUntil };
 }
 
+/**
+ * Lo que ya consta en registros oficiales y no hace falta pedir:
+ * - Certificado energético inscrito en el registro del ICAEN (letra y fecha; vigencia de 10 años, 5 si es G).
+ * - ITE: si el edificio aún no está obligado, o si consta un informe registrado.
+ */
+export type Registry = { cee: { letter: string; date: string; expires: string; valid: boolean } | null; iteNotDue: boolean; iteCode: string | null };
+export function registryEvidence(s: ReportSections | null | undefined, today = new Date()): Registry {
+  const all: Check[] = [...(s?.edificio ?? [])];
+  const cee = all.find((c) => c.id === "cee");
+  const ite = all.find((c) => c.id === "ite");
+  let ceeOut: Registry["cee"] = null;
+  const m = cee?.detail.match(/Letra ([A-G])\b.*?registrado el (\d{4}-\d{2}-\d{2})/);
+  if (m) {
+    const expires = `${Number(m[2].slice(0, 4)) + (m[1] === "G" ? 5 : 10)}${m[2].slice(4, 10)}`;
+    ceeOut = { letter: m[1], date: m[2], expires, valid: new Date(expires) > today };
+  }
+  return {
+    cee: ceeOut,
+    iteNotDue: !!ite && ite.level === "green" && /primera ITE obligatoria/i.test(ite.detail),
+    iteCode: ite?.detail.match(/código ([A-Z0-9]+)/i)?.[1] ?? null,
+  };
+}
+
 const daysBetween = (a: Date, b: string) => Math.round((new Date(b).getTime() - a.getTime()) / 86_400_000);
 
 /** Último documento de cada tipo. */
@@ -109,9 +132,12 @@ export function computeAlerts(input: { operation: Operation | null; docs: Agency
   const out: Alert[] = [...contractAlerts(input.contracts ?? [], today)];
   const op: Operation = input.operation ?? "venta";
   const latest = latestDocs(input.docs);
+  const reg = registryEvidence(input.report?.sections, today);
 
   for (const req of REQUIRED[op]) {
     const d = latest.get(req.kind);
+    if (!d && req.kind === "cee" && reg.cee?.valid) continue; // consta en el registro del ICAEN
+    if (!d && req.kind === "ite" && reg.iteNotDue) continue;  // aún no es obligatoria
     if (!d) {
       out.push({ level: req.blocking ? "red" : "amber", code: `falta-${req.kind}`, text: `Falta ${DOC_LABEL[req.kind].toLowerCase()}. ${req.why}`, doc: req.kind });
       continue;
@@ -159,13 +185,16 @@ export function worstLevel(alerts: Alert[], hasReport: boolean): "red" | "amber"
 }
 
 /** Estado de cada documento requerido, para la lista del expediente. */
-export function checklist(operation: Operation | null, docs: AgencyDoc[], today = new Date()) {
+export function checklist(operation: Operation | null, docs: AgencyDoc[], today = new Date(), sections?: ReportSections | null) {
   const latest = latestDocs(docs);
+  const reg = registryEvidence(sections, today);
   const kinds = [...new Set([...REQUIRED[operation ?? "venta"].map((r) => r.kind), ...(["ite", "ibi", "deudas", "actas", "nota_simple"] as DocKind[])])];
   return kinds.map((kind) => {
     const d = latest.get(kind);
     const req = REQUIRED[operation ?? "venta"].find((r) => r.kind === kind);
-    if (!d) return { kind, label: DOC_LABEL[kind], status: "falta" as const, required: !!req, why: req?.why ?? null, expires: null as string | null };
+    if (!d && kind === "cee" && reg.cee?.valid) return { kind, label: DOC_LABEL[kind], status: "registro" as const, required: !!req, why: `Consta en el registro del ICAEN: letra ${reg.cee.letter}, inscrito el ${reg.cee.date}.`, expires: reg.cee.expires as string | null };
+    if (!d && kind === "ite" && reg.iteNotDue) return { kind, label: DOC_LABEL[kind], status: "no_aplica" as const, required: false, why: "El edificio aún no está obligado a pasar la ITE.", expires: null as string | null };
+    if (!d) return { kind, label: DOC_LABEL[kind], status: "falta" as const, required: !!req, why: kind === "ite" && reg.iteCode ? `Consta un informe registrado (código ${reg.iteCode}): pídelo al administrador.` : req?.why ?? null, expires: null as string | null };
     const exp = d.expires_at ?? docDates(kind, d.extracted?.datos ?? {}).expires;
     const left = exp ? daysBetween(today, exp) : null;
     return { kind, label: DOC_LABEL[kind], status: left != null && left < 0 ? ("caducado" as const) : left != null && left <= 90 ? ("caduca" as const) : ("vigente" as const), required: !!req, why: req?.why ?? null, expires: exp };

@@ -142,3 +142,15 @@ export async function confirmDocumentAction(fd: FormData) {
   await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "sistema", section: "documentacion", body: `Datos del documento confirmados por ${m.email ?? "la agencia"}.`, done_at: new Date().toISOString(), created_by: m.userId });
   revalidatePath(`/panel/inmuebles/${assetId}`);
 }
+
+/** Crea (o renueva) el enlace de subida para el propietario o el administrador de un inmueble. */
+export async function createUploadLinkAction(fd: FormData) {
+  const m = await requireMembership("/panel");
+  const assetId = str(fd, "asset_id");
+  const audience = str(fd, "audience") === "administrador" ? "administrador" : "propietario";
+  const { getAssetForMember } = await import("@/lib/agency/service");
+  if (!(await getAssetForMember(m, assetId))) return;
+  const { createLink } = await import("@/lib/agency/upload-links");
+  await createLink(m, assetId, audience, str(fd, "contact_id") || null);
+  revalidatePath(`/panel/inmuebles/${assetId}`);
+}

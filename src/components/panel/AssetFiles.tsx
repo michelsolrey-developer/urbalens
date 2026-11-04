@@ -33,7 +33,10 @@ async function json<T>(res: Response): Promise<T> {
  * e imágenes y detecta qué documento es. «multimedia»: fotos, planos y vídeos; la IA describe las fotos
  * para el agente de anuncios.
  */
-export function FileUploader({ assetId, section }: { assetId: string; section: "documentos" | "multimedia" }) {
+export function FileUploader({ assetId, section, token, compact }: { assetId?: string; section: "documentos" | "multimedia"; token?: string; compact?: boolean }) {
+  // Con «token» sube por el enlace del propietario o del administrador (sin cuenta).
+  const createUrl = token ? `/api/subir/${token}` : `/api/panel/inmuebles/${assetId}/archivos`;
+  const processUrl = (id: string) => (token ? `/api/subir/${token}/${id}` : `/api/panel/archivos/${id}`);
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -47,11 +50,11 @@ export function FileUploader({ assetId, section }: { assetId: string; section: "
     const why = validateFile({ name: file.name, size: file.size, mime });
     if (why) { set(key, { state: "error", text: why }); return; }
     try {
-      const up = await json<{ fileId: string; path: string; token: string }>(await fetch(`/api/panel/inmuebles/${assetId}/archivos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size, mime, section }) }));
+      const up = await json<{ fileId: string; path: string; token: string }>(await fetch(createUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size, mime, section }) }));
       const { error } = await createClient().storage.from(BUCKET).uploadToSignedUrl(up.path, up.token, file, { contentType: mime });
       if (error) throw new Error(/size|large|exceed/i.test(error.message) ? "El archivo supera el límite de subida del almacén." : "No se ha podido subir el archivo.");
       set(key, { state: "leyendo", text: section === "documentos" ? "Leyendo con IA…" : file.type.startsWith("image/") ? "Describiendo la foto…" : "Guardando…" });
-      const r = await json<{ status: string; label?: string; docKind?: string; needsReview?: boolean; room?: string; isDocument?: boolean }>(await fetch(`/api/panel/archivos/${up.fileId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preview: await preview(file) }) }));
+      const r = await json<{ status: string; label?: string; docKind?: string; needsReview?: boolean; room?: string; isDocument?: boolean }>(await fetch(processUrl(up.fileId), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preview: await preview(file) }) }));
       const text = r.label ? `Leído: ${r.label}${r.needsReview ? " · pendiente de revisar" : ""}`
         : r.docKind === "otro" ? "Guardado (documento no reconocido por el lector)"
         : r.room ? `Foto: ${r.room}${r.isDocument ? " · parece un documento: súbelo en Documentos para leerlo" : ""}`
@@ -73,8 +76,8 @@ export function FileUploader({ assetId, section }: { assetId: string; section: "
       <button type="button" className={`up-drop${over ? " over" : ""}`} onClick={() => input.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) handle(e.dataTransfer.files); }}>
-        <b>{section === "documentos" ? "Arrastra aquí los documentos o pulsa para elegirlos" : "Arrastra aquí fotos, planos o vídeos"}</b>
-        <span>{section === "documentos" ? `PDF, fotos del documento, Word, Excel… hasta ${MAX_FILE / MB} MB por archivo. La IA lee los PDF y las imágenes y detecta qué documento es.` : `Fotos y planos hasta ${MAX_FILE / MB} MB; vídeos hasta ${MAX_VIDEO / MB} MB. La IA describe las fotos para el anuncio.`}</span>
+        <b>{compact ? "Pulsa para elegir los documentos o una foto" : section === "documentos" ? "Arrastra aquí los documentos o pulsa para elegirlos" : "Arrastra aquí fotos, planos o vídeos"}</b>
+        <span>{compact ? `PDF o fotos del documento, hasta ${MAX_FILE / MB} MB por archivo. Puedes subir varios a la vez.` : section === "documentos" ? `PDF, fotos del documento, Word, Excel… hasta ${MAX_FILE / MB} MB por archivo. La IA lee los PDF y las imágenes y detecta qué documento es.` : `Fotos y planos hasta ${MAX_FILE / MB} MB; vídeos hasta ${MAX_VIDEO / MB} MB. La IA describe las fotos para el anuncio.`}</span>
       </button>
       <input ref={input} type="file" multiple hidden accept={section === "multimedia" ? "image/*,video/*,application/pdf" : undefined} onChange={(e) => { if (e.target.files?.length) handle(e.target.files); e.target.value = ""; }} />
       {!!items.length && <ul className="up-list">{items.map((x) => <li key={x.key} className={x.state}><span className="up-name">{x.name}</span><span className="up-state">{x.state === "subiendo" || x.state === "leyendo" ? <i className="up-spin" /> : null}{x.text}</span></li>)}</ul>}

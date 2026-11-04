@@ -13,7 +13,9 @@ import { CopyField } from "@/components/panel/CopyField";
 import { deleteAssetAction, deleteDocumentAction, retryAssetAction, revokeShareAction } from "@/app/panel/actions";
 import { eur } from "@/lib/format";
 import { assetContacts, ROLE_LABEL } from "@/lib/agency/crm";
-import { docRequestMessage, missingDocs, type Listing } from "@/lib/agency/automations";
+import { adminRequestMessage, docRequestMessage, docRequests, missingDocs, type Listing } from "@/lib/agency/automations";
+import { activeLinks } from "@/lib/agency/upload-links";
+import type { ReportSections } from "@/lib/report/types";
 import { listContracts } from "@/lib/contracts/service";
 import { createContractAction } from "@/app/panel/contract-actions";
 import { unlinkContactAction } from "@/app/panel/crm-actions";
@@ -24,14 +26,14 @@ import { FileUploader } from "@/components/panel/AssetFiles";
 import { DocumentFiles, MediaGallery } from "@/components/panel/FileGallery";
 import { listFiles } from "@/lib/agency/files";
 import { pendingReviews, type ActivityItem } from "@/lib/agency/activity";
-import { confirmDocumentAction } from "@/app/panel/crm-actions";
+import { confirmDocumentAction, createUploadLinkAction } from "@/app/panel/crm-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Expediente", robots: { index: false } };
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const OP: Record<string, string> = { venta: "Venta", alquiler: "Alquiler", alquiler_temporada: "Alquiler de temporada" };
-const ST: Record<string, [string, string]> = { falta: ["no", "Falta"], caducado: ["no", "Caducado"], caduca: ["warn", "Caduca pronto"], vigente: ["ok", "Vigente"] };
+const ST: Record<string, [string, string]> = { falta: ["no", "Falta"], caducado: ["no", "Caducado"], caduca: ["warn", "Caduca pronto"], vigente: ["ok", "Vigente"], registro: ["ok", "Verificado en registro"], no_aplica: ["", "No obligatoria"] };
 
 export default async function AssetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ generar?: string; doc?: string }> }) {
   const { id } = await params;
@@ -44,7 +46,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const [{ data: docs }, { data: shares }, report] = await Promise.all([
     db.from("agency_documents").select("id, kind, issued_at, expires_at, summary, checks, extracted, created_at, needs_review, reviewed_at").eq("asset_id", id).order("created_at", { ascending: false }),
     db.from("agency_shares").select("id, token, agent_name, views, revoked_at, created_at").eq("asset_id", id).order("created_at", { ascending: false }),
-    a.report_id ? db.from("reports").select("id, summary, properties(ref_catastral, address, year_built, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
+    a.report_id ? db.from("reports").select("id, summary, sections, properties(ref_catastral, address, year_built, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
   ]);
   const prop = (Array.isArray(report?.properties) ? report?.properties[0] : report?.properties) as { ref_catastral: string; address: string; year_built: number | null; built_m2: number | null } | undefined;
   const [links, contracts, { data: allContacts }, { data: acts }, { data: twins }, files] = await Promise.all([
@@ -60,16 +62,28 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const docFiles = files.filter((f) => f.category === "documento");
   const mediaFiles = files.filter((f) => f.category !== "documento");
   const owner = links.find((l) => l.role === "propietario")?.contact ?? null;
-  const missing = missingDocs(a.operation as Operation, (docs ?? []) as AgencyDoc[]);
+  const admin = links.find((l) => l.role === "administrador")?.contact ?? null;
+  const sections = (report?.sections ?? null) as ReportSections | null;
+  const missing = missingDocs(a.operation as Operation, (docs ?? []) as AgencyDoc[], new Date(), sections);
   const where = prop?.address || a.address || "el inmueble";
-  const docMsg = docRequestMessage({ agency: m.agency.name, agent: m.email?.split("@")[0] ?? null, owner: owner?.full_name ?? null, address: where, items: missing });
-  const reviews = pendingReviews(a.id, { listing: a.listing as Listing | null, contracts, docs: docs ?? [], docLabel: (k) => DOC_LABEL[k as DocKind] ?? k });
-  const alerts = (a.alerts ?? []) as Alert[];
-  const list = checklist(a.operation as Operation, (docs ?? []) as AgencyDoc[]);
-  const sum = report?.summary as ReportSummary | undefined;
-  const pending = a.report_status === "pendiente" || a.report_status === "generando";
+  // Agente de documentación: lo que no consta en registros, separado por quién lo tiene, con su enlace de subida.
   const h = await headers();
   const site = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const reqs = docRequests(a.operation as Operation, (docs ?? []) as AgencyDoc[], new Date(), sections);
+  const uploadLinks = await activeLinks(m.agency.id, a.id);
+  const linkUrl = (aud: "propietario" | "administrador") => (uploadLinks[aud] ? `${site}/subir/${uploadLinks[aud]!.token}` : null);
+  const agentName = m.email?.split("@")[0] ?? null;
+  const requests = [
+    { audience: "propietario" as const, title: "Propietario", items: reqs.propietario.length, email: owner?.email ?? null, phone: owner?.phone ?? null, contactId: owner?.id ?? null, subject: `Documentación de ${where}`, link: linkUrl("propietario"), expires: uploadLinks.propietario?.expires_at ?? null, uploads: uploadLinks.propietario?.uploads ?? 0,
+      message: docRequestMessage({ agency: m.agency.name, agent: agentName, owner: owner?.full_name ?? null, address: where, items: reqs.propietario, link: linkUrl("propietario") }) },
+    { audience: "administrador" as const, title: "Administrador de fincas", items: reqs.administrador.length, email: admin?.email ?? null, phone: admin?.phone ?? null, contactId: admin?.id ?? null, subject: `Documentación de la comunidad · ${where}`, link: linkUrl("administrador"), expires: uploadLinks.administrador?.expires_at ?? null, uploads: uploadLinks.administrador?.uploads ?? 0,
+      message: adminRequestMessage({ agency: m.agency.name, agent: agentName, owner: owner?.full_name ?? null, address: where, items: reqs.administrador, link: linkUrl("administrador") }) },
+  ];
+  const reviews = pendingReviews(a.id, { listing: a.listing as Listing | null, contracts, docs: docs ?? [], docLabel: (k) => DOC_LABEL[k as DocKind] ?? k });
+  const alerts = (a.alerts ?? []) as Alert[];
+  const list = checklist(a.operation as Operation, (docs ?? []) as AgencyDoc[], new Date(), sections);
+  const sum = report?.summary as ReportSummary | undefined;
+  const pending = a.report_status === "pendiente" || a.report_status === "generando";
 
   return (
     <PanelShell m={m} current="">
@@ -166,7 +180,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           </section>
           <div id="anuncio" />
           <ListingPanel assetId={a.id} initial={(a.listing ?? null) as Listing | null} hasReport={!!a.report_id} />
-          <DocRequestPanel message={docMsg} items={missing.length} email={owner?.email ?? null} phone={owner?.phone ?? null} subject={`Documentación de ${where}`} />
+          <DocRequestPanel assetId={a.id} requests={requests} createLink={createUploadLinkAction} />
           <ReplyPanel assetId={a.id} />
 
           <section className="card stack" style={{ padding: 18 }}>
