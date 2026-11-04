@@ -11,7 +11,9 @@ import {
   HEX, inviteMember, normalizeOperation, recomputeAgency, requireMembership,
 } from "@/lib/agency/service";
 import { AGENCY_ONLY, claimAccountType } from "@/lib/accounts";
+import { agencyAccess } from "@/lib/accounts-core";
 import { DocumentRejected } from "@/lib/agency/service";
+import { deleteAssetWithFiles } from "@/lib/agency/files";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string; data?: Record<string, unknown> };
 
@@ -101,8 +103,8 @@ export async function importAction(_: ActionState, fd: FormData): Promise<Action
 
 export async function deleteAssetAction(fd: FormData) {
   const m = await requireMembership("/panel");
-  if (!canManage(m)) return;
-  await createAdminClient().from("agency_assets").delete().eq("id", str(fd, "id")).eq("agency_id", m.agency.id);
+  if (!canManage(m) || !agencyAccess(m.agency).writable) return;
+  await deleteAssetWithFiles(m.agency.id, str(fd, "id"));
   revalidatePath("/panel");
   return lredirect("/panel");
 }

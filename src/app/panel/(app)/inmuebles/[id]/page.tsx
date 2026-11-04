@@ -28,7 +28,7 @@ import { Timeline } from "@/components/panel/Timeline";
 import { FileUploader } from "@/components/panel/AssetFiles";
 import { DocumentFiles } from "@/components/panel/FileGallery";
 import { MediaManager } from "@/components/panel/MediaManager";
-import { listFiles } from "@/lib/agency/files";
+import { canDeleteFile, listFiles } from "@/lib/agency/files";
 import { pendingReviews, type ActivityItem } from "@/lib/agency/activity";
 import { confirmDocumentAction, createUploadLinkAction } from "@/app/panel/crm-actions";
 import { getLang } from "@/i18n/server";
@@ -72,8 +72,9 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
       : Promise.resolve({ data: [] as { id: string; title: string | null; address: string | null; external_ref: string | null }[] }),
     listFiles(m.agency.id, id),
   ]);
-  const docFiles = files.filter((f) => f.category === "documento");
-  const mediaFiles = files.filter((f) => f.category !== "documento");
+  const withPerm = files.map((f) => ({ ...f, canDelete: canDeleteFile(m, f) }));
+  const docFiles = withPerm.filter((f) => f.category === "documento");
+  const mediaFiles = withPerm.filter((f) => f.category !== "documento");
   const owner = links.find((l) => l.role === "propietario")?.contact ?? null;
   const admin = links.find((l) => l.role === "administrador")?.contact ?? null;
   const sections = (report?.sections ?? null) as ReportSections | null;

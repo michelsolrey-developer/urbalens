@@ -14,7 +14,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string;
   const c = await linkContext(token);
   if (!c) return NextResponse.json({ error: "Este enlace ha caducado o ya no está activo." }, { status: 404 });
   if (!/^[0-9a-f-]{36}$/i.test(fid)) return NextResponse.json({ error: "Archivo no válido." }, { status: 400 });
-  const { data: file } = await createAdminClient().from("agency_files").select("id, asset_id, category, name, mime, size, path, status, error, doc_kind, document_id, room, ai_description, created_at, link_id").eq("id", fid).eq("link_id", c.link.id).maybeSingle();
+  const { data: file } = await createAdminClient().from("agency_files").select("id, asset_id, category, name, mime, size, path, status, error, doc_kind, document_id, room, ai_description, created_at, uploaded_by, link_id").eq("id", fid).eq("link_id", c.link.id).maybeSingle();
   if (!file) return NextResponse.json({ error: "Archivo no encontrado." }, { status: 404 });
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   try {

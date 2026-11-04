@@ -5,7 +5,7 @@ import { tr, trSentences } from "@/i18n/dict";
 import { REJECT_PREFIX } from "@/lib/agency/doc-verify";
 import { DeleteFileButton } from "./MediaManager";
 
-type F = { id: string; category: string; name: string; mime: string; size: number; status: string; error: string | null; doc_kind: string | null; room: string | null; ai_description: string | null; created_at: string; url: string | null };
+type F = { id: string; category: string; name: string; mime: string; size: number; status: string; error: string | null; doc_kind: string | null; room: string | null; ai_description: string | null; created_at: string; url: string | null; canDelete?: boolean };
 
 const size = (b: number) => (b >= MB ? `${(b / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
@@ -29,7 +29,7 @@ export function DocumentFiles({ files, lang = "es" }: { files: F[]; lang?: Lang 
           <div className="muted" style={{ fontSize: 12.5 }}>{size(f.size)} · {new Date(f.created_at).toLocaleDateString(locale(lang))}{f.error && f.status !== "leido" && !f.error.startsWith(REJECT_PREFIX) ? ` · ${tr(f.error, lang)}` : ""}</div>
           {f.error?.startsWith(REJECT_PREFIX) && <div className="doc-reject" role="note"><b>{makeT(lang)("No es de este inmueble o está incompleto:", "Not this property's, or incomplete:")}</b> {trSentences(f.error.slice(REJECT_PREFIX.length), lang)}</div>}
         </div>
-        <span className="mm-doc-actions"><Status f={f} lang={lang} /><DeleteFileButton id={f.id} name={f.name} /></span>
+        <span className="mm-doc-actions"><Status f={f} lang={lang} />{f.canDelete !== false && <DeleteFileButton id={f.id} name={f.name} />}</span>
       </li>
     ))}</ul>
   );

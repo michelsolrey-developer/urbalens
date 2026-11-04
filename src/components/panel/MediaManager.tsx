@@ -5,7 +5,7 @@ import { tr } from "@/i18n/dict";
 import { MB, moveItem, ROOMS } from "@/lib/agency/files-core";
 import { deleteMediaAction, reorderMediaAction, updateMediaAction } from "@/app/panel/media-actions";
 
-export type MediaFile = { id: string; category: string; name: string; mime: string; size: number; room: string | null; ai_description: string | null; url: string | null };
+export type MediaFile = { id: string; category: string; name: string; mime: string; size: number; room: string | null; ai_description: string | null; url: string | null; canDelete?: boolean };
 
 const ROOM_EN: Record<string, string> = { salón: "living room", cocina: "kitchen", dormitorio: "bedroom", baño: "bathroom", terraza: "terrace", balcón: "balcony", fachada: "facade", vistas: "views", "zona común": "common area", plano: "floor plan", documento: "document", otra: "other" };
 const size = (b: number) => (b >= MB ? `${(b / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -123,7 +123,7 @@ export function MediaManager({ assetId, files }: { assetId: string; files: Media
                     <button type="button" aria-label={t(`Mover ${title} después`, `Move ${title} later`)} title={t("Mover después", "Move later")} disabled={i === items.length - 1 || saving} onClick={() => move(f.id, i + 1)}>→</button>
                     {f.category === "foto" && !isCover && <button type="button" disabled={saving} onClick={() => makeCover(f.id)}>{t("Portada", "Cover")}</button>}
                     {f.category === "foto" && <button type="button" onClick={() => setEditing(f.id)}>{t("Editar", "Edit")}</button>}
-                    <button type="button" className="mm-danger" aria-label={t(`Borrar ${f.name}`, `Delete ${f.name}`)} onClick={() => setConfirm(f.id)}>{t("Borrar", "Delete")}</button>
+                    {f.canDelete !== false && <button type="button" className="mm-danger" aria-label={t(`Borrar ${f.name}`, `Delete ${f.name}`)} onClick={() => setConfirm(f.id)}>{t("Borrar", "Delete")}</button>}
                   </div>
                 )
               )}

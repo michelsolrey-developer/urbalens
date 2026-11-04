@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aiReadable, categorize, MB, safeName, sizeLimit, validateFile } from "./files-core";
-import { moveItem, ROOMS } from "./files-core";
+import { canDeleteFile, moveItem, ROOMS } from "./files-core";
 
 describe("archivos · límites y tipos", () => {
   it("50 MB por vídeo (máximo del plan gratuito de Supabase) y 20 MB por el resto", () => {
@@ -36,5 +36,15 @@ describe("orden de la galería", () => {
   it("las estancias editables incluyen las que propone la IA", () => {
     expect(ROOMS).toContain("salón");
     expect(ROOMS).toContain("otra");
+  });
+});
+
+describe("permisos para borrar archivos", () => {
+  it("administradores, cualquiera; agentes, solo lo suyo", () => {
+    expect(canDeleteFile({ role: "admin", userId: "a" }, { uploaded_by: "b" })).toBe(true);
+    expect(canDeleteFile({ role: "owner", userId: "a" }, { uploaded_by: null })).toBe(true);
+    expect(canDeleteFile({ role: "agent", userId: "a" }, { uploaded_by: "a" })).toBe(true);
+    expect(canDeleteFile({ role: "agent", userId: "a" }, { uploaded_by: "b" })).toBe(false);
+    expect(canDeleteFile({ role: "agent", userId: "a" }, { uploaded_by: null })).toBe(false);
   });
 });

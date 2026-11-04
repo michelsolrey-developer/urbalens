@@ -53,3 +53,7 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   out.splice(Math.max(0, Math.min(out.length, to)), 0, x);
   return out;
 }
+
+/** Borrar un archivo: los administradores, cualquiera; el resto, solo los que ha subido. */
+export const canDeleteFile = (m: { role: string; userId: string }, f: { uploaded_by: string | null }) =>
+  m.role === "owner" || m.role === "admin" || (!!f.uploaded_by && f.uploaded_by === m.userId);

@@ -2,7 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { describePhoto, DOC_KINDS, readDocumentFile, type FileSource, type DocKind as AiDocKind } from "@/lib/ai/documents";
-import { aiReadable, BUCKET, categorize, MB, ROOMS, safeName, validateFile, type FileCategory } from "./files-core";
+import { aiReadable, BUCKET, canDeleteFile, categorize, MB, ROOMS, safeName, validateFile, type FileCategory } from "./files-core";
+export { canDeleteFile } from "./files-core";
 import { assertWritable, logRejection, saveDocument, verifyForAsset, type Membership } from "./service";
 import { DOC_LABEL, type DocKind } from "./alerts";
 
@@ -12,8 +13,8 @@ import { DOC_LABEL, type DocKind } from "./alerts";
  * lo lee con IA si es un documento o una foto. Los originales se conservan siempre.
  */
 
-export type FileRow = { id: string; asset_id: string; category: FileCategory; name: string; mime: string; size: number; path: string; status: string; error: string | null; doc_kind: string | null; document_id: string | null; room: string | null; ai_description: string | null; created_at: string };
-const COLS = "id, asset_id, category, name, mime, size, path, status, error, doc_kind, document_id, room, ai_description, created_at";
+export type FileRow = { id: string; asset_id: string; category: FileCategory; name: string; mime: string; size: number; path: string; status: string; error: string | null; doc_kind: string | null; document_id: string | null; room: string | null; ai_description: string | null; created_at: string; uploaded_by: string | null };
+const COLS = "id, asset_id, category, name, mime, size, path, status, error, doc_kind, document_id, room, ai_description, created_at, uploaded_by";
 
 export async function createUpload(m: Membership, assetId: string, f: { name: string; size: number; mime: string; section: "documentos" | "multimedia" }, linkId: string | null = null, powerId: string | null = null) {
   assertWritable(m.agency);
@@ -182,10 +183,30 @@ export async function deleteFile(m: Membership, id: string) {
   assertWritable(m.agency);
   const file = await getFile(m, id);
   if (!file) throw new Error("Archivo no encontrado.");
+  if (!canDeleteFile(m, file)) throw new Error("Solo los administradores o quien subió el archivo pueden borrarlo.");
   const db = createAdminClient();
   const { error } = await db.storage.from(BUCKET).remove([file.path]);
   if (error) throw new Error("No se ha podido borrar el archivo. Vuelve a intentarlo.");
   await db.from("agency_files").delete().eq("id", id);
   await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: file.asset_id, kind: "sistema", actor: "persona", section: file.category === "documento" ? "documentacion" : "multimedia", body: `Archivo borrado: ${file.name}.`, done_at: new Date().toISOString(), created_by: m.userId });
   return file;
+}
+
+/**
+ * Borra un inmueble y todos sus archivos del almacén. La base de datos borra en cascada las filas
+ * (archivos, documentos, contratos…), pero los archivos del almacén hay que quitarlos aparte: si no,
+ * fotos y documentos con datos personales se quedarían guardados sin expediente.
+ */
+export async function deleteAssetWithFiles(agencyId: string, assetId: string) {
+  const db = createAdminClient();
+  const { data: asset } = await db.from("agency_assets").select("id").eq("id", assetId).eq("agency_id", agencyId).maybeSingle();
+  if (!asset) return false;
+  const { data: files } = await db.from("agency_files").select("path").eq("agency_id", agencyId).eq("asset_id", assetId);
+  const paths = (files ?? []).map((f) => f.path as string);
+  for (let i = 0; i < paths.length; i += 100) {
+    const { error } = await db.storage.from(BUCKET).remove(paths.slice(i, i + 100));
+    if (error) throw new Error("No se han podido borrar los archivos del inmueble. Vuelve a intentarlo.");
+  }
+  await db.from("agency_assets").delete().eq("id", assetId).eq("agency_id", agencyId);
+  return true;
 }
