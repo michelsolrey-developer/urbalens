@@ -2,7 +2,10 @@
 import Link from "@/i18n/Link";
 import { useEffect, useRef, useState } from "react";
 import { Bubble, RichText, Send, Typing } from "./Assistant";
-import { ACTION_TITLE, type AgentAction, type ActionType } from "@/lib/agency/agent-core";
+import { ACTION_TITLE, ACTION_TITLE_EN, TOOL_LABEL, TOOL_LABEL_EN, type AgentAction, type ActionType, type ToolName } from "@/lib/agency/agent-core";
+import { useLang, useLocalize, useT } from "@/i18n/client";
+import { tr } from "@/i18n/dict";
+import type { Lang } from "@/i18n/core";
 import "./assistant.css";
 
 export type AgentMessageView = { role: "user" | "assistant"; text: string; at: string; actions?: string[]; note?: boolean };
@@ -11,38 +14,63 @@ export type AgentChatView = { id: string; messages: AgentMessageView[]; actions:
 /* ------------------------------ Campos editables de cada propuesta ------------------------------ */
 
 type Field = { path: string; label: string; kind: "text" | "textarea" | "number" | "select" | "roles" | "datetime"; options?: [string, string][] };
-const LEAD_KIND: [string, string][] = [["comprador", "Comprar"], ["inquilino", "Alquilar"], ["propietario", "Captación (vende o alquila)"]];
-const STAGES: [string, string][] = [["nuevo", "Nuevo"], ["contactado", "Contactado"], ["visita", "Visita"], ["oferta", "Oferta"], ["ganado", "Ganado"], ["perdido", "Perdido"]];
-const ACT: [string, string][] = [["nota", "Nota"], ["llamada", "Llamada"], ["email", "Correo"], ["whatsapp", "WhatsApp"], ["visita", "Visita (agenda)"], ["tarea", "Tarea (agenda)"]];
-const CANAL: [string, string][] = [["", "—"], ["email", "Correo"], ["whatsapp", "WhatsApp"], ["llamada", "Llamada"], ["portal", "Portal"], ["web", "Web"], ["otro", "Otro"]];
-const ROLES: [string, string][] = [["comprador", "Comprador"], ["inquilino", "Inquilino"], ["propietario", "Propietario"], ["avalista", "Avalista"], ["administrador", "Administrador"], ["otro", "Otro"]];
 
-const contactFields = (pre: string): Field[] => [
-  { path: `${pre}nombre`, label: "Nombre", kind: "text" },
-  { path: `${pre}telefono`, label: "Teléfono", kind: "text" },
+/* Textos que devuelve el servidor (resultados y notas del sistema) en inglés. */
+const TITLE_EN = Object.fromEntries((Object.keys(ACTION_TITLE) as ActionType[]).map((k) => [ACTION_TITLE[k].toLowerCase(), ACTION_TITLE_EN[k].toLowerCase()]));
+const TOOL_EN = Object.fromEntries((Object.keys(TOOL_LABEL) as ToolName[]).map((k) => [TOOL_LABEL[k], TOOL_LABEL_EN[k]]));
+const KIND_EN: Record<string, string> = { nota: "note", llamada: "call", email: "email", whatsapp: "WhatsApp", visita: "viewing", tarea: "task" };
+function agentText(s: string, lang: Lang): string {
+  if (lang !== "en" || !s) return s;
+  const known = tr(s, lang);
+  if (known !== s) return known;
+  return s
+    .replace(/^\[Nota del sistema\] La persona ha confirmado «(.+?)»: /, (_, w) => `Confirmed «${TITLE_EN[w] ?? w}»: `)
+    .replace(/^\[Nota del sistema\] La persona ha descartado «(.+?)»\.$/, (_, w) => `Discarded «${TITLE_EN[w] ?? w}».`)
+    .replace(/^\[Nota del sistema\] «(.+?)» no se pudo guardar: /, (_, w) => `«${TITLE_EN[w] ?? w}» couldn't be saved: `)
+    .replace(/contacto «(.+?)» creado \(id ([^)]+)\)/g, "contact «$1» created (id $2)")
+    .replace(/contacto «(.+?)» \(id ([^)]+)\)/g, "contact «$1» (id $2)")
+    .replace(/oportunidad creada \(id ([^)]+)\)( en «Nuevo»)?/g, (_, id, n) => `opportunity created (id ${id})${n ? " in «New»" : ""}`)
+    .replace("nota guardada en la actividad", "note saved to activity")
+    .replace(/oportunidad movida a «(.+?)»/, (_, st) => `opportunity moved to «${tr(st, lang)}»`).replace(" (motivo: ", " (reason: ")
+    .replace(/^(\w+) programada para el (.+)$/, (_, k, d) => `${KIND_EN[k] ?? k} scheduled for ${d}`)
+    .replace(/^(\w+) guardada en la actividad$/, (_, k) => `${KIND_EN[k] ?? k} saved to activity`)
+    .replace(/^Ya hay (un contacto|contactos) con ese email o teléfono\. Elige uno o crea otro igualmente\.$/, (_, n) => `There ${n === "un contacto" ? "is already a contact" : "are already contacts"} with that email or phone. Pick one or create another anyway.`)
+    .replace(/^Revisa los datos: /, "Check the details: ")
+    .replace(/^hecho$/, "done");
+}
+type T = (es: string, en: string) => string;
+const LEAD_KIND = (t: T): [string, string][] => [["comprador", t("Comprar", "Buy")], ["inquilino", t("Alquilar", "Rent")], ["propietario", t("Captación (vende o alquila)", "Acquisition (selling or letting)")]];
+const STAGES = (t: T): [string, string][] => [["nuevo", t("Nuevo", "New")], ["contactado", t("Contactado", "Contacted")], ["visita", t("Visita", "Viewing")], ["oferta", t("Oferta", "Offer")], ["ganado", t("Ganado", "Won")], ["perdido", t("Perdido", "Lost")]];
+const ACT = (t: T): [string, string][] => [["nota", t("Nota", "Note")], ["llamada", t("Llamada", "Call")], ["email", t("Correo", "Email")], ["whatsapp", "WhatsApp"], ["visita", t("Visita (agenda)", "Viewing (schedule)")], ["tarea", t("Tarea (agenda)", "Task (schedule)")]];
+const CANAL = (t: T): [string, string][] => [["", "—"], ["email", t("Correo", "Email")], ["whatsapp", "WhatsApp"], ["llamada", t("Llamada", "Call")], ["portal", "Portal"], ["web", "Web"], ["otro", t("Otro", "Other")]];
+const ROLES = (t: T): [string, string][] => [["comprador", t("Comprador", "Buyer")], ["inquilino", t("Inquilino", "Tenant")], ["propietario", t("Propietario", "Owner")], ["avalista", t("Avalista", "Guarantor")], ["administrador", t("Administrador", "Manager")], ["otro", t("Otro", "Other")]];
+
+const contactFields = (pre: string, t: T): Field[] => [
+  { path: `${pre}nombre`, label: t("Nombre", "Name"), kind: "text" },
+  { path: `${pre}telefono`, label: t("Teléfono", "Phone"), kind: "text" },
   { path: `${pre}email`, label: "Email", kind: "text" },
-  { path: `${pre}roles`, label: "Roles", kind: "roles" },
-  { path: `${pre}notas`, label: "Notas", kind: "textarea" },
+  { path: `${pre}roles`, label: t("Roles", "Roles"), kind: "roles" },
+  { path: `${pre}notas`, label: t("Notas", "Notes"), kind: "textarea" },
 ];
-const leadFields = (pre: string): Field[] => [
-  { path: `${pre}tipo`, label: "Tipo", kind: "select", options: LEAD_KIND },
-  { path: `${pre}presupuesto`, label: "Presupuesto (€)", kind: "number" },
-  { path: `${pre}zona`, label: "Zona", kind: "text" },
-  { path: `${pre}necesidades`, label: "Qué busca", kind: "textarea" },
+const leadFields = (pre: string, t: T): Field[] => [
+  { path: `${pre}tipo`, label: t("Tipo", "Type"), kind: "select", options: LEAD_KIND(t) },
+  { path: `${pre}presupuesto`, label: t("Presupuesto (€)", "Budget (€)"), kind: "number" },
+  { path: `${pre}zona`, label: t("Zona", "Area"), kind: "text" },
+  { path: `${pre}necesidades`, label: t("Qué busca", "What they want"), kind: "textarea" },
 ];
 
-function fieldsFor(a: AgentAction): Field[] {
+function fieldsFor(a: AgentAction, t: T): Field[] {
   switch (a.type) {
-    case "proponer_contacto": return contactFields("");
-    case "proponer_oportunidad": return leadFields("");
+    case "proponer_contacto": return contactFields("", t);
+    case "proponer_oportunidad": return leadFields("", t);
     case "registrar_solicitud": return [
-      ...(a.input.contacto_nuevo ? contactFields("contacto_nuevo.") : []),
-      ...(a.input.oportunidad ? leadFields("oportunidad.") : []),
-      { path: "canal", label: "Canal", kind: "select", options: CANAL },
-      { path: "nota", label: "Nota para la actividad", kind: "textarea" },
+      ...(a.input.contacto_nuevo ? contactFields("contacto_nuevo.", t) : []),
+      ...(a.input.oportunidad ? leadFields("oportunidad.", t) : []),
+      { path: "canal", label: t("Canal", "Channel"), kind: "select", options: CANAL(t) },
+      { path: "nota", label: t("Nota para la actividad", "Note for the activity log"), kind: "textarea" },
     ];
-    case "mover_oportunidad": return [{ path: "etapa", label: "Etapa", kind: "select", options: STAGES }, { path: "motivo", label: "Motivo (si se pierde)", kind: "text" }];
-    case "proponer_nota": return [{ path: "tipo", label: "Tipo", kind: "select", options: ACT }, { path: "texto", label: "Texto", kind: "textarea" }, { path: "fecha", label: "Fecha y hora (agenda)", kind: "datetime" }];
+    case "mover_oportunidad": return [{ path: "etapa", label: t("Etapa", "Stage"), kind: "select", options: STAGES(t) }, { path: "motivo", label: t("Motivo (si se pierde)", "Reason (if lost)"), kind: "text" }];
+    case "proponer_nota": return [{ path: "tipo", label: t("Tipo", "Type"), kind: "select", options: ACT(t) }, { path: "texto", label: t("Texto", "Text"), kind: "textarea" }, { path: "fecha", label: t("Fecha y hora (agenda)", "Date and time (schedule)"), kind: "datetime" }];
   }
 }
 
@@ -61,6 +89,8 @@ function clean(o: unknown): unknown {
 }
 
 function ActionCard({ chatId, a, onChange }: { chatId: string; a: AgentAction; onChange: (a: AgentAction) => void }) {
+  const t = useT();
+  const lang = useLang();
   const [draft, setDraft] = useState<Record<string, unknown>>(a.input);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -71,7 +101,7 @@ function ActionCard({ chatId, a, onChange }: { chatId: string; a: AgentAction; o
     try {
       const res = await fetch(`/api/panel/agente/${chatId}/acciones`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action_id: a.id, decision, input: clean(draft), ...extra }) });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error ?? "No se pudo guardar.");
+      if (!res.ok) throw new Error(j.error ? tr(j.error, lang) : t("No se pudo guardar.", "Couldn't save."));
       onChange(j.action);
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
@@ -79,25 +109,25 @@ function ActionCard({ chatId, a, onChange }: { chatId: string; a: AgentAction; o
 
   const linked: { label: string; href: string }[] = [];
   const cid = (a.input.contacto_id as string | undefined) ?? undefined;
-  if (cid) linked.push({ label: "Contacto vinculado", href: `/panel/contactos/${cid}` });
-  if (a.input.inmueble_id || (a.input.oportunidad as Record<string, unknown> | undefined)?.inmueble_id) linked.push({ label: "Inmueble vinculado", href: `/panel/inmuebles/${a.input.inmueble_id ?? (a.input.oportunidad as Record<string, unknown>).inmueble_id}` });
-  if (a.type === "mover_oportunidad" || a.input.oportunidad_id) linked.push({ label: "Oportunidad", href: "/panel/leads" });
+  if (cid) linked.push({ label: t("Contacto vinculado", "Linked contact"), href: `/panel/contactos/${cid}` });
+  if (a.input.inmueble_id || (a.input.oportunidad as Record<string, unknown> | undefined)?.inmueble_id) linked.push({ label: t("Inmueble vinculado", "Linked property"), href: `/panel/inmuebles/${a.input.inmueble_id ?? (a.input.oportunidad as Record<string, unknown>).inmueble_id}` });
+  if (a.type === "mover_oportunidad" || a.input.oportunidad_id) linked.push({ label: t("Oportunidad", "Opportunity"), href: "/panel/leads" });
 
   return (
     <div className={`ag-card ${a.status}`}>
       <div className="ag-card-h">
-        <b>{ACTION_TITLE[a.type as ActionType]}</b>
-        <span className={`chip ${a.status === "hecha" ? "ok" : a.status === "descartada" ? "" : a.status === "error" ? "no" : "warn"}`}><i />{a.status === "hecha" ? "Guardado" : a.status === "descartada" ? "Descartado" : a.status === "error" ? "Error" : "Pendiente de confirmar"}</span>
+        <b>{(lang === "en" ? ACTION_TITLE_EN : ACTION_TITLE)[a.type as ActionType]}</b>
+        <span className={`chip ${a.status === "hecha" ? "ok" : a.status === "descartada" ? "" : a.status === "error" ? "no" : "warn"}`}><i />{a.status === "hecha" ? t("Guardado", "Saved") : a.status === "descartada" ? t("Descartado", "Discarded") : a.status === "error" ? "Error" : t("Pendiente de confirmar", "Awaiting confirmation")}</span>
       </div>
       {!!linked.length && <div className="ag-links">{linked.map((l) => <Link key={l.label} href={l.href}>{l.label}</Link>)}</div>}
       {open ? (
         <div className="ag-fields">
-          {fieldsFor(a).map((f) => {
+          {fieldsFor(a, t).map((f) => {
             const v = get(draft, f.path);
             const id = `${a.id}-${f.path}`;
             if (f.kind === "roles") {
               const cur = (v as string[] | undefined) ?? [];
-              return <fieldset key={f.path} className="ag-roles"><legend>{f.label}</legend>{ROLES.map(([k, n]) => <label key={k}><input type="checkbox" checked={cur.includes(k)} onChange={(e) => setDraft((d) => set(d, f.path, e.target.checked ? [...cur, k] : cur.filter((x) => x !== k)))} />{n}</label>)}</fieldset>;
+              return <fieldset key={f.path} className="ag-roles"><legend>{f.label}</legend>{ROLES(t).map(([k, n]) => <label key={k}><input type="checkbox" checked={cur.includes(k)} onChange={(e) => setDraft((d) => set(d, f.path, e.target.checked ? [...cur, k] : cur.filter((x) => x !== k)))} />{n}</label>)}</fieldset>;
             }
             return (
               <label key={f.path} htmlFor={id} className={f.kind === "textarea" ? "wide" : undefined}>{f.label}
@@ -110,15 +140,15 @@ function ActionCard({ chatId, a, onChange }: { chatId: string; a: AgentAction; o
             );
           })}
         </div>
-      ) : a.result?.text ? <p className="ag-result">{a.status === "hecha" ? "Hecho: " : ""}{a.result.text}.</p> : null}
-      {a.result?.links && a.status === "hecha" && <div className="ag-links">{a.result.links.map((l) => <Link key={l.href + l.label} href={l.href}>{l.label} →</Link>)}</div>}
+      ) : a.result?.text ? <p className="ag-result">{a.status === "hecha" ? t("Hecho: ", "Done: ") : ""}{agentText(a.result.text, lang)}.</p> : null}
+      {a.result?.links && a.status === "hecha" && <div className="ag-links">{a.result.links.map((l) => <Link key={l.href + l.label} href={l.href}>{tr(l.label, lang)} →</Link>)}</div>}
       {open && a.result?.duplicates?.length ? (
-        <div className="ag-dups"><p>{a.result.text}</p>{a.result.duplicates.map((d) => <button key={d.id} type="button" className="btn ghost" disabled={busy} onClick={() => decide("confirmar", { use_contact_id: d.id })}>Usar «{d.full_name}»</button>)}<button type="button" className="as-link" disabled={busy} onClick={() => decide("confirmar", { force: true })}>Crear otro igualmente</button></div>
-      ) : open && a.result?.text ? <p className="ag-err" role="alert">{a.result.text}</p> : null}
+        <div className="ag-dups"><p>{agentText(a.result.text, lang)}</p>{a.result.duplicates.map((d) => <button key={d.id} type="button" className="btn ghost" disabled={busy} onClick={() => decide("confirmar", { use_contact_id: d.id })}>{t("Usar", "Use")} «{d.full_name}»</button>)}<button type="button" className="as-link" disabled={busy} onClick={() => decide("confirmar", { force: true })}>{t("Crear otro igualmente", "Create another anyway")}</button></div>
+      ) : open && a.result?.text ? <p className="ag-err" role="alert">{agentText(a.result.text, lang)}</p> : null}
       {open && (
         <div className="ag-actions">
-          <button type="button" className="btn acc" disabled={busy} onClick={() => decide("confirmar")}>{busy ? "Guardando…" : "Confirmar"}</button>
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => decide("descartar")}>Descartar</button>
+          <button type="button" className="btn acc" disabled={busy} onClick={() => decide("confirmar")}>{busy ? t("Guardando…", "Saving…") : t("Confirmar", "Confirm")}</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={() => decide("descartar")}>{t("Descartar", "Discard")}</button>
         </div>
       )}
       {err && <p className="ag-err" role="alert">{err}</p>}
@@ -128,14 +158,17 @@ function ActionCard({ chatId, a, onChange }: { chatId: string; a: AgentAction; o
 
 /* ------------------------------ Conversación ------------------------------ */
 
-const CAPABILITIES = [
-  ["Pega una solicitud", "un correo, WhatsApp o mensaje de portal, y preparo el contacto, la oportunidad y la nota."],
-  ["Pregunta por tu CRM", "«¿quién busca cerca de la playa?», «¿qué oportunidades están paradas?»."],
-  ["Pide la analítica", "embudo, tasa de cierre, clientes nuevos o el trabajo de la IA."],
-  ["Consulta una vivienda", "con su dirección: la busco en el Catastro y preparo el informe."],
+const CAPABILITIES = (t: T) => [
+  [t("Pega una solicitud", "Paste an enquiry"), t("un correo, WhatsApp o mensaje de portal, y preparo el contacto, la oportunidad y la nota.", "an email, WhatsApp or portal message, and I'll prepare the contact, the opportunity and the note.")],
+  [t("Pregunta por tu CRM", "Ask about your CRM"), t("«¿quién busca cerca de la playa?», «¿qué oportunidades están paradas?».", "“who is looking near the beach?”, “which opportunities are stuck?”.")],
+  [t("Pide la analítica", "Ask for analytics"), t("embudo, tasa de cierre, clientes nuevos o el trabajo de la IA.", "funnel, win rate, new clients or the AI's work.")],
+  [t("Consulta una vivienda", "Look up a home"), t("con su dirección: la busco en el Catastro y preparo el informe.", "by its address: I'll find it in the Cadastre and prepare the report.")],
 ];
 
 export function AgentChat({ initial, starters }: { initial: AgentChatView | null; starters: string[] }) {
+  const t = useT();
+  const lang = useLang();
+  const L = useLocalize();
   const [chatId, setChatId] = useState<string | null>(initial?.id ?? null);
   const [messages, setMessages] = useState<AgentMessageView[]>(initial?.messages ?? []);
   const [actions, setActions] = useState<Record<string, AgentAction>>(Object.fromEntries((initial?.actions ?? []).map((a) => [a.id, a])));
@@ -155,9 +188,9 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
     setLive(state);
     try {
       const res = await fetch("/api/panel/agente", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat_id: chatId, message: q }) });
-      if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "No he podido responder.");
+      if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? t("No he podido responder.", "I couldn't answer."));
       const id = res.headers.get("X-Chat-Id");
-      if (id && id !== chatId) { setChatId(id); if (location.pathname === "/panel/asistente") window.history.replaceState(null, "", `/panel/asistente?c=${id}`); }
+      if (id && id !== chatId) { setChatId(id); if (location.pathname === L("/panel/asistente")) window.history.replaceState(null, "", L(`/panel/asistente?c=${id}`)); }
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = "";
@@ -171,7 +204,7 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
           if (!line.trim()) continue;
           const ev = JSON.parse(line) as { t: string; d?: string; action?: AgentAction };
           if (ev.t === "text") state = { ...state, text: state.text + (ev.d ?? ""), tool: null };
-          else if (ev.t === "tool") state = { ...state, tool: ev.d ?? null };
+          else if (ev.t === "tool") state = { ...state, tool: ev.d ? (lang === "en" ? TOOL_EN[ev.d] ?? ev.d : ev.d) : null };
           else if (ev.t === "action" && ev.action) { const a = ev.action; setActions((m) => ({ ...m, [a.id]: a })); state = { ...state, actions: [...state.actions, a.id] }; }
           setLive(state);
         }
@@ -179,7 +212,7 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
       const at = new Date().toISOString();
       setMessages((m) => [...m, { role: "user", text: q, at }, { role: "assistant", text: state.text.trim(), at, actions: state.actions }]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(e instanceof Error ? tr(e.message, lang) : String(e));
       setInput(q);
     } finally {
       setLive(null);
@@ -195,7 +228,7 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
 
   const onActionChange = (a: AgentAction) => {
     setActions((m) => ({ ...m, [a.id]: a }));
-    if (a.status === "hecha" || a.status === "descartada") setMessages((m) => [...m, { role: "user", note: true, at: new Date().toISOString(), text: a.status === "hecha" ? `Guardado: ${ACTION_TITLE[a.type].toLowerCase()}` : `Descartado: ${ACTION_TITLE[a.type].toLowerCase()}` }]);
+    if (a.status === "hecha" || a.status === "descartada") setMessages((m) => [...m, { role: "user", note: true, at: new Date().toISOString(), text: a.status === "hecha" ? `${t("Guardado", "Saved")}: ${(lang === "en" ? ACTION_TITLE_EN : ACTION_TITLE)[a.type].toLowerCase()}` : `${t("Descartado", "Discarded")}: ${(lang === "en" ? ACTION_TITLE_EN : ACTION_TITLE)[a.type].toLowerCase()}` }]);
   };
   const cards = (ids?: string[]) => chatId && ids?.length ? <div className="ag-cards">{ids.map((id) => actions[id] && <ActionCard key={id} chatId={chatId} a={actions[id]} onChange={onActionChange} />)}</div> : null;
 
@@ -206,14 +239,14 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
           {!messages.length && !live && (
             <>
               <Bubble who="bot" wide>
-                <p><b>Soy el agente de IA de tu agencia.</b> Trabajo con lo que tenéis registrado en Urbalens y preparo las altas para que tú las confirmes: nada se guarda sin tu clic.</p>
-                <ul className="ag-caps">{CAPABILITIES.map(([t, d]) => <li key={t}><b>{t}</b>: {d}</li>)}</ul>
+                <p><b>{t("Soy el agente de IA de tu agencia.", "I'm your agency's AI agent.")}</b> {t("Trabajo con lo que tenéis registrado en Urbalens y preparo las altas para que tú las confirmes: nada se guarda sin tu clic.", "I work with what you have recorded in Urbalens and prepare new records for you to confirm: nothing is saved without your click.")}</p>
+                <ul className="ag-caps">{CAPABILITIES(t).map(([h, d]) => <li key={h}><b>{h}</b>: {d}</li>)}</ul>
               </Bubble>
               <div className="as-chips">{starters.map((x) => <button key={x} type="button" onClick={() => (x.endsWith("…") ? (setInput(x.replace(/…$/, "")), field.current?.focus()) : send(x))}>{x}</button>)}</div>
             </>
           )}
           {messages.map((m, i) => m.note
-            ? <div key={i} className="ag-note">{m.text.replace(/^\[Nota del sistema\]\s*/, "")}</div>
+            ? <div key={i} className="ag-note">{agentText(m.text, lang).replace(/^\[Nota del sistema\]\s*/, "")}</div>
             : m.role === "user" ? <Bubble key={i} who="user"><p style={{ whiteSpace: "pre-wrap" }}>{m.text}</p></Bubble>
             : <Bubble key={i} who="bot" wide={!!m.actions?.length}>{m.text ? <RichText text={m.text} /> : null}{cards(m.actions)}</Bubble>)}
           {live && (
@@ -232,11 +265,11 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
         </div>
       </div>
       <form className="as-composer" onSubmit={submit}>
-        <textarea ref={field} rows={1} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Pregunta, pide la analítica o pega una solicitud que te ha llegado…" aria-label="Mensaje para el agente"
+        <textarea ref={field} rows={1} value={input} onChange={(e) => setInput(e.target.value)} placeholder={t("Pregunta, pide la analítica o pega una solicitud que te ha llegado…", "Ask, request analytics or paste an enquiry you've received…")} aria-label={t("Mensaje para el agente", "Message for the agent")}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} disabled={busy} />
-        <button type="submit" className="as-send" aria-label="Enviar" disabled={busy || !input.trim()}><Send /></button>
+        <button type="submit" className="as-send" aria-label={t("Enviar", "Send")} disabled={busy || !input.trim()}><Send /></button>
       </form>
-      <p className="as-disc">El agente prepara; tú confirmas. Información con fuente, no asesoramiento jurídico.</p>
+      <p className="as-disc">{t("El agente prepara; tú confirmas. Información con fuente, no asesoramiento jurídico.", "The agent prepares; you confirm. Sourced information, not legal advice.")}</p>
     </div>
   );
 }
