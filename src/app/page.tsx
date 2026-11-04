@@ -6,8 +6,8 @@ import { AgencyShowcase } from "@/components/landing/Mockups";
 import { AgentConsole, CollectMockup, FollowMockup, ListingMockup, PublishMockup } from "@/components/landing/AgentMockups";
 
 export const metadata: Metadata = {
-  title: { absolute: "Urbalens · Agentes de IA para inmobiliarias" },
-  description: "Agentes de IA que recopilan la información del inmueble, crean el anuncio, lo publican en los portales y hacen el seguimiento. Con la fuente de cada dato.",
+  title: { absolute: "Urbalens · El sistema operativo de tu inmobiliaria" },
+  description: "El sistema operativo de tu inmobiliaria: agentes de IA que preparan cada operación con datos oficiales (documentación, anuncios, trámites y seguimiento de clientes). Tú solo revisas y firmas.",
   alternates: { canonical: "/" },
 };
 
@@ -61,9 +61,9 @@ export default function Home() {
         <Image src="/landing/fachada.jpg" alt="" fill priority sizes="100vw" className="lp-cover-img" />
         <div className="lp-cover-shade" aria-hidden="true" />
         <div className="wrap lp-cover-in">
-          <h1 id="ag-cover-h" className="lp-cover-h"><span>Tu equipo de agentes de IA.</span><span>Tú, a vender.</span></h1>
+          <h1 id="ag-cover-h" className="lp-cover-h"><span>El sistema operativo</span><span>de tu inmobiliaria.</span></h1>
           <div className="lp-cover-side">
-            <p>Agentes de IA que trabajan cada inmueble de tu cartera: recopilan la documentación, crean el anuncio y hacen el seguimiento. Tú revisas y apruebas. Sin cambiar de CRM.</p>
+            <p>Agentes de IA que preparan cada operación con datos oficiales: documentación, anuncios, trámites y seguimiento de clientes. Tú solo revisas y firmas.</p>
             <div className="lp-cover-cta">
               <Link href="/panel/alta" className="lp-cta">Probar 30 días gratis <span aria-hidden="true">→</span></Link>
               <a href="#agentes" className="lp-cta-ghost">Ver los agentes</a>
