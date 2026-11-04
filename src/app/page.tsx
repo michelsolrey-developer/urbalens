@@ -1,202 +1,194 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { SearchForm } from "@/components/SearchForm";
-import { CountUp, RevealObserver, StickySteps } from "@/components/landing/Motion";
-import { AgencyShowcase, DecideMockup, HeroMockup, SearchMockup, SourcesMockup } from "@/components/landing/Mockups";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { RevealObserver, StickySteps } from "@/components/landing/Motion";
+import { AgencyShowcase } from "@/components/landing/Mockups";
+import { AgentConsole, CollectMockup, FollowMockup, ListingMockup, PublishMockup } from "@/components/landing/AgentMockups";
 
-// Las cifras se leen de la base de datos y se refrescan cada hora.
-export const revalidate = 3600;
+export const metadata: Metadata = {
+  title: { absolute: "Urbalens · Agentes de IA para inmobiliarias" },
+  description: "Agentes de IA que recopilan la información del inmueble, crean el anuncio, lo publican en los portales y hacen el seguimiento. Con la fuente de cada dato.",
+  alternates: { canonical: "/" },
+};
 
-const SOURCES = [
-  ["Catastro", "edificio y superficie"], ["Open Data BCN", "pisos turísticos y locales"], ["ICAEN", "certificados energéticos"],
-  ["AMB", "planeamiento urbanístico"], ["ICGC", "riesgos y fotos aéreas"], ["MITECO", "zonas inundables"],
-  ["Generalitat", "zona tensionada"], ["Incasòl", "fianzas de alquiler"], ["Mossos d'Esquadra", "seguridad"],
-  ["XVPCA", "calidad del aire"], ["Red Eléctrica", "precio de la luz"], ["BOE · DOGC", "boletines"],
-  ["PLACSP", "obras licitadas"], ["Mapa de ruido", "ruido por calle"], ["Bicing · TMB", "transporte"], ["OpenStreetMap", "servicios cerca"],
+const d = (s: number) => ({ "--d": `${s}s` }) as React.CSSProperties;
+
+const TASKS = [
+  "Pedir la nota simple", "Buscar la referencia catastral", "Comprobar los metros", "Leer el certificado energético", "Revisar la ITE",
+  "Redactar el anuncio", "Traducirlo al catalán y al inglés", "Subirlo a Idealista", "Subirlo a Fotocasa", "Cambiar el precio en cada portal",
+  "Vigilar caducidades", "Preparar el dossier para el comprador",
 ];
 
-const CHECKS = [
-  ["🏨", "Pisos turísticos", "Cuántos hay en el edificio y si el tuyo tiene licencia."],
-  ["🍸", "Lo que hay debajo", "Bares, ocio nocturno o locales vacíos en la planta baja."],
-  ["🏗️", "Inspección técnica", "Si el edificio debe pasar la ITE y cuándo."],
-  ["⚡", "Certificado energético", "La letra de tu piso y la del resto del edificio."],
-  ["📐", "Metros reales", "Lo que dice el anuncio frente a lo que dice Catastro."],
-  ["🗺️", "Urbanismo", "Calificación de la parcela y planes que la afectan."],
-  ["🔊", "Ruido y aire", "Decibelios en tu calle y NO₂ de la estación más cercana."],
-  ["🚧", "Obras alrededor", "Licitaciones, obras municipales y boletines oficiales."],
-  ["💶", "Coste a 10 años", "ITP, IBI, comunidad, energía y derramas en un número."],
-  ["📄", "Actas y documentos", "La IA lee actas, ITE, nota simple y certificados."],
-  ["🛰️", "La manzana desde 1945", "Fotos aéreas del ICGC de 1945 a hoy."],
-  ["⚖️", "Alquiler legal", "Límite de renta en zona tensionada, también de temporada."],
+const BEFORE = [
+  ["Recopilar información", "Catastro, Registro, certificados y el propietario, uno por uno"],
+  ["Crear el anuncio", "Redactar, traducir y comprobar cada dato a mano"],
+  ["Publicar", "La misma ficha copiada en cada portal y cada cambio, otra vez"],
+  ["Hacer seguimiento", "Hojas de cálculo y recordatorios para que nada caduque"],
 ];
+
+const AGENTS = [
+  ["01", "Agente de captación", "Disponible", "Con la dirección o la referencia catastral reúne el inmueble: superficie, año, plantas, certificado energético, urbanismo, pisos turísticos y lo que hay en la planta baja. Cruza más de 20 fuentes oficiales."],
+  ["02", "Agente documental", "Disponible", "Lee la nota simple, la cédula, la ITE, el IBI, el certificado de deudas y las actas. Extrae fechas e importes, los cruza con Catastro y no guarda nombres ni DNI."],
+  ["03", "Agente de anuncios", "Próximamente", "Redacta la descripción en castellano, catalán e inglés a partir de datos verificados, sin inventar metros ni prometer lo que no consta. Tú la revisas y la apruebas."],
+  ["04", "Agente de publicación", "Próximamente", "Prepara una sola ficha para Idealista, Fotocasa, Habitaclia y otros portales, y mantiene precio, fotos y estado iguales en todos."],
+  ["05", "Agente de seguimiento", "Disponible", "Vigila cada expediente: avisa antes de que caduque un documento, señala lo que bloquea la firma y te dice quién ha abierto el informe que enviaste."],
+] as const;
+
+const PRINCIPLES = [
+  ["Fuente en cada dato", "Los agentes no inventan: cada cifra enlaza a Catastro, al Ajuntament, a la Generalitat o al documento del que sale."],
+  ["Tú decides", "Nada se publica ni se envía sin tu aprobación. Los agentes preparan; tú firmas."],
+  ["Sin cambiar de CRM", "Se conecta a Inmovilla, Witei, Mobilia o a tu hoja de cálculo, por CSV o por API."],
+  ["Privacidad por diseño", "De los documentos solo guardamos lo que importa del inmueble, nunca datos personales."],
+];
+
+const CRMS = ["Inmovilla", "Witei", "Mobilia", "Hoja de cálculo", "API"];
+const PORTALS = ["Idealista", "Fotocasa", "Habitaclia", "pisos.com", "Tu web"];
 
 const FAQ = [
-  ["¿De dónde salen los datos?", "Solo de fuentes públicas oficiales: Catastro, Ajuntament de Barcelona, Generalitat, AMB, ICGC, MITECO, Mossos d'Esquadra, Red Eléctrica y otras. Cada dato del informe indica su fuente y puedes ver el estado de todas en la página de fuentes."],
-  ["¿Sustituye a un abogado o a un tasador?", "No. Urbalens ordena y explica información pública para que decidas mejor y sepas qué preguntar. No es asesoramiento jurídico ni una tasación oficial."],
-  ["¿Qué pasa con los documentos que subo?", "La IA extrae fechas, importes y datos clave, y los cruza con Catastro. No guardamos nombres, DNI ni datos de contacto de las personas que aparecen en ellos."],
-  ["¿Funciona fuera de Barcelona?", "Por ahora solo en Barcelona ciudad, donde hemos conectado todas las fuentes municipales. Iremos sumando ciudades."],
-  ["Soy inmobiliaria, ¿cómo lo uso?", "Con la plataforma para agencias: importas tu cartera desde el CRM, mantienes el expediente de cada inmueble con alertas de caducidad y compartes informes con tu marca."],
+  ["¿Qué significa que Urbalens es una empresa de IA nativa?", "Que el producto está construido alrededor de agentes que hacen el trabajo, no de formularios que rellenas tú. Cada agente se ocupa de una parte del día a día del inmueble y deja el resultado listo para que lo revises."],
+  ["¿Tengo que dejar mi CRM?", "No. Urbalens es un complemento: importa la cartera desde el CRM por CSV o se conecta por API, y tu equipo sigue trabajando donde ya trabaja."],
+  ["¿Puede la IA equivocarse en un anuncio?", "Por eso el agente de anuncios solo usa datos verificados con su fuente y nunca publica sin tu aprobación. Si un dato no consta, no lo pone."],
+  ["¿Qué pasa con los documentos de mis clientes?", "Los agentes extraen fechas, importes y datos del inmueble. No guardamos nombres, DNI ni datos de contacto de las personas que aparecen en ellos."],
+  ["¿Cuánto cuesta?", "Depende de los inmuebles activos en tu cartera, en venta o en alquiler: Lite, hasta 10 activos, por 199 €/mes; Growth, hasta 50 activos, por 499 €/mes; y Plus, para más de 50 activos, con precio a medida. Precios sin IVA. La nota simple del Registro se paga aparte, 12,99 € por nota."],
 ];
 
-async function stats() {
-  try {
-    const db = createAdminClient();
-    const c = async (t: string) => (await db.from(t).select("*", { count: "exact", head: true })).count ?? 0;
-    const [huts, locals, pois, noise, ok] = await Promise.all([
-      c("tourist_flats"), c("ground_floor_premises"), c("pois"), c("noise_segments"),
-      db.from("source_status").select("source", { count: "exact", head: true }).eq("ok", true).then((r) => r.count ?? 0),
-    ]);
-    return { huts, locals, pois, noise, sources: ok + 14 };
-  } catch {
-    return null;
-  }
-}
-
-export default async function Home() {
-  const s = await stats();
+export default function Home() {
   return (
     <>
       <RevealObserver />
       {/* Portada: foto a pantalla completa, titular y una sola acción */}
-      <section className="lp-cover" aria-labelledby="lp-cover-h">
-        <Image src="/landing/casa.jpg" alt="" fill priority sizes="100vw" className="lp-cover-img" />
+      <section className="lp-cover ag-cover" aria-labelledby="ag-cover-h">
+        <Image src="/landing/fachada.jpg" alt="" fill priority sizes="100vw" className="lp-cover-img" />
         <div className="lp-cover-shade" aria-hidden="true" />
         <div className="wrap lp-cover-in">
-          <h1 id="lp-cover-h" className="lp-cover-h"><span>Conoce dónde vas a vivir.</span><span>Encuentra tu lugar ideal.</span></h1>
+          <h1 id="ag-cover-h" className="lp-cover-h"><span>Tu equipo de agentes de IA.</span><span>Tú, a vender.</span></h1>
           <div className="lp-cover-side">
-            <p>Escribe una dirección de Barcelona y cruzamos más de 20 fuentes oficiales: el edificio, el barrio y lo que va a cambiar alrededor. Con la fuente de cada dato.</p>
+            <p>Agentes de IA que trabajan cada inmueble de tu cartera: recopilan la documentación, crean el anuncio y hacen el seguimiento. Tú revisas y apruebas. Sin cambiar de CRM.</p>
             <div className="lp-cover-cta">
-              <Link href="#informe" className="lp-cta">Crear informe gratis <span aria-hidden="true">→</span></Link>
-              <Link href="/agencias" className="lp-cta-ghost">Para agencias</Link>
+              <Link href="/panel/alta" className="lp-cta">Probar 30 días gratis <span aria-hidden="true">→</span></Link>
+              <a href="#agentes" className="lp-cta-ghost">Ver los agentes</a>
             </div>
-            <span className="lp-cover-badge"><i aria-hidden="true" />Datos públicos oficiales · Barcelona</span>
+            <span className="lp-cover-badge"><i aria-hidden="true" />IA nativa · Para inmobiliarias</span>
           </div>
         </div>
-        <a href="#informe" className="lp-cover-down" aria-label="Ir al buscador"><span aria-hidden="true" /></a>
+        <a href="#plataforma" className="lp-cover-down" aria-label="Seguir leyendo"><span aria-hidden="true" /></a>
       </section>
 
       <div className="wrap">
-        {/* Buscador: lo que antes estaba en la portada */}
-        <section className="lp-hero" id="informe">
+        {/* Lo que antes estaba en la portada */}
+        <section className="lp-hero ag-hero" id="plataforma">
           <div>
-            <span className="lp-pill" data-reveal><b>Barcelona</b>Datos públicos oficiales, explicados</span>
-            <h2 className="lp-hero-h" data-reveal style={{ "--d": ".08s" } as React.CSSProperties}>Empieza por una dirección. <em>Te lo contamos todo.</em></h2>
-            <p className="sub" data-reveal style={{ "--d": ".16s" } as React.CSSProperties}>Escribe la calle y el número (y la planta y la puerta si las sabes). Te enseñamos el edificio, el barrio, lo que va a cambiar alrededor y lo que te costará vivir ahí.</p>
-            <div data-reveal style={{ "--d": ".24s" } as React.CSSProperties}><SearchForm /></div>
-            <div className="lp-trust" data-reveal style={{ "--d": ".3s" } as React.CSSProperties}><span>Vista previa sin registro</span><span>Fuente en cada dato</span><span>Listo en segundos</span></div>
+            <span className="lp-pill" data-reveal><b>IA nativa</b>Agentes para inmobiliarias</span>
+            <h2 className="lp-hero-h" data-reveal style={d(0.08)}>Cada inmueble, trabajado. <em>Tú decides.</em></h2>
+            <p className="sub" data-reveal style={d(0.16)}>Urbalens pone a trabajar agentes de IA en cada inmueble de tu cartera: recopilan la información, crean el anuncio, lo publican en los portales y hacen el seguimiento. Con la fuente de cada dato y sin cambiar de CRM.</p>
+            <div className="ag-cta" data-reveal style={d(0.24)}>
+              <Link className="btn acc" href="/panel/alta">Probar 30 días gratis</Link>
+              <a className="btn ghost" href="#agentes">Conocer los agentes</a>
+            </div>
+            <div className="lp-trust" data-reveal style={d(0.3)}><span>Se conecta a tu CRM</span><span>Tú apruebas antes de publicar</span><span>30 días de prueba gratis</span></div>
           </div>
-          <div className="lp-hero-art" data-reveal style={{ "--d": ".2s" } as React.CSSProperties}><HeroMockup /></div>
+          <div className="lp-hero-art" data-reveal style={d(0.2)}><AgentConsole /></div>
         </section>
       </div>
 
-      {/* Fuentes en movimiento */}
-      <div className="lp-marquee" aria-label="Fuentes oficiales conectadas">
+      {/* Tareas que hacen los agentes */}
+      <div className="lp-marquee ag-marquee" aria-label="Tareas que hacen los agentes">
         <div className="track">
-          {[...SOURCES, ...SOURCES].map(([a, b], i) => <span key={i} aria-hidden={i >= SOURCES.length}><b>{a}</b> · {b}</span>)}
+          {[...TASKS, ...TASKS].map((t, i) => <span key={i} aria-hidden={i >= TASKS.length}><b>✓</b> {t}</span>)}
         </div>
       </div>
 
       <div className="wrap">
-        {/* Cómo funciona */}
-        <section className="lp-sec" id="como-funciona">
-          <div className="lp-sec-head" data-reveal>
-            <div className="eyebrow">Cómo funciona</div>
-            <h2>De una dirección a una <em>decisión informada.</em></h2>
-          </div>
-          <StickySteps
-            steps={[
-              { n: "01", title: "Escribe la dirección", text: "O la referencia catastral. Añade planta, puerta, precio y metros del anuncio si los tienes: así comparamos lo que dicen con lo que consta." },
-              { n: "02", title: "Cruzamos más de 20 fuentes", text: "Catastro, Ajuntament, Generalitat, AMB, ICGC, MITECO, Mossos, Red Eléctrica… En segundos, y con la fuente de cada dato." },
-              { n: "03", title: "Decide con todo delante", text: "Un semáforo de lo importante, las preguntas que debes hacer en la visita y el coste real de vivir ahí diez años." },
-            ]}
-            panels={[<SearchMockup key="a" />, <SourcesMockup key="b" />, <DecideMockup key="c" />]}
-          />
-        </section>
-
-        {/* Qué revisamos */}
+        {/* El problema */}
         <section className="lp-sec">
           <div className="lp-sec-head" data-reveal>
-            <div className="eyebrow">Qué revisamos</div>
-            <h2>Lo que no se ve <em>en la visita.</em></h2>
-            <p>Cada comprobación viene con su fuente y, cuando hace falta, con la pregunta concreta que debes hacer al vendedor.</p>
+            <div className="eyebrow">El día a día de un agente inmobiliario</div>
+            <h2>Menos papeleo. <em>Más visitas y más firmas.</em></h2>
+            <p>La mayor parte de la jornada se va en tareas que se repiten con cada inmueble. Son justo las que mejor hace un agente de IA.</p>
           </div>
-          <div className="lp-chips">
-            {CHECKS.map(([ic, t, d], i) => (
-              <div key={t} className="card lp-chip" data-reveal style={{ "--d": `${(i % 4) * 0.06}s` } as React.CSSProperties}>
-                <span className="ic" aria-hidden="true">{ic}</span><div><b>{t}</b><span>{d}</span></div>
+          <div className="ag-before">
+            {BEFORE.map(([t, b], i) => (
+              <div key={t} className="card ag-bf" data-reveal style={d(i * 0.08)}>
+                <span className="ag-bf-n">0{i + 1}</span>
+                <h3>{t}</h3>
+                <p className="ag-bf-old">{b}</p>
+                <p className="ag-bf-new"><b>Con Urbalens</b> lo hace un agente y tú lo revisas.</p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Cifras */}
-        {s && (
-          <section className="lp-sec" data-reveal>
-            <div className="lp-stats">
-              <div><b><CountUp value={s.sources} suffix="+" /></b><span>fuentes oficiales conectadas</span></div>
-              <div><b><CountUp value={s.huts} /></b><span>pisos turísticos con licencia cruzados</span></div>
-              <div><b><CountUp value={s.locals} /></b><span>locales en planta baja</span></div>
-              <div><b><CountUp value={s.pois} /></b><span>escuelas, centros de salud, mercados y estaciones</span></div>
-              <div><b><CountUp value={s.noise} /></b><span>tramos de calle con ruido medido</span></div>
-            </div>
-          </section>
-        )}
+        {/* Los agentes */}
+        <section className="lp-sec" id="agentes">
+          <div className="lp-sec-head" data-reveal>
+            <div className="eyebrow">Los agentes</div>
+            <h2>Cinco agentes, <em>un expediente siempre al día.</em></h2>
+            <p>Cada agente se ocupa de una parte del trabajo y le pasa el resultado al siguiente. Tú ves todo en el panel.</p>
+          </div>
+          <StickySteps
+            steps={[
+              { n: "01 · Captación y documentos", title: "Recopila la información", text: `${AGENTS[0][3]} ${AGENTS[1][3]}` },
+              { n: "02 · Anuncios", title: "Crea el listing", text: AGENTS[2][3] },
+              { n: "03 · Publicación", title: "Publica en los portales", text: AGENTS[3][3] },
+              { n: "04 · Seguimiento", title: "Hace el seguimiento", text: AGENTS[4][3] },
+            ]}
+            panels={[<CollectMockup key="a" />, <ListingMockup key="b" />, <PublishMockup key="c" />, <FollowMockup key="d" />]}
+          />
+          <div className="ag-roster">
+            {AGENTS.map(([n, name, st], i) => (
+              <div key={n} className="card ag-agent" data-reveal style={d(i * 0.06)}>
+                <span className="ag-av" aria-hidden="true">{n}</span>
+                <b>{name}</b>
+                <span className={`chip ${st === "Disponible" ? "ok" : ""}`}><i />{st}</span>
+              </div>
+            ))}
+          </div>
+        </section>
 
-        {/* Productos */}
+        {/* Conexiones */}
         <section className="lp-sec">
           <div className="lp-sec-head" data-reveal>
-            <div className="eyebrow">De la idea a la firma</div>
-            <h2>Gratis para explorar. <em>A fondo antes de firmar.</em></h2>
+            <div className="eyebrow">Integraciones</div>
+            <h2>Del CRM a los portales, <em>sin copiar y pegar.</em></h2>
           </div>
-          <div className="lp-cards">
-            <Link className="card lp-card" href="/explorar" data-reveal><div className="eyebrow">Gratis</div><h3>Encuentra tu zona</h3><p>Dinos qué te importa y tu presupuesto. Te enseñamos qué barrios encajan contigo y por qué.</p><span className="go">Explorar barrios →</span></Link>
-            <Link className="card lp-card" href="/alquiler" data-reveal style={{ "--d": ".08s" } as React.CSSProperties}><div className="eyebrow">Gratis</div><h3>¿Es legal este alquiler?</h3><p>Compara la renta con el límite de zona tensionada antes de firmar, también en contratos de temporada.</p><span className="go">Comprobar renta →</span></Link>
-            <a className="card lp-card" href="#informe" data-reveal style={{ "--d": ".16s" } as React.CSSProperties}><div className="eyebrow">Antes de comprar</div><h3>Conoce el piso a fondo</h3><p>El edificio, el coste de vivir diez años, lo que va a cambiar alrededor y las actas de la comunidad.</p><span className="go">Crear informe →</span></a>
+          <div className="ag-hub" data-reveal>
+            <div className="ag-col">{CRMS.map((c) => <span key={c}>{c}</span>)}</div>
+            <div className="ag-wire" aria-hidden="true"><i /><i /><i /></div>
+            <div className="ag-core">
+              <div className="ag-core-ring" aria-hidden="true" />
+              <b>Urbalens<span>.</span></b>
+              <small>5 agentes · 20+ fuentes oficiales</small>
+            </div>
+            <div className="ag-wire" aria-hidden="true"><i /><i /><i /></div>
+            <div className="ag-col">{PORTALS.map((c) => <span key={c}>{c}</span>)}</div>
           </div>
+          <p className="muted ag-note" data-reveal>La importación desde el CRM y la API ya están disponibles. La publicación en portales llegará próximamente. Idealista, Fotocasa y el resto de marcas pertenecen a sus propietarios.</p>
         </section>
 
-        {/* Para inmobiliarias */}
-        <section className="lp-dark" id="agencias">
+        {/* IA nativa: principios + panel */}
+        <section className="lp-dark ag-dark">
           <div data-reveal>
-            <div className="eyebrow">Para inmobiliarias · add-on de tu CRM</div>
-            <h2>Tu cartera, <em>con información verificada.</em></h2>
-            <p>No sustituye a tu CRM: se conecta a él. Cada inmueble con su expediente al día y un informe que tus clientes entienden.</p>
-            <ul>
-              <li>Importa la cartera desde el CRM o conéctalo por API</li>
-              <li>Alertas cuando falta o caduca un documento</li>
-              <li>Informes con tu marca y tu comentario firmado</li>
-            </ul>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><Link className="btn" href="/panel/alta">Crear cuenta de agencia</Link><Link className="btn ghost" href="/agencias">Ver la plataforma</Link></div>
+            <div className="eyebrow">IA nativa, con criterio</div>
+            <h2>Agentes que trabajan <em>con datos oficiales.</em></h2>
+            <div className="ag-principles">
+              {PRINCIPLES.map(([t, p]) => <div key={t}><b>{t}</b><p>{p}</p></div>)}
+            </div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}><Link className="btn" href="/panel/alta">Crear cuenta de agencia</Link><Link className="btn ghost" href="/precios#agencias">Ver precios</Link></div>
           </div>
-          <div data-reveal style={{ "--d": ".12s" } as React.CSSProperties}><AgencyShowcase /></div>
-        </section>
-
-        {/* Precios */}
-        <section className="lp-sec" id="precios">
-          <div className="lp-sec-head" data-reveal>
-            <div className="eyebrow">Precios</div>
-            <h2>Paga solo por <em>lo que analizas.</em></h2>
-          </div>
-          <div className="grid3" style={{ paddingTop: 0 }}>
-            <div className="card price" data-reveal><div className="eyebrow">Un piso · pago único</div><div className="amt">9,99 €</div><ul><li>Informe completo con fuente en cada dato</li><li>Lector de actas y documentos</li></ul></div>
-            <div className="card price hl" data-reveal style={{ "--d": ".08s" } as React.CSSProperties}><div className="eyebrow">Mensual</div><div className="amt">19,99 €<span className="muted" style={{ fontSize: 14, fontFamily: "var(--f-body)" }}> /mes</span></div><ul><li>Hasta 3 pisos al mes</li><li>Ideal si alquilas</li></ul></div>
-            <div className="card price" data-reveal style={{ "--d": ".16s" } as React.CSSProperties}><div className="eyebrow">Plus</div><div className="amt">29,99 €<span className="muted" style={{ fontSize: 14, fontFamily: "var(--f-body)" }}> /mes</span></div><ul><li>Pisos ilimitados</li><li>Ideal si compras</li></ul></div>
-          </div>
-          <p className="muted" data-reveal style={{ fontSize: 13.5, margin: "12px 0 0" }}>IVA incluido. Nota simple del Registro aparte, 12,99 €. <Link href="/precios">Ver todos los planes, también para inmobiliarias →</Link></p>
+          <div data-reveal style={d(0.12)}><AgencyShowcase /></div>
         </section>
 
         {/* Preguntas */}
         <section className="lp-sec" id="preguntas">
-          <div className="lp-sec-head" data-reveal><div className="eyebrow">Preguntas frecuentes</div><h2>Lo que nos <em>preguntan.</em></h2></div>
+          <div className="lp-sec-head" data-reveal><div className="eyebrow">Preguntas frecuentes</div><h2>Lo que nos preguntan <em>las agencias.</em></h2></div>
           <div className="lp-faq">{FAQ.map(([q, a], i) => <details key={q} open={i === 0} data-reveal><summary>{q}</summary><p>{a}</p></details>)}</div>
         </section>
 
         {/* Cierre */}
         <section className="lp-final" data-reveal>
-          <h2>Antes de firmar, <br />conoce el piso.</h2>
-          <p>Escribe la dirección y en segundos tendrás lo que dicen las fuentes oficiales.</p>
-          <div className="row"><a className="btn" href="#informe">Crear informe</a><Link className="btn ghost" href="/explorar">Explorar barrios</Link></div>
+          <h2>Deja el papeleo <br />a tus agentes.</h2>
+          <p>30 días de prueba gratis, hasta 10 inmuebles. Importa tu cartera y en minutos tendrás cada expediente en marcha.</p>
+          <div className="row"><Link className="btn" href="/panel/alta">Probar 30 días gratis</Link><Link className="btn ghost" href="/login?tipo=agencia">Acceso agencias</Link></div>
         </section>
       </div>
     </>

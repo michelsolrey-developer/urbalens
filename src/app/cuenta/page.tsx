@@ -34,7 +34,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <div className="eyebrow">Cuenta de prueba</div>
           <b className="num">{left} de {FREE_REPORTS}</b>
           <span className="muted">informes completos disponibles</span>
-          <Link className="btn acc" href="/#informe">Crear un informe</Link>
+          <Link className="btn acc" href="/particulares#informe">Crear un informe</Link>
           <Link href="/precios" className="muted" style={{ fontSize: 13 }}>Ver planes</Link>
           <form action="/auth/logout" method="post"><button type="submit" className="as-link" style={{ padding: 0 }}>Salir</button></form>
         </div>
@@ -52,7 +52,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               </Link>
             );
           }) : (
-            <div className="card acc-empty"><p style={{ margin: 0 }}>Aún no has creado ningún informe.</p><Link className="btn acc" href="/#informe">Crear el primero</Link></div>
+            <div className="card acc-empty"><p style={{ margin: 0 }}>Aún no has creado ningún informe.</p><Link className="btn acc" href="/particulares#informe">Crear el primero</Link></div>
           )}
         </div>
       </div>

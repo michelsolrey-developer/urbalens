@@ -13,7 +13,7 @@ type Plan = { id: string; eyebrow: string; name: string; price: string; unit: st
 const REPORT = ["Informe completo del piso con la fuente de cada dato", "Edificio, ITE, certificado energético y pisos turísticos", "Riesgos, urbanismo, ruido, aire y lo que va a cambiar alrededor", "Coste real de vivir ahí durante 10 años", "Asistente de IA para preguntar sobre el piso", "Descarga en PDF y enlace para compartir"];
 
 const B2C: Plan[] = [
-  { id: "piso", eyebrow: "Pago único", name: "Análisis de un piso", price: "9,99 €", unit: "por piso", fit: "Ya tienes un piso en mente. El 27 % de los compradores decide tras una sola visita.", items: REPORT, cta: ["Analizar un piso", "/#informe"] },
+  { id: "piso", eyebrow: "Pago único", name: "Análisis de un piso", price: "9,99 €", unit: "por piso", fit: "Ya tienes un piso en mente. El 27 % de los compradores decide tras una sola visita.", items: REPORT, cta: ["Analizar un piso", "/particulares#informe"] },
   { id: "mensual", eyebrow: "Suscripción", name: "Mensual", price: "19,99 €", unit: "/mes", per: "6,66 € por piso", fit: "Para quien alquila: un inquilino visita de 2 a 4 viviendas.", items: ["Hasta 3 análisis de pisos al mes", "Todo lo del análisis de un piso, en cada uno", "Sin nota simple incluida: añádela cuando la necesites"], cta: ["Crear cuenta gratis", "/login"], hl: true, badge: "Ideal para alquilar" },
   { id: "plus", eyebrow: "Suscripción", name: "Plus", price: "29,99 €", unit: "/mes", per: "Análisis ilimitados", fit: "Para quien compra: un comprador visita de 5 a 10 viviendas.", items: ["Análisis ilimitados", "Todo lo del análisis de un piso, en cada uno", "Sin nota simple incluida: añádela cuando la necesites"], cta: ["Crear cuenta gratis", "/login"], badge: "Ideal para comprar" },
 ];
@@ -59,7 +59,7 @@ const COPY: Record<Tab, {
       ["¿Funciona fuera de Barcelona?", "Por ahora solo en Barcelona ciudad, donde hemos conectado todas las fuentes municipales."],
       ["¿Sustituye a un abogado o a un tasador?", "No. Urbalens ordena y explica información pública para que decidas mejor y sepas qué preguntar. No es asesoramiento jurídico ni una tasación oficial."],
     ],
-    final: { title: <>Antes de firmar, <br />conoce el piso.</>, text: "Escribe la dirección y en segundos tendrás lo que dicen las fuentes oficiales.", cta: ["Analizar un piso", "/#informe"], alt: ["Explorar barrios", "/explorar"] },
+    final: { title: <>Antes de firmar, <br />conoce el piso.</>, text: "Escribe la dirección y en segundos tendrás lo que dicen las fuentes oficiales.", cta: ["Analizar un piso", "/particulares#informe"], alt: ["Explorar barrios", "/explorar"] },
   },
   b2b: {
     pill: ["Inmobiliarias", "Pagas por inmueble activo"],
@@ -90,7 +90,7 @@ const COPY: Record<Tab, {
       ["¿Qué pasa con los datos de mis clientes?", "Tu agencia es la responsable y Urbalens el encargado del tratamiento, según el contrato de encargo que aceptas al darte de alta. Puedes exportar o suprimir los datos de cualquier contacto."],
       ["¿Puedo cambiar de plan?", "Sí, cuando quieras, según crezca o se reduzca tu cartera."],
     ],
-    final: { title: <>Deja el papeleo <br />a tus agentes de IA.</>, text: "30 días de prueba gratis, hasta 10 inmuebles. Importa tu cartera y en minutos tendrás cada expediente en marcha.", cta: ["Probar 30 días gratis", "/panel/alta"], alt: ["Ver la plataforma", "/agencias"] },
+    final: { title: <>Deja el papeleo <br />a tus agentes de IA.</>, text: "30 días de prueba gratis, hasta 10 inmuebles. Importa tu cartera y en minutos tendrás cada expediente en marcha.", cta: ["Probar 30 días gratis", "/panel/alta"], alt: ["Ver la plataforma", "/"] },
   },
 };
 

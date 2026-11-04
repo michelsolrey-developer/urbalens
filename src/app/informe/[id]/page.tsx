@@ -96,7 +96,7 @@ async function Preview({ r, userId }: { r: { id: string; input: unknown; summary
           ) : type === "agencia" ? (
             <p className="muted" style={{ margin: 0 }}>{PARTICULAR_ONLY} <Link href="/panel">Ir al panel</Link></p>
           ) : foreign ? (
-            <p className="muted" style={{ margin: 0 }}>Este informe lo creó otra persona. <Link href="/#informe">Crea el tuyo</Link>.</p>
+            <p className="muted" style={{ margin: 0 }}>Este informe lo creó otra persona. <Link href="/particulares#informe">Crea el tuyo</Link>.</p>
           ) : left > 0 ? (
             <UnlockButton reportId={r.id} left={left} />
           ) : (

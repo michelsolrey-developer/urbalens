@@ -89,7 +89,7 @@ export function ReportAssistant({ reportId, initial, left, starters }: { reportI
             {messages.map((m, i) => <Bubble key={i} who={m.role === "user" ? "user" : "bot"}>{m.role === "user" ? <p>{m.text}</p> : <RichText text={m.text} />}</Bubble>)}
             {asking && <><Bubble who="user"><p>{asking.q}</p></Bubble><Bubble who="bot">{asking.a ? <RichText text={asking.a} /> : <p><Typing /></p>}</Bubble></>}
             {error && <div className="as-msg bot"><div className="as-error" role="alert">{error}</div></div>}
-            {remaining <= 0 && !asking && <div className="as-msg bot"><div className="as-error" role="status">Has llegado al máximo de preguntas para este informe. <Link href="/#informe">Crea otro informe</Link> para seguir preguntando.</div></div>}
+            {remaining <= 0 && !asking && <div className="as-msg bot"><div className="as-error" role="status">Has llegado al máximo de preguntas para este informe. <Link href="/particulares#informe">Crea otro informe</Link> para seguir preguntando.</div></div>}
           </div>
         </div>
         <form className="as-composer" onSubmit={(e) => { e.preventDefault(); ask(input.trim()); }}>

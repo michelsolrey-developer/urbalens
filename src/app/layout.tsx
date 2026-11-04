@@ -4,8 +4,8 @@ import "./landing.css";
 import { SiteChrome } from "@/components/SiteChrome";
 
 export const metadata: Metadata = {
-  title: { default: "Urbalens · Conoce dónde vas a vivir", template: "%s · Urbalens" },
-  description: "Información pública de barrios, edificios y pisos de Barcelona, ordenada y explicada. Encuentra tu lugar ideal y conoce el piso antes de firmar.",
+  title: { default: "Urbalens", template: "%s · Urbalens" },
+  description: "Agentes de IA para inmobiliarias e información pública oficial de cada piso de Barcelona, con la fuente de cada dato.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://urbalens.com"),
 };
 

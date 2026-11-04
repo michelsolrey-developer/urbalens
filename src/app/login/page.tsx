@@ -46,7 +46,7 @@ function LoginForm() {
         {state === "error" && <p className="error" role="alert">No se ha podido enviar: {msg}</p>}
         <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Al entrar aceptas la <a href="/privacidad">política de privacidad</a>. Cada email es de un solo tipo de cuenta. Si ya eres {tipo === "particular" ? "agencia" : "particular"} con este email, usa otro para {tipo === "particular" ? "tu cuenta personal" : "la agencia"}.</p>
       </form>
-      <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>{tipo === "agencia" ? <>¿Te han invitado a una agencia? Abre el enlace de la invitación.</> : <>¿Eres una inmobiliaria? <Link href="/agencias">Conoce la plataforma</Link>.</>}</p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>{tipo === "agencia" ? <>¿Te han invitado a una agencia? Abre el enlace de la invitación.</> : <>¿Eres una inmobiliaria? <Link href="/">Conoce la plataforma</Link>.</>}</p>
     </>
   );
 }
