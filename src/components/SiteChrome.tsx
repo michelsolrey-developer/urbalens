@@ -44,7 +44,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       {/* En la portada la cabecera va sobre la foto, transparente, hasta que se hace scroll. */}
       <header className={`bar${scrolled ? " scrolled" : ""}${COVER.has(path) ? " on-cover" : ""}${COVER.has(path) && !scrolled && !open ? " over" : ""}`}>
         <div className="wrap">
-          <Link className="mark" href={b2c ? "/particulares" : "/"}>Urbalens<span>.</span></Link>
+          <Link className="mark" href="/" aria-label="Urbalens, ir a la página principal">Urbalens<span>.</span></Link>
           <button type="button" className="menu-btn" aria-expanded={open} aria-controls="nav-main" onClick={() => setOpen((v) => !v)}>
             <span className="sr">Menú</span><i /><i />
           </button>
