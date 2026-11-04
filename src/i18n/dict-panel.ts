@@ -76,3 +76,27 @@ export const ACTION_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^(.+) añadido(?:; caduca el (.+))?\.$/, (m) => `${DOC_EN[m[1]] ?? m[1]} added${m[2] ? `; expires on ${m[2]}` : ""}.`],
   [/^Datos guardados\. Quedan (\d+) comprobación\(es\) en rojo\.$/, (m) => `Details saved. ${m[1]} check(s) still red.`],
 ];
+
+/** Roles de contacto, revisiones pendientes y estados de contrato. */
+export const PANEL_MORE: Record<string, string> = {
+  Propietario: "Owner", Comprador: "Buyer", Inquilino: "Tenant", Avalista: "Guarantor", "Administrador de fincas": "Property manager",
+  "Anuncio preparado: revísalo y apruébalo": "Listing ready: review and approve it",
+  "Contrato de arras redactado: revísalo y valídalo": "Deposit contract drafted: review and validate it",
+  "Contrato de alquiler redactado: revísalo y valídalo": "Lease drafted: review and validate it",
+  "Documentación completa recopilada": "All documents collected", "Documentación revisada": "Documents reviewed",
+  "Anuncio preparado y aprobado": "Listing prepared and approved", "Anuncio preparado en castellano, catalán e inglés": "Listing prepared in Spanish, Catalan and English",
+  "Contrato firmado": "Contract signed", "Contrato redactado y validado": "Contract drafted and validated", "Contrato anulado": "Contract cancelled", "Contrato redactado por el agente": "Contract drafted by the agent",
+  "Informe del inmueble generado con fuentes oficiales": "Property report generated from official sources", "Inmueble importado desde el CRM": "Property imported from the CRM",
+  "Trámites ante organismos públicos actualizados": "Procedures with public bodies updated", "Autorización de representación verificada": "Representation authorisation verified", "Autorización de representación en curso": "Representation authorisation in progress",
+  "El archivo está vacío.": "The file is empty.", "El archivo supera el límite de subida del almacén.": "The file exceeds the storage upload limit.", "No se ha podido subir el archivo.": "Couldn't upload the file.", "Algo ha fallado.": "Something went wrong.",
+  borrador: "draft", validado: "validated", firmado: "signed", anulado: "cancelled",
+};
+const pl = (n: string, w: string) => `${n} ${w}${n === "1" ? "" : "s"}`;
+export const PANEL_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^Documentación recopilada: (\d+) documentos? leídos?$/, (m) => `Documents collected: ${pl(m[1], "document")} read`],
+  [/^Multimedia añadida: (.+)$/, (m) => `Media added: ${m[1].replace(/(\d+) fotos?/, (_, n) => pl(n, "photo")).replace(/(\d+) vídeos?/, (_, n) => pl(n, "video")).replace(/(\d+) archivos?/, (_, n) => pl(n, "file"))}`],
+  [/^CRM actualizado: (\d+) cambios?$/, (m) => `CRM updated: ${pl(m[1], "change")}`],
+  [/^«(.+)» es un tipo de archivo que no se puede subir\.$/, (m) => `«${m[1]}» is a file type that can't be uploaded.`],
+  [/^«(.+)» ocupa ([\d.]+) MB: el máximo es (\d+) MB por (vídeo|archivo)\.$/, (m) => `«${m[1]}» is ${m[2]} MB: the maximum is ${m[3]} MB per ${m[4] === "vídeo" ? "video" : "file"}.`],
+  [/^(.+): confirma los datos extraídos$/, (m) => `${DOC_EN[m[1]] ?? m[1]}: confirm the extracted data`],
+];
