@@ -399,9 +399,9 @@ main { overflow-x: clip; }
   background:
     linear-gradient(180deg, rgba(10, 18, 24, .55) 0%, rgba(10, 18, 24, .08) 22%, rgba(10, 18, 24, 0) 45%, rgba(10, 18, 24, .45) 72%, rgba(10, 18, 24, .82) 100%),
     linear-gradient(90deg, rgba(10, 18, 24, .35) 0%, transparent 55%); }
-.lp-cover-in { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px 32px; align-items: end; padding-block: 120px clamp(48px, 9vh, 96px); }
-.lp-cover-h { margin: 0; font-family: var(--f-body); font-weight: 400; font-size: clamp(40px, 3.95vw, 62px); line-height: 1.05; letter-spacing: -.035em; text-wrap: balance; text-shadow: 0 2px 30px rgba(0, 0, 0, .25); }
-.lp-cover-h span { display: block; white-space: nowrap; animation: lp-up .9s cubic-bezier(.2, .7, .2, 1) both; }
+.lp-cover-in { width: 100%; container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 35%); gap: 32px 56px; align-items: end; padding-block: 120px clamp(48px, 9vh, 96px); }
+.lp-cover-h { margin: 0; font-family: var(--f-body); font-weight: 400; font-size: clamp(36px, 5cqi, 64px); line-height: 1.05; letter-spacing: -.035em; text-wrap: balance; text-shadow: 0 2px 30px rgba(0, 0, 0, .25); }
+.lp-cover-h span { display: block; text-wrap: balance; animation: lp-up .9s cubic-bezier(.2, .7, .2, 1) both; }
 .lp-cover-h span + span { animation-delay: .12s; color: rgba(255, 255, 255, .86); }
 .lp-cover-side { display: grid; gap: 18px; max-width: 440px; padding-bottom: 6px; animation: lp-up .9s .28s cubic-bezier(.2, .7, .2, 1) both; }
 .lp-cover-side p { margin: 0; font-size: clamp(16px, 1.35vw, 19px); line-height: 1.5; color: rgba(255, 255, 255, .92); }
@@ -419,9 +419,9 @@ main { overflow-x: clip; }
 @keyframes lp-scroll { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(12px); } }
 @keyframes lp-up { from { opacity: 0; transform: translateY(22px); } }
 #informe { scroll-margin-top: 72px; }
-@media (max-width: 1100px) { .lp-cover-h span { white-space: normal; } .lp-cover-h { font-size: clamp(40px, 5.4vw, 64px); } }
 @media (max-width: 860px) {
   .lp-cover-in { grid-template-columns: 1fr; padding-block: 110px 76px; }
+  .lp-cover-h { font-size: clamp(36px, 10.5cqi, 60px); }
   .lp-cover-img { object-position: center 70%; }
   .lp-cover-down { display: none; }
 }
@@ -430,3 +430,5 @@ main { overflow-x: clip; }
 .ag-cover .lp-cover-img { object-position: center 38%; }
 #plataforma { scroll-margin-top: 72px; }
 @media (max-width: 860px) { .ag-cover .lp-cover-img { object-position: center 45%; } }
+/* En pantallas grandes la portada y su cabecera usan más ancho (alineadas entre sí). */
+.lp-cover .wrap, .bar.on-cover .wrap { max-width: 1360px; }
