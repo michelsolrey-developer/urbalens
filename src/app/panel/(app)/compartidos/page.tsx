@@ -6,15 +6,21 @@ import { PageTitle } from "@/components/panel/AppChrome";
 import { CopyField } from "@/components/panel/CopyField";
 import { revokeShareAction } from "@/app/panel/actions";
 import { headers } from "next/headers";
+import { getLang } from "@/i18n/server";
+import { locale, makeT } from "@/i18n/core";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Informes compartidos", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getLang()) === "en" ? "Shared reports" : "Informes compartidos", robots: { index: false } };
+}
 
 type S = { id: string; token: string; asset_id: string; agent_name: string | null; views: number; revoked_at: string | null; created_at: string; agency_assets: { title: string | null; address: string | null; ref_catastral: string | null } | null };
 
 export default async function SharesPage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const m = await requireMembership("/panel/compartidos");
   const sp = await searchParams;
+  const lang = await getLang();
+  const t = makeT(lang);
   const showRevoked = sp.ver === "todos";
   let q = createAdminClient().from("agency_shares").select("id, token, asset_id, agent_name, views, revoked_at, created_at, agency_assets(title, address, ref_catastral)").eq("agency_id", m.agency.id).order("created_at", { ascending: false }).limit(300);
   if (!showRevoked) q = q.is("revoked_at", null);
@@ -26,24 +32,24 @@ export default async function SharesPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageTitle title="Informes compartidos" sub="Enlaces con tu marca que has enviado a compradores e inquilinos, y cuántas veces se han abierto." actions={<Link className="btn ghost" href={showRevoked ? "/panel/compartidos" : "/panel/compartidos?ver=todos"}>{showRevoked ? "Solo activos" : "Ver también los revocados"}</Link>} />
+      <PageTitle title={t("Informes compartidos", "Shared reports")} sub={t("Enlaces con tu marca que has enviado a compradores e inquilinos, y cuántas veces se han abierto.", "Branded links you have sent to buyers and tenants, and how many times they have been opened.")} actions={<Link className="btn ghost" href={showRevoked ? "/panel/compartidos" : "/panel/compartidos?ver=todos"}>{showRevoked ? t("Solo activos", "Active only") : t("Ver también los revocados", "Also show revoked")}</Link>} />
       {rows.length === 0 ? (
-        <div className="dcard dc-ok"><p>Todavía no has compartido ningún informe. Desde la ficha de un inmueble puedes crear un enlace con tu marca para enviarlo.</p><Link className="btn acc" href="/panel/inmuebles">Ir a la cartera</Link></div>
+        <div className="dcard dc-ok"><p>{t("Todavía no has compartido ningún informe. Desde la ficha de un inmueble puedes crear un enlace con tu marca para enviarlo.", "You haven't shared any report yet. From a property file you can create a branded link to send.")}</p><Link className="btn acc" href="/panel/inmuebles">{t("Ir a la cartera", "Go to portfolio")}</Link></div>
       ) : (
         <>
-          <p className="muted" style={{ margin: "0 0 12px" }}>{rows.filter((r) => !r.revoked_at).length} enlaces activos · {views} visitas en total</p>
+          <p className="muted" style={{ margin: "0 0 12px" }}>{t(`${rows.filter((r) => !r.revoked_at).length} enlaces activos · ${views} visitas en total`, `${rows.filter((r) => !r.revoked_at).length} active links · ${views} views in total`)}</p>
           <div className="tbl-wrap">
             <table className="tbl">
-              <thead><tr><th>Inmueble</th><th>Enlace</th><th>Visitas</th><th>Creado</th><th /></tr></thead>
+              <thead><tr><th>{t("Inmueble", "Property")}</th><th>{t("Enlace", "Link")}</th><th>{t("Visitas", "Views")}</th><th>{t("Creado", "Created")}</th><th /></tr></thead>
               <tbody>{rows.map((r) => {
                 const a = r.agency_assets;
                 return (
                   <tr key={r.id} style={r.revoked_at ? { opacity: 0.55 } : undefined}>
-                    <td><Link className="addr" href={`/panel/inmuebles/${r.asset_id}`}>{a?.title || a?.address || a?.ref_catastral || "Inmueble"}</Link>{r.agent_name && <div className="muted" style={{ fontSize: 12.5 }}>Firmado por {r.agent_name}</div>}</td>
-                    <td style={{ minWidth: 220 }}>{r.revoked_at ? <span className="chip"><i />Revocado</span> : <CopyField value={`${base}/r/${r.token}`} />}</td>
+                    <td><Link className="addr" href={`/panel/inmuebles/${r.asset_id}`}>{a?.title || a?.address || a?.ref_catastral || t("Inmueble", "Property")}</Link>{r.agent_name && <div className="muted" style={{ fontSize: 12.5 }}>{t("Firmado por", "Signed by")} {r.agent_name}</div>}</td>
+                    <td style={{ minWidth: 220 }}>{r.revoked_at ? <span className="chip"><i />{t("Revocado", "Revoked")}</span> : <CopyField value={`${base}/r/${r.token}`} />}</td>
                     <td className="num">{r.views}</td>
-                    <td>{new Date(r.created_at).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Madrid" })}</td>
-                    <td>{!r.revoked_at && <form action={revokeShareAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="asset_id" value={r.asset_id} /><button className="btn ghost sm" type="submit">Revocar</button></form>}</td>
+                    <td>{new Date(r.created_at).toLocaleDateString(locale(lang), { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Madrid" })}</td>
+                    <td>{!r.revoked_at && <form action={revokeShareAction}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="asset_id" value={r.asset_id} /><button className="btn ghost sm" type="submit">{t("Revocar", "Revoke")}</button></form>}</td>
                   </tr>
                 );
               })}</tbody>

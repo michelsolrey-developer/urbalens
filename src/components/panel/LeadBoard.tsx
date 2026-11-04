@@ -1,6 +1,7 @@
 "use client";
 import Link from "@/i18n/Link";
-import { useLRouter as useRouter } from "@/i18n/client";
+import { useLRouter as useRouter, useLang, useT } from "@/i18n/client";
+import { tr } from "@/i18n/dict";
 import { useEffect, useRef, useState } from "react";
 import { moveLeadAction } from "@/app/panel/crm-actions";
 import { LeadDetails } from "./LeadDetails";
@@ -18,8 +19,11 @@ type Drag = { id: string; x: number; y: number; dx: number; dy: number; w: numbe
  * Con el teclado, sobre una tarjeta, ← y → la mueven a la etapa anterior o siguiente.
  * Al soltar en «Perdido» se pide el motivo (opcional).
  */
-export function LeadBoard({ stages, initial }: { stages: [string, string][]; initial: BoardLead[] }) {
+export function LeadBoard({ stages: raw, initial }: { stages: [string, string][]; initial: BoardLead[] }) {
   const router = useRouter();
+  const t = useT();
+  const lang = useLang();
+  const stages: [string, string][] = raw.map(([k, n]) => [k, tr(n, lang)]);
   const [leads, setLeads] = useState(initial);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [lost, setLost] = useState<{ id: string; from: string } | null>(null);
@@ -48,8 +52,8 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
     const fail = (msg: string) => { setLeads((xs) => xs.map((l) => (l.id === id ? prev : l))); setError(msg); };
     try {
       const r = await moveLeadAction(id, to, why);
-      if (r.error) return fail(r.error);
-    } catch { return fail("No se pudo mover la oportunidad. Comprueba la conexión y vuelve a intentarlo."); }
+      if (r.error) return fail(tr(r.error, lang));
+    } catch { return fail(t("No se pudo mover la oportunidad. Comprueba la conexión y vuelve a intentarlo.", "Couldn't move the opportunity. Check your connection and try again.")); }
     router.refresh();
   }
   const requestMove = (id: string, to: string) => {
@@ -109,7 +113,7 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
 
   return (
     <>
-      <p className="crm-hint">Pulsa una tarjeta para abrirla y arrástrala para cambiarla de etapa (en el móvil, desde <span aria-hidden="true">⠿</span>; con el teclado, Intro para abrir y ← → para mover).</p>
+      <p className="crm-hint">{t("Pulsa una tarjeta para abrirla y arrástrala para cambiarla de etapa (en el móvil, desde", "Click a card to open it and drag it to change its stage (on mobile, from")} <span aria-hidden="true">⠿</span>{t("; con el teclado, Intro para abrir y ← → para mover).", "; with the keyboard, Enter to open and ← → to move).")}</p>
       {error && <p className="error" role="alert">{error}</p>}
       <div ref={board} className={`crm-board${drag ? " dragging" : ""}`}>
         {stages.map(([status, label]) => {
@@ -118,7 +122,7 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
             <section key={status} data-col={status} className={`crm-col${drag?.over === status && dragged?.status !== status ? " over" : ""}`} aria-label={`${label}: ${col.length}`}>
               <header><b>{label}</b><span className="badge">{col.length}</span></header>
               {col.map((l) => (
-                <article key={l.id} data-lead={l.id} tabIndex={0} aria-roledescription="tarjeta arrastrable" aria-label={`${l.contact?.name ?? "Oportunidad"}, ${label}. Intro para abrirla; flechas izquierda y derecha para cambiar de etapa.`}
+                <article key={l.id} data-lead={l.id} tabIndex={0} aria-roledescription={t("tarjeta arrastrable", "draggable card")} aria-label={t(`${l.contact?.name ?? "Oportunidad"}, ${label}. Intro para abrirla; flechas izquierda y derecha para cambiar de etapa.`, `${l.contact?.name ?? "Opportunity"}, ${label}. Enter to open it; left and right arrows to change stage.`)}
                   className={`card crm-lead${drag?.id === l.id ? " placeholder" : ""}${landed === l.id ? " landed" : ""}`}
                   onPointerDown={(e) => onDown(e, l.id)} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { start.current = null; setDrag(null); }}
                   onClickCapture={(e) => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false; } }}
@@ -127,7 +131,7 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
                   <LeadCard l={l} />
                 </article>
               ))}
-              {!col.length && <div className="crm-drop">{drag ? "Suelta aquí" : "Sin oportunidades"}</div>}
+              {!col.length && <div className="crm-drop">{drag ? t("Suelta aquí", "Drop here") : t("Sin oportunidades", "No opportunities")}</div>}
             </section>
           );
         })}
@@ -138,9 +142,9 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
       )}
 
       {detail && (
-        <div className="crm-modal" role="dialog" aria-modal="true" aria-label="Oportunidad" onClick={(e) => { if (e.target === e.currentTarget) setDetail(null); }} onKeyDown={(e) => e.key === "Escape" && setDetail(null)}>
+        <div className="crm-modal" role="dialog" aria-modal="true" aria-label={t("Oportunidad", "Opportunity")} onClick={(e) => { if (e.target === e.currentTarget) setDetail(null); }} onKeyDown={(e) => e.key === "Escape" && setDetail(null)}>
           <div className="card crm-modal-box ld-modal">
-            <div className="ld-modal-h"><h2>Oportunidad</h2><button type="button" className="as-link" onClick={() => setDetail(null)} autoFocus>Cerrar</button></div>
+            <div className="ld-modal-h"><h2>{t("Oportunidad", "Opportunity")}</h2><button type="button" className="as-link" onClick={() => setDetail(null)} autoFocus>{t("Cerrar", "Close")}</button></div>
             <LeadDetails id={detail} onStatus={(s) => setLeads((xs) => xs.map((x) => (x.id === detail ? { ...x, status: s } : x)))} />
           </div>
         </div>
@@ -149,10 +153,10 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
       {lost && (
         <div className="crm-modal" role="dialog" aria-modal="true" aria-labelledby="lost-h" onKeyDown={(e) => e.key === "Escape" && setLost(null)}>
           <form className="card crm-modal-box" onSubmit={(e) => { e.preventDefault(); const x = lost; setLost(null); commit(x.id, "perdido", reason.trim() || null); }}>
-            <h2 id="lost-h">Marcar como perdida</h2>
-            <p className="muted" style={{ margin: 0, fontSize: 14 }}>Pasa de «{stageLabel(lost.from)}» a «Perdido». El motivo ayuda a ver en Analítica por qué se pierden oportunidades.</p>
-            <label className="field">Motivo (opcional)<input className="input" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Precio, zona, ha comprado con otra agencia…" maxLength={200} /></label>
-            <div className="auto-actions"><button className="btn acc" type="submit">Marcar como perdida</button><button className="btn ghost" type="button" onClick={() => setLost(null)}>Cancelar</button></div>
+            <h2 id="lost-h">{t("Marcar como perdida", "Mark as lost")}</h2>
+            <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t(`Pasa de «${stageLabel(lost.from)}» a «Perdido». El motivo ayuda a ver en Analítica por qué se pierden oportunidades.`, `Moves from «${stageLabel(lost.from)}» to «Lost». The reason helps Analytics show why opportunities are lost.`)}</p>
+            <label className="field">{t("Motivo (opcional)", "Reason (optional)")}<input className="input" autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("Precio, zona, ha comprado con otra agencia…", "Price, area, bought through another agency…")} maxLength={200} /></label>
+            <div className="auto-actions"><button className="btn acc" type="submit">{t("Marcar como perdida", "Mark as lost")}</button><button className="btn ghost" type="button" onClick={() => setLost(null)}>{t("Cancelar", "Cancel")}</button></div>
           </form>
         </div>
       )}
@@ -161,14 +165,15 @@ export function LeadBoard({ stages, initial }: { stages: [string, string][]; ini
 }
 
 function LeadCard({ l }: { l: BoardLead }) {
+  const t = useT();
   return (
     <>
-      <div className="crm-lead-top"><span className="eyebrow">{l.kindLabel} · {l.source}</span><span className="crm-grip" aria-hidden="true" title="Arrastrar">⠿</span></div>
-      {l.contact ? <Link href={`/panel/contactos/${l.contact.id}`} draggable={false}><b>{l.contact.name}</b></Link> : <b>Sin contacto</b>}
+      <div className="crm-lead-top"><span className="eyebrow">{l.kindLabel} · {l.source}</span><span className="crm-grip" aria-hidden="true" title={t("Arrastrar", "Drag")}>⠿</span></div>
+      {l.contact ? <Link href={`/panel/contactos/${l.contact.id}`} draggable={false}><b>{l.contact.name}</b></Link> : <b>{t("Sin contacto", "No contact")}</b>}
       {l.asset && <Link href={`/panel/inmuebles/${l.asset.id}`} className="muted" style={{ fontSize: 13 }} draggable={false}>{l.asset.label}</Link>}
       {l.meta && <div className="muted" style={{ fontSize: 12.5 }}>{l.meta}</div>}
       {l.needs && <p style={{ margin: 0, fontSize: 13 }}>{l.needs.slice(0, 140)}{l.needs.length > 140 ? "…" : ""}</p>}
-      {l.lostReason && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Motivo: {l.lostReason}</p>}
+      {l.lostReason && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>{t("Motivo", "Reason")}: {l.lostReason}</p>}
     </>
   );
 }
