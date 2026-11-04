@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireMembership } from "@/lib/agency/service";
 import { AppChrome } from "@/components/panel/AppChrome";
 import { agencyAccess } from "@/lib/accounts-core";
+import { getT } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,10 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   ]);
   // Aviso de la prueba gratuita: días que quedan y activos usados, o solo lectura si ha terminado.
   const access = agencyAccess(m.agency);
+  const t = await getT();
   const notice = access.plan !== "prueba" ? null
-    : access.expired ? { level: "red" as const, text: "La prueba gratuita ha terminado: el panel está en solo lectura. Elige un plan para seguir trabajando." }
-    : { level: "info" as const, text: `Prueba gratuita: ${access.daysLeft === 1 ? "queda 1 día" : `quedan ${access.daysLeft} días`} · ${assets} de ${access.assetLimit} inmuebles activos.` };
+    : access.expired ? { level: "red" as const, text: t("La prueba gratuita ha terminado: el panel está en solo lectura. Elige un plan para seguir trabajando.", "The free trial has ended: the dashboard is read-only. Choose a plan to keep working.") }
+    : { level: "info" as const, text: t(`Prueba gratuita: ${access.daysLeft === 1 ? "queda 1 día" : `quedan ${access.daysLeft} días`} · ${assets} de ${access.assetLimit} inmuebles activos.`, `Free trial: ${access.daysLeft === 1 ? "1 day left" : `${access.daysLeft} days left`} · ${assets} of ${access.assetLimit} active properties.`) };
   return (
     <Suspense>
       <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending }} notice={notice}>{children}</AppChrome>

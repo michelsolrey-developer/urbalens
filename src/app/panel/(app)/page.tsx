@@ -5,23 +5,31 @@ import { DOC_LABEL, type Alert, type DocKind } from "@/lib/agency/alerts";
 import { Dashboard, MONTHS_SHORT, type DashboardData } from "@/components/panel/Dashboard";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
 import { overviewAnalytics } from "@/lib/agency/analytics";
+import { getLang } from "@/i18n/server";
+import { locale, type Lang } from "@/i18n/core";
+import { tr } from "@/i18n/dict";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Vista general", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getLang()) === "en" ? "Overview" : "Vista general", robots: { index: false } };
+}
 
 type A = { id: string; title: string | null; address: string | null; ref_catastral: string | null; report_status: string; alert_level: string; alerts: Alert[]; created_at: string; updated_at: string };
 
-function when(iso: string) {
+function when(iso: string, lang: Lang) {
+  const en = lang === "en";
   const d = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (d < 1) return "ahora";
-  if (d < 60) return `hace ${d} min`;
-  if (d < 1440) return `hace ${Math.round(d / 60)} h`;
-  if (d < 2880) return "ayer";
-  return new Date(iso).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: "Europe/Madrid" });
+  if (d < 1) return en ? "just now" : "ahora";
+  if (d < 60) return en ? `${d} min ago` : `hace ${d} min`;
+  if (d < 1440) return en ? `${Math.round(d / 60)} h ago` : `hace ${Math.round(d / 60)} h`;
+  if (d < 2880) return en ? "yesterday" : "ayer";
+  return new Date(iso).toLocaleDateString(locale(lang), { day: "numeric", month: "short", timeZone: "Europe/Madrid" });
 }
 
 export default async function OverviewPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
   const m = await requireMembership("/panel");
+  const lang = await getLang();
+  const en = lang === "en";
   const sp = await searchParams;
   const now = new Date();
   const [yy, mm] = /^\d{4}-\d{2}$/.test(sp.mes ?? "") ? sp.mes!.split("-").map(Number) : [now.getFullYear(), now.getMonth() + 1];
@@ -42,7 +50,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     db.from("agency_documents").select("asset_id").eq("agency_id", m.agency.id).eq("needs_review", true).is("reviewed_at", null),
   ]);
   const list = (assets ?? []) as A[];
-  const name = (a: A) => a.title || a.address || a.ref_catastral || "Inmueble";
+  const name = (a: A) => a.title || a.address || a.ref_catastral || (en ? "Property" : "Inmueble");
   const byId = new Map(list.map((a) => [a.id, a]));
 
   // Tareas: primero lo bloqueante, una por inmueble y como máximo seis.
@@ -53,7 +61,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
       const al = a.alerts.find((x) => x.level === level);
       if (!al || tasks.some((t) => t.assetId === a.id)) continue;
       const kind = al.code.startsWith("falta-") ? "falta" : /^(caduca|caducado)-/.test(al.code) ? "caduca" : al.code.startsWith("informe") ? "informe" : "otro";
-      tasks.push({ assetId: a.id, address: name(a), level, text: al.text.split(". ")[0].replace(/\.$/, ""), kind });
+      tasks.push({ assetId: a.id, address: name(a), level, text: tr(al.text, lang).split(". ")[0].replace(/\.$/, ""), kind });
     }
   }
 
@@ -67,7 +75,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     const day = Number(String(d.expires_at).slice(8, 10));
     const slot = (days[day] ??= { count: 0, items: [] });
     slot.count++;
-    slot.items.push({ href: `/panel/inmuebles/${d.asset_id}`, kind: "caducidad", label: `Caduca ${(DOC_LABEL[d.kind as DocKind] ?? d.kind).toLowerCase()} · ${name(byId.get(d.asset_id)!)}` });
+    slot.items.push({ href: `/panel/inmuebles/${d.asset_id}`, kind: "caducidad", label: `${en ? "Expires:" : "Caduca"} ${(en ? tr(DOC_LABEL[d.kind as DocKind] ?? d.kind, lang) : (DOC_LABEL[d.kind as DocKind] ?? d.kind).toLowerCase())} · ${name(byId.get(d.asset_id)!)}` });
   }
   for (const t of agenda ?? []) {
     const local = new Date(t.due_at as string).toLocaleString("sv-SE", { timeZone: "Europe/Madrid" });
@@ -75,7 +83,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     const slot = (days[dayN] ??= { count: 0, items: [] });
     slot.count++;
     const where = t.asset_id && byId.has(t.asset_id) ? ` · ${name(byId.get(t.asset_id)!)}` : "";
-    slot.items.push({ href: t.asset_id ? `/panel/inmuebles/${t.asset_id}` : t.contact_id ? `/panel/contactos/${t.contact_id}` : "/panel", kind: "agenda", label: `${t.kind === "visita" ? "Visita" : "Tarea"} ${local.slice(11, 16)} · ${t.body.slice(0, 60)}${where}` });
+    slot.items.push({ href: t.asset_id ? `/panel/inmuebles/${t.asset_id}` : t.contact_id ? `/panel/contactos/${t.contact_id}` : "/panel", kind: "agenda", label: `${t.kind === "visita" ? (en ? "Viewing" : "Visita") : (en ? "Task" : "Tarea")} ${local.slice(11, 16)} · ${t.body.slice(0, 60)}${where}` });
   }
 
   // Lo que han preparado los agentes de IA y espera revisión, resumido por inmueble.
@@ -119,13 +127,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     perMonth,
     levels,
     ana: await anaP,
-    recent: list.slice(0, 5).map((a) => ({ id: a.id, address: name(a), status: a.report_status, level: a.alert_level, when: when(a.updated_at) })),
+    recent: list.slice(0, 5).map((a) => ({ id: a.id, address: name(a), status: a.report_status, level: a.alert_level, when: when(a.updated_at, lang) })),
   };
 
   return (
     <>
       <ProcessQueue pending={pending} />
-      <Dashboard d={data} name={(m.email ?? "").split("@")[0]} />
+      <Dashboard d={data} name={(m.email ?? "").split("@")[0]} lang={lang} />
     </>
   );
 }

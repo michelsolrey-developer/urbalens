@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useLRouter as useRouter } from "@/i18n/client";
+import { useLRouter as useRouter, useLang, useT } from "@/i18n/client";
+import { tr } from "@/i18n/dict";
 
 /** Llama al servidor en bucle hasta que no queden informes pendientes y refresca la página. */
 export function ProcessQueue({ pending, auto = true }: { pending: number; auto?: boolean }) {
   const router = useRouter();
+  const t = useT();
+  const lang = useLang();
   const [left, setLeft] = useState(pending);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +26,7 @@ export function ProcessQueue({ pending, auto = true }: { pending: number; auto?:
         if (!json.remaining) break;
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error");
+      setError(e instanceof Error ? tr(e.message, lang) : "Error");
     } finally {
       setRunning(false);
     }
@@ -38,8 +41,8 @@ export function ProcessQueue({ pending, auto = true }: { pending: number; auto?:
   return (
     <div className="card" style={{ padding: 14, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }} aria-live="polite">
       <span className="dot amber" />
-      <span>{running ? `Generando informes… quedan ${left}.` : `${left} informe(s) pendiente(s).`} Cada uno consulta unas 20 fuentes públicas.</span>
-      {!running && <button type="button" className="btn acc" onClick={run}>Generar ahora</button>}
+      <span>{running ? t(`Generando informes… quedan ${left}.`, `Generating reports… ${left} left.`) : t(`${left} informe(s) pendiente(s).`, `${left} report(s) pending.`)} {t("Cada uno consulta unas 20 fuentes públicas.", "Each one checks about 20 public sources.")}</span>
+      {!running && <button type="button" className="btn acc" onClick={run}>{t("Generar ahora", "Generate now")}</button>}
       {error && <span className="error">{error}</span>}
     </div>
   );

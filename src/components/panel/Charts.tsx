@@ -1,6 +1,7 @@
 "use client";
 import Link from "@/i18n/Link";
-import { useLRouter as useRouter } from "@/i18n/client";
+import { useLRouter as useRouter, useLang, useT } from "@/i18n/client";
+import { locale } from "@/i18n/core";
 import { useEffect, useId, useRef, useState } from "react";
 import "./charts.css";
 
@@ -15,7 +16,8 @@ const nice = (max: number) => {
   const n = [1, 2, 2.5, 5, 10].map((k) => k * step).find((s) => max / s <= 5) ?? step * 10;
   return Math.ceil(max / n) * n;
 };
-const fmt = (n: number) => n.toLocaleString("es-ES");
+/** Formato de números en el idioma de la interfaz. */
+function useFmt() { const loc = locale(useLang()); return (n: number) => n.toLocaleString(loc); }
 
 /** Hace visible el gráfico (y arranca sus animaciones) cuando entra en pantalla. */
 function useInView<T extends Element>() {
@@ -44,6 +46,8 @@ const topRounded = (x: number, y: number, w: number, h: number, r = 4) => {
 export function ColumnChart({ rows, series, label, height = 220, unit = "" }: { rows: ColumnRow[]; series: Series[]; label: string; height?: number; unit?: string }) {
   const id = useId().replace(/:/g, "");
   const router = useRouter();
+  const t = useT();
+  const fmt = useFmt();
   const [ref, on] = useInView<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   // Ancho real del contenedor: el texto se queda a su tamaño en lugar de encogerse con el SVG.
@@ -102,8 +106,8 @@ export function ColumnChart({ rows, series, label, height = 220, unit = "" }: { 
         <div className={`ch-tip ${pl + band * hover + band / 2 > W / 2 ? "to-l" : "to-r"}`} style={{ left: pl + band * hover + band / 2 + (pl + band * hover + band / 2 > W / 2 ? -bw / 2 - 10 : bw / 2 + 10), top: Math.max(pt, Math.min(y(totals[hover]), H - pb - 90)) }} role="status">
           <b>{h.label}</b>
           {series.length > 1 ? series.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label}<em>{fmt(h.values[s.key] ?? 0)}</em></span>) : null}
-          <span className="tot">Total<em>{fmt(totals[hover])}{unit}</em></span>
-          {h.href && <small>Pulsa para ver la lista</small>}
+          <span className="tot">{t("Total", "Total")}<em>{fmt(totals[hover])}{unit}</em></span>
+          {h.href && <small>{t("Pulsa para ver la lista", "Click to see the list")}</small>}
         </div>
       )}
       {series.length > 1 && <ul className="ch-legend">{series.map((s) => <li key={s.key}><i style={{ background: s.color }} />{s.label}</li>)}</ul>}
@@ -114,6 +118,7 @@ export function ColumnChart({ rows, series, label, height = 220, unit = "" }: { 
 /** Barras horizontales con valor visible: embudo, motivos de pérdida, trabajo de la IA. */
 export function BarList({ rows, color = "var(--s1)", label, max }: { rows: { key: string; label: string; value: number; note?: string; href?: string }[]; color?: string; label: string; max?: number }) {
   const [ref, on] = useInView<HTMLUListElement>();
+  const fmt = useFmt();
   const top = Math.max(max ?? 0, ...rows.map((r) => r.value), 1);
   return (
     <ul ref={ref} className={`bl${on ? " on" : ""}`} aria-label={label}>
@@ -134,6 +139,7 @@ export function BarList({ rows, color = "var(--s1)", label, max }: { rows: { key
 /** Barra segmentada (partes de un todo) con leyenda y recuento. */
 export function SplitBar({ parts, label }: { parts: { key: string; label: string; value: number; color: string; href?: string }[]; label: string }) {
   const [ref, on] = useInView<HTMLDivElement>();
+  const fmt = useFmt();
   const total = Math.max(1, parts.reduce((s, p) => s + p.value, 0));
   return (
     <div ref={ref} className={`sb${on ? " on" : ""}`}>
@@ -151,6 +157,7 @@ export function SplitBar({ parts, label }: { parts: { key: string; label: string
 /** Número que cuenta hasta su valor al entrar en pantalla. */
 export function CountUp({ value, decimals = 0, suffix = "" }: { value: number; decimals?: number; suffix?: string }) {
   const [ref, on] = useInView<HTMLSpanElement>();
+  const loc = locale(useLang());
   const [n, setN] = useState(value);
   useEffect(() => {
     if (!on) return;
@@ -160,15 +167,16 @@ export function CountUp({ value, decimals = 0, suffix = "" }: { value: number; d
     setN(0); raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [on, value]);
-  return <span ref={ref} className="cu">{n.toLocaleString("es-ES", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</span>;
+  return <span ref={ref} className="cu">{n.toLocaleString(loc, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}{suffix}</span>;
 }
 
 /** Hueco de un gráfico sin datos suficientes: dice cuándo aparecerá. */
 export function ChartEmpty({ have, need, what, action }: { have: number; need: number; what: string; action?: React.ReactNode }) {
+  const t = useT();
   return (
     <div className="ch-empty">
       <div className="ch-ghost" aria-hidden="true">{[38, 62, 45, 80, 56, 70].map((h, i) => <span key={i} style={{ height: `${h}%`, ["--i" as string]: i }} />)}</div>
-      <p>Aparecerá cuando tengas {need} {what}{have > 0 ? ` (llevas ${have})` : ""}.</p>
+      <p>{t(`Aparecerá cuando tengas ${need} ${what}${have > 0 ? ` (llevas ${have})` : ""}.`, `It will appear once you have ${need} ${what}${have > 0 ? ` (you have ${have})` : ""}.`)}</p>
       {action}
       <span className="ch-prog" aria-hidden="true"><i style={{ width: `${Math.min(100, (have / need) * 100)}%` }} /></span>
     </div>

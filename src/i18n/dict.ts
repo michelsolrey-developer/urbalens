@@ -5,6 +5,7 @@
  */
 import type { Lang } from "./core";
 import { CONTENT_EXACT, CONTENT_PATTERNS } from "./dict-content";
+import { PANEL_EXACT } from "./dict-panel";
 
 const EXACT: Record<string, string> = {
   "Esta es una cuenta de agencia. Los informes de particulares se crean con otro email; desde el panel puedes generar los de tu cartera.": "This is an agency account. Reports for individuals need a different email; from the dashboard you can generate the ones for your portfolio.",
@@ -101,7 +102,7 @@ export function trUnit(label: string, lang: Lang): string {
 /** Uso catastral en inglés. */
 export const trUse = (use: string | null | undefined, lang: Lang) => (use && lang === "en" ? USES[use] ?? use : use ?? "");
 
-Object.assign(EXACT, CONTENT_EXACT);
+Object.assign(EXACT, CONTENT_EXACT, PANEL_EXACT);
 PATTERNS.push(...CONTENT_PATTERNS);
 
 /** Traduce un texto generado por el servidor; si no se conoce, lo devuelve igual. */
