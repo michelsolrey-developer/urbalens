@@ -82,8 +82,11 @@ export function DecideMockup() {
 
 /** Escaparate del panel para agencias, con pestañas que rotan solas. */
 export function AgencyShowcase() {
-  const tabs = ["Vista general", "Expediente", "Informe con tu marca"];
+  const tabs = ["Vista general", "Agente de IA", "Oportunidades", "Analítica"];
   const { i, pick } = useAutoTabs(tabs.length);
+  // Sección del menú lateral que se ilumina en cada pestaña (igual que en el panel).
+  const on = ["Vista general", "Asistente", "Oportunidades", "Analítica"][i];
+  const side: [string, string?][] = [["Vista general"], ["Analítica"], ["Asistente", "IA"], ["Inmuebles", "128"], ["Alertas", "7"], ["CRM"], ["Contactos"], ["Oportunidades"], ["Marca e integración"]];
   return (
     <div className="mk mk-wide">
       <div className="mk-tabs" role="tablist" aria-label="Plataforma para inmobiliarias">
@@ -92,33 +95,54 @@ export function AgencyShowcase() {
       <div className="mk-app">
         <aside className="mk-side" aria-hidden="true">
           <b>Finques Gràcia</b>
-          {["Vista general", "Inmuebles", "Importar del CRM", "Compartidos", "Equipo", "Marca"].map((l, k) => <span key={l} className={k === (i === 0 ? 0 : 1) ? "on" : ""}>{l}</span>)}
+          {side.map(([l, badge]) => l === "CRM" ? <em key={l}>CRM</em> : <span key={l} className={l === on ? "on" : ""}>{l}{badge && <i className={badge === "7" ? "red" : badge === "IA" ? "ia" : ""}>{badge}</i>}</span>)}
         </aside>
         <div className="mk-main" role="tabpanel">
           {i === 0 && (
             <div className="mk-fade" key="a">
-              <div className="mk-kpis"><div className="k1"><span>Inmuebles</span><b>128</b></div><div className="k2"><span>Bloqueantes</span><b>7</b></div><div className="k3"><span>Caducan este mes</span><b>12</b></div><div className="k4"><span>Compartidos</span><b>46</b></div></div>
+              <div className="mk-review"><span className="eyebrow">Agentes de IA · pendiente de revisar</span><b>2 anuncios · 1 contrato · 1 documento con datos sensibles</b></div>
+              <div className="mk-kpis"><div className="k1"><span>Expedientes completos</span><b>98 <small>de 128</small></b></div><div className="k2"><span>Bloqueantes</span><b>7</b></div><div className="k3"><span>Caducan en 90 días</span><b>12</b></div><div className="k4"><span>Visitas a informes</span><b>312</b></div></div>
               <div className="mk-grid2">
                 <div className="mk-card"><div className="eyebrow">Pendiente hoy</div>
-                  <div className="mk-line red">Falta cédula · Verdi 34, 3º 1ª</div><div className="mk-line amber">Certificado energético caduca el 12/12 · Mallorca 401</div><div className="mk-line amber">Nota simple de hace 4 meses · Taulat 57</div></div>
-                <div className="mk-card"><div className="eyebrow">Altas por mes</div><svg viewBox="0 0 200 70" className="mk-area"><path d="M0 60 C20 50 30 30 50 40 S80 10 100 20 S140 50 160 30 S190 15 200 25 L200 70 L0 70Z" /><path className="ln" d="M0 60 C20 50 30 30 50 40 S80 10 100 20 S140 50 160 30 S190 15 200 25" /></svg></div>
+                  <div className="mk-line red">Falta cédula · Verdi 34, 3º 1ª</div><div className="mk-line amber">Certificado energético caduca · Mallorca 401</div><div className="mk-line amber">Visita 17:30 · Taulat 57</div></div>
+                <div className="mk-card"><div className="eyebrow">Antigüedad del pipeline</div>
+                  <div className="mk-cols">{[["≤1 sem", 9], ["1–4 sem", 8], ["1–3 m", 11], ["3+ m", 3]].map(([l, v], k) => <div key={l as string} style={{ ["--h" as string]: `${(v as number) * 8}%`, ["--i" as string]: k }}><i /><span>{l}</span></div>)}</div>
+                </div>
               </div>
             </div>
           )}
           {i === 1 && (
-            <div className="mk-fade" key="b">
-              <div className="mk-addr"><b>Carrer de Verdi 34, 3º 1ª</b><span>Venta · 390.000 € · Ref. A-1024</span></div>
-              {[["Certificado energético", "Vigente hasta 2034", "ok"], ["Cédula de habitabilidad", "Falta", "no"], ["Nota simple", "Antigua: pide una nueva", "warn"], ["ITE", "Favorable · 2031", "ok"]].map(([d, s, c]) => (
-                <div key={d} className="mk-doc"><span>{d}</span><span className={`chip ${c}`}><i />{s}</span></div>
-              ))}
+            <div className="mk-fade mk-chat" key="b">
+              <div className="mk-bub u">Hola, soy Julie Pineda (600 111 222). Busco un loft en Poblenou hasta 1.600 €/mes, con terraza si puede ser.</div>
+              <div className="mk-tool"><i />Buscando en los contactos · no existe todavía</div>
+              <div className="mk-bub b">He preparado el registro de la solicitud. Encaja con <u>Carrer del Taulat 57</u>. Revísalo y confírmalo:</div>
+              <div className="mk-prop">
+                <div className="mk-prop-h"><b>Registrar solicitud</b><span className="chip warn"><i />Pendiente de confirmar</span></div>
+                <div className="mk-prop-f"><span>Contacto<b>Julie Pineda · 600 111 222</b></span><span>Oportunidad<b>Alquilar · 1.600 € · Poblenou</b></span><span>Nota<b>WhatsApp: loft con terraza</b></span></div>
+                <div className="mk-prop-a"><span className="mk-btn">Confirmar</span><span className="mk-btn ghost">Descartar</span></div>
+              </div>
             </div>
           )}
           {i === 2 && (
-            <div className="mk-fade mk-brand" key="c">
-              <div className="mk-brandbar"><b>Finques Gràcia</b><span>93 000 00 00 · finquesgracia.cat</span></div>
-              <div className="mk-note"><div className="eyebrow">Comentario de Laura</div>La comunidad aprobó la fachada en 2024 y ya está pagada.</div>
-              <div className="mk-verdict static"><div><b className="r">0</b><span>Rojas</span></div><div><b className="a">3</b><span>Ámbar</span></div><div><b className="g">15</b><span>Verdes</span></div></div>
-              <p className="muted" style={{ fontSize: 12, margin: 0 }}>Datos oficiales verificados: la agencia no puede editarlos.</p>
+            <div className="mk-fade mk-board" key="c">
+              {[["Nuevo", [["Julie Pineda", "Alquilar · 1.600 €"], ["Borja Soler", "Captación · 350.000 €"]]], ["Contacto", [["Marta Vidal", "Comprar · 420.000 €"], ["Jordi Mas", "Alquilar · 1.200 €"]]], ["Visita", [["Pau Ferrer", "Comprar · Taulat 57"]]], ["Oferta", [["Anna Roca", "Comprar · 390.000 €"]]]].map(([col, cards], k) => (
+                <div key={col as string} className="mk-col"><header><b>{col as string}</b><i>{(cards as string[][]).length}</i></header>
+                  {(cards as string[][]).map(([n, d]) => <div key={n} className={`mk-lead${k === 2 ? " drag" : ""}`}><b>{n}</b><span>{d}</span></div>)}
+                </div>
+              ))}
+            </div>
+          )}
+          {i === 3 && (
+            <div className="mk-fade" key="d">
+              <div className="mk-kpis"><div className="k1"><span>Oportunidades</span><b>42</b></div><div className="k4"><span>Tasa de cierre</span><b>32 %</b></div><div className="k3"><span>Altas en cartera</span><b>18</b></div><div className="k1"><span>Ahorro IA</span><b>≈46 h</b></div></div>
+              <div className="mk-grid2">
+                <div className="mk-card"><div className="eyebrow">Embudo</div>
+                  {[["Nuevo", 100], ["Contactado", 70], ["Visita", 38], ["Oferta", 18], ["Ganado", 12]].map(([l, v], k) => <div key={l as string} className="mk-fun" style={{ ["--w" as string]: `${v}%`, ["--i" as string]: k }}><span>{l}</span><i /></div>)}
+                </div>
+                <div className="mk-card"><div className="eyebrow">Nuevos clientes por mes</div>
+                  <div className="mk-cols stack">{[3, 5, 4, 7, 6, 9].map((v, k) => <div key={k} style={{ ["--h" as string]: `${v * 10}%`, ["--i" as string]: k }}><i /><span>{["Jun", "Jul", "Ago", "Sep", "Oct", "Nov"][k]}</span></div>)}</div>
+                </div>
+              </div>
             </div>
           )}
         </div>
