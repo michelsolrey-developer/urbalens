@@ -123,6 +123,7 @@ export const API_EXACT: Record<string, string> = {
   "Se ha alcanzado el máximo de archivos de este enlace. Pide uno nuevo a la inmobiliaria.": "This link has reached its file limit. Ask the agency for a new one.",
   "Sin agencia.": "No agency.", "Solo quien creó el informe puede preguntar sobre él.": "Only the person who created the report can ask about it.",
   "Solo quien creó el informe puede usar el lector de documentos.": "Only the person who created the report can use the document reader.",
+  "No se pudo guardar el orden.": "Couldn't save the order.", "No se pudo borrar el archivo.": "Couldn't delete the file.", "No se ha podido borrar el archivo. Vuelve a intentarlo.": "Couldn't delete the file. Please try again.",
   "Valida primero la referencia catastral de la vivienda.": "Validate the home's cadastral reference first.",
 };
 export const API_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
@@ -149,6 +150,7 @@ export const ACTIVITY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Datos del documento confirmados por (.+)\.$/, (m) => `Document data confirmed by ${m[1] === "la agencia" ? "the agency" : m[1]}.`],
   [/^Justificante de la autorización recibido del propietario: (.+)\.$/, (m) => `Proof of authorisation received from the owner: ${m[1]}.`],
   [/^Leído: (.+?)( \(pendiente de revisar: tiene datos sensibles\))?\.$/, (m) => `Read: ${DOC_EN[m[1]] ?? m[1]}${m[2] ? " (awaiting review: contains sensitive data)" : ""}.`],
+  [/^Archivo borrado: (.+)\.$/, (m) => `File deleted: ${m[1]}.`],
   [/^Vinculado al inmueble como (.+)\.$/, (m) => `Linked to the property as ${ROLE_EN[m[1]] ?? m[1]}.`],
   [/^Estado: (\w+)( · .+)?\.$/, (m) => `Status: ${STAGE_EN[m[1]] ?? m[1]}${m[2] ?? ""}.`],
 ];
