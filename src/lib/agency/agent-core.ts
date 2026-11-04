@@ -120,6 +120,23 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   proponer_nota: "Preparando la nota",
 };
 
+export const TOOL_LABEL_EN: Record<ToolName, string> = {
+  buscar_oportunidades: "Searching opportunities",
+  buscar_contactos: "Searching contacts",
+  ver_contacto: "Opening the contact record",
+  buscar_inmuebles: "Searching the portfolio",
+  ver_inmueble: "Opening the property file",
+  buscar_actividad: "Searching notes and messages",
+  agenda: "Checking the schedule",
+  analitica: "Calculating analytics",
+  consultar_vivienda: "Looking up the building in the Cadastre",
+  proponer_contacto: "Preparing the contact",
+  proponer_oportunidad: "Preparing the opportunity",
+  registrar_solicitud: "Preparing the enquiry record",
+  mover_oportunidad: "Preparing the stage change",
+  proponer_nota: "Preparing the note",
+};
+
 /* ------------------------------ Acciones propuestas ------------------------------ */
 
 export type ActionStatus = "pendiente" | "hecha" | "descartada" | "error";
@@ -135,6 +152,13 @@ export const ACTION_TITLE: Record<ActionType, string> = {
   registrar_solicitud: "Registrar solicitud",
   mover_oportunidad: "Cambiar de etapa",
   proponer_nota: "Guardar en la actividad",
+};
+export const ACTION_TITLE_EN: Record<ActionType, string> = {
+  proponer_contacto: "Create contact",
+  proponer_oportunidad: "Create opportunity",
+  registrar_solicitud: "Log enquiry",
+  mover_oportunidad: "Change stage",
+  proponer_nota: "Save to activity",
 };
 
 /** Lo que se le devuelve al modelo al preparar una propuesta: no está hecha hasta que la persona confirme. */
@@ -198,6 +222,13 @@ export const AGENT_STARTERS = [
   "Resúmeme la analítica de los últimos 6 meses",
   "¿Qué tengo en la agenda esta semana?",
   "Registra esta solicitud: …",
+];
+export const AGENT_STARTERS_EN = [
+  "Which opportunities have been stuck for over a month?",
+  "Who is looking for something near the beach?",
+  "Summarise the analytics for the last 6 months",
+  "What's on my schedule this week?",
+  "Log this enquiry: …",
 ];
 
 /* ------------------------------ Herramientas para el modelo ------------------------------ */

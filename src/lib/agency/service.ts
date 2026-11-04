@@ -1,7 +1,7 @@
+import { lredirect } from "@/i18n/server";
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { cache } from "react";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createReport, friendlyError } from "@/lib/report/build";
@@ -38,11 +38,11 @@ export const getMembership = cache(async function getMembership(userId: string, 
 /** Para páginas del panel: sin sesión → login; sin agencia → alta. */
 export async function requireMembership(next = "/panel"): Promise<Membership> {
   const user = await currentUser();
-  if (!user) redirect(`/login?tipo=agencia&next=${encodeURIComponent(next)}`);
+  if (!user) return lredirect(`/login?tipo=agencia&next=${encodeURIComponent(next)}`);
   // La plataforma de gestión es solo para cuentas de agencia.
-  if ((await getAccountType(user.id)) === "particular") redirect("/cuenta?aviso=particular");
+  if ((await getAccountType(user.id)) === "particular") return lredirect("/cuenta?aviso=particular");
   const m = await getMembership(user.id, user.email ?? null);
-  if (!m) redirect("/panel/alta");
+  if (!m) return lredirect("/panel/alta");
   return m;
 }
 

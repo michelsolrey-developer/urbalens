@@ -1,7 +1,9 @@
 "use client";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import Link from "next/link";
+import Link from "@/i18n/Link";
+import { useLang, useT } from "@/i18n/client";
+import { tr } from "@/i18n/dict";
 import {
   addAssetAction, addDocumentAction, createAgencyAction, createApiKeyAction, importAction, inviteAction, previewImportAction, shareAction, updateAgencyAction,
   type ActionState,
@@ -15,8 +17,9 @@ export function Submit({ children, pending: label }: { children: React.ReactNode
 }
 
 export function Msg({ s }: { s: ActionState }) {
-  if (s.error) return <p className="error" role="alert">{s.error}</p>;
-  if (s.message) return <p className="ok-msg" role="status">{s.message}</p>;
+  const lang = useLang();
+  if (s.error) return <p className="error" role="alert">{tr(s.error, lang)}</p>;
+  if (s.message) return <p className="ok-msg" role="status">{tr(s.message, lang)}</p>;
   return null;
 }
 
@@ -25,25 +28,26 @@ export function Msg({ s }: { s: ActionState }) {
 type AgencyDefaults = { name?: string; brand_color?: string; logo_url?: string | null; website?: string | null; contact_email?: string | null; contact_phone?: string | null };
 
 export function AgencyForm({ mode, defaults = {} }: { mode: "alta" | "ajustes"; defaults?: AgencyDefaults }) {
+  const t = useT();
   const [s, action] = useActionState(mode === "alta" ? createAgencyAction : updateAgencyAction, {});
   const [color, setColor] = useState(defaults.brand_color ?? "#0F5B57");
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
       <div className="form-grid">
-        <label className="field">Nombre de la agencia<input className="input" name="name" required defaultValue={defaults.name ?? ""} placeholder="Finques Gràcia" /></label>
-        <label className="field">Color de marca
+        <label className="field">{t("Nombre de la agencia", "Agency name")}<input className="input" name="name" required defaultValue={defaults.name ?? ""} placeholder="Finques Gràcia" /></label>
+        <label className="field">{t("Color de marca", "Brand colour")}
           <span style={{ display: "flex", gap: 8 }}>
-            <input type="color" aria-label="Elegir color" value={color} onChange={(e) => setColor(e.target.value)} style={{ width: 44, height: 42, border: "1px solid var(--line)", borderRadius: 10, background: "var(--surface)" }} />
+            <input type="color" aria-label={t("Elegir color", "Choose colour")} value={color} onChange={(e) => setColor(e.target.value)} style={{ width: 44, height: 42, border: "1px solid var(--line)", borderRadius: 10, background: "var(--surface)" }} />
             <input className="input" name="brand_color" value={color} onChange={(e) => setColor(e.target.value)} pattern="#[0-9a-fA-F]{6}" style={{ flex: 1 }} />
           </span>
         </label>
-        <label className="field">URL del logotipo<input className="input" name="logo_url" type="url" defaultValue={defaults.logo_url ?? ""} placeholder="https://tuagencia.com/logo.png" /></label>
-        <label className="field">Web<input className="input" name="website" type="url" defaultValue={defaults.website ?? ""} placeholder="https://tuagencia.com" /></label>
-        <label className="field">Email de contacto<input className="input" name="contact_email" type="email" defaultValue={defaults.contact_email ?? ""} /></label>
-        <label className="field">Teléfono<input className="input" name="contact_phone" defaultValue={defaults.contact_phone ?? ""} /></label>
+        <label className="field">{t("URL del logotipo", "Logo URL")}<input className="input" name="logo_url" type="url" defaultValue={defaults.logo_url ?? ""} placeholder="https://tuagencia.com/logo.png" /></label>
+        <label className="field">{t("Web", "Website")}<input className="input" name="website" type="url" defaultValue={defaults.website ?? ""} placeholder="https://tuagencia.com" /></label>
+        <label className="field">{t("Email de contacto", "Contact email")}<input className="input" name="contact_email" type="email" defaultValue={defaults.contact_email ?? ""} /></label>
+        <label className="field">{t("Teléfono", "Phone")}<input className="input" name="contact_phone" defaultValue={defaults.contact_phone ?? ""} /></label>
       </div>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>El nombre, el logotipo, el color y el contacto aparecen en los informes que compartes con tus clientes.</p>
-      <div><Submit pending="Guardando…">{mode === "alta" ? "Crear agencia" : "Guardar marca"}</Submit></div>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("El nombre, el logotipo, el color y el contacto aparecen en los informes que compartes con tus clientes.", "Your name, logo, colour and contact details appear on the reports you share with your clients.")}</p>
+      <div><Submit pending={t("Guardando…", "Saving…")}>{mode === "alta" ? t("Crear agencia", "Create agency") : t("Guardar marca", "Save branding")}</Submit></div>
       <Msg s={s} />
     </form>
   );
@@ -52,31 +56,35 @@ export function AgencyForm({ mode, defaults = {} }: { mode: "alta" | "ajustes"; 
 /* ------------------------------ Cartera ------------------------------ */
 
 export function AssetForm() {
+  const t = useT();
   const [s, action] = useActionState(addAssetAction, {});
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
-      <label className="field">Dirección o referencia catastral<input className="input" name="query" required placeholder="Carrer de Verdi 34, Barcelona · o 0427610DF3802G" /></label>
+      <label className="field">{t("Dirección o referencia catastral", "Address or cadastral reference")}<input className="input" name="query" required placeholder={t("Carrer de Verdi 34, Barcelona · o 0427610DF3802G", "Carrer de Verdi 34, Barcelona · or 0427610DF3802G")} /></label>
       <div className="form-grid">
-        <label className="field">Planta<input className="input" name="floor" placeholder="3 · PR · BJ" /></label>
-        <label className="field">Puerta<input className="input" name="door" placeholder="1" /></label>
-        <label className="field">Operación
-          <select className="input" name="operation" defaultValue="venta"><option value="venta">Venta</option><option value="alquiler">Alquiler</option><option value="alquiler_temporada">Alquiler de temporada</option></select>
+        <label className="field">{t("Planta", "Floor")}<input className="input" name="floor" placeholder="3 · PR · BJ" /></label>
+        <label className="field">{t("Puerta", "Door")}<input className="input" name="door" placeholder="1" /></label>
+        <label className="field">{t("Operación", "Transaction")}
+          <select className="input" name="operation" defaultValue="venta"><option value="venta">{t("Venta", "Sale")}</option><option value="alquiler">{t("Alquiler", "Rental")}</option><option value="alquiler_temporada">{t("Alquiler de temporada", "Seasonal rental")}</option></select>
         </label>
-        <label className="field">Precio (€ o €/mes)<input className="input" name="price" inputMode="decimal" /></label>
-        <label className="field">Superficie anunciada (m²)<input className="input" name="m2" inputMode="decimal" /></label>
-        <label className="field">Referencia en tu CRM<input className="input" name="external_ref" placeholder="A-1024" /></label>
+        <label className="field">{t("Precio (€ o €/mes)", "Price (€ or €/month)")}<input className="input" name="price" inputMode="decimal" /></label>
+        <label className="field">{t("Superficie anunciada (m²)", "Advertised area (m²)")}<input className="input" name="m2" inputMode="decimal" /></label>
+        <label className="field">{t("Referencia en tu CRM", "Reference in your CRM")}<input className="input" name="external_ref" placeholder="A-1024" /></label>
       </div>
-      <label className="field">Título interno (opcional)<input className="input" name="title" placeholder="Ático con terraza en Gràcia" /></label>
-      <div><Submit pending="Añadiendo…">Añadir y generar informe</Submit></div>
+      <label className="field">{t("Título interno (opcional)", "Internal title (optional)")}<input className="input" name="title" placeholder={t("Ático con terraza en Gràcia", "Penthouse with terrace in Gràcia")} /></label>
+      <div><Submit pending={t("Añadiendo…", "Adding…")}>{t("Añadir y generar informe", "Add and generate report")}</Submit></div>
       <Msg s={s} />
     </form>
   );
 }
 
 type Preview = { columns: Record<string, string>; total: number; valid: number; sample: Record<string, unknown>[]; csv: string };
+const COL_EN: Record<string, string> = { external_ref: "CRM ref.", address: "Address", ref_catastral: "Cadastral ref.", floor: "Floor", door: "Door", operation: "Transaction", price: "Price", m2: "m²", title: "Title" };
 const COL_LABEL: Record<string, string> = { external_ref: "Ref. CRM", address: "Dirección", ref_catastral: "Ref. catastral", floor: "Planta", door: "Puerta", operation: "Operación", price: "Precio", m2: "m²", title: "Título" };
 
 export function ImportForm() {
+  const t = useT();
+  const lang = useLang();
   const [prev, previewAction] = useActionState(previewImportAction, {});
   const [res, importRun] = useActionState(importAction, {});
   const [csv, setCsv] = useState("");
@@ -97,7 +105,7 @@ export function ImportForm() {
       <div className="stack">
         <Msg s={res} />
         <ProcessQueue pending={Number(res.data?.imported ?? 0)} />
-        <p><Link href="/panel/inmuebles">Ver la cartera</Link></p>
+        <p><Link href="/panel/inmuebles">{t("Ver la cartera", "View portfolio")}</Link></p>
       </div>
     );
   }
@@ -105,20 +113,20 @@ export function ImportForm() {
   return (
     <div className="stack">
       <form action={previewAction} className="card stack" style={{ padding: 18 }}>
-        <label className="field">Archivo CSV exportado del CRM<input type="file" accept=".csv,.txt,text/csv" onChange={onFile} /></label>
-        <label className="field">O pega aquí las filas (con cabecera)<textarea className="input" name="csv" value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"Referencia;Dirección;Planta;Puerta;Operación;Precio;m2\nA-101;Carrer de Verdi 34;3;1;Venta;390000;75"} /></label>
-        <div><Submit pending="Leyendo…">Revisar columnas</Submit></div>
+        <label className="field">{t("Archivo CSV exportado del CRM", "CSV file exported from the CRM")}<input type="file" accept=".csv,.txt,text/csv" onChange={onFile} /></label>
+        <label className="field">{t("O pega aquí las filas (con cabecera)", "Or paste the rows here (with header)")}<textarea className="input" name="csv" value={csv} onChange={(e) => setCsv(e.target.value)} placeholder={"Referencia;Dirección;Planta;Puerta;Operación;Precio;m2\nA-101;Carrer de Verdi 34;3;1;Venta;390000;75"} /></label>
+        <div><Submit pending={t("Leyendo…", "Reading…")}>{t("Revisar columnas", "Check columns")}</Submit></div>
         <Msg s={prev} />
       </form>
       {p && (
         <form action={importRun} className="card stack" style={{ padding: 18 }}>
           <input type="hidden" name="csv" value={p.csv} />
-          <div><b>{p.valid}</b> de {p.total} filas tienen dirección o referencia catastral.</div>
-          <div className="srcs">{Object.entries(p.columns).map(([k, v]) => <span key={k} className="chip ok"><i />{COL_LABEL[k] ?? k} ← «{v}»</span>)}</div>
-          <div className="tbl-wrap"><table className="tbl"><thead><tr>{Object.keys(p.columns).map((k) => <th key={k}>{COL_LABEL[k] ?? k}</th>)}</tr></thead>
+          <div><b>{p.valid}</b> {t(`de ${p.total} filas tienen dirección o referencia catastral.`, `of ${p.total} rows have an address or cadastral reference.`)}</div>
+          <div className="srcs">{Object.entries(p.columns).map(([k, v]) => <span key={k} className="chip ok"><i />{(lang === "en" ? COL_EN[k] : COL_LABEL[k]) ?? k} ← «{v}»</span>)}</div>
+          <div className="tbl-wrap"><table className="tbl"><thead><tr>{Object.keys(p.columns).map((k) => <th key={k}>{(lang === "en" ? COL_EN[k] : COL_LABEL[k]) ?? k}</th>)}</tr></thead>
             <tbody>{p.sample.map((r, i) => <tr key={i}>{Object.keys(p.columns).map((k) => <td key={k}>{String(r[k] ?? "")}</td>)}</tr>)}</tbody></table></div>
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>Si una referencia del CRM ya existe, se actualiza en lugar de duplicarse.</p>
-          <div><Submit pending="Importando…">Importar {p.valid} inmuebles</Submit></div>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Si una referencia del CRM ya existe, se actualiza en lugar de duplicarse.", "If a CRM reference already exists, it is updated instead of duplicated.")}</p>
+          <div><Submit pending={t("Importando…", "Importing…")}>{t(`Importar ${p.valid} inmuebles`, `Import ${p.valid} properties`)}</Submit></div>
           <Msg s={res} />
         </form>
       )}
@@ -134,27 +142,30 @@ const DOC_OPTIONS: [string, string][] = [
 ];
 
 export function DocumentForm({ assetId, initialKind }: { assetId: string; initialKind?: string }) {
+  const lang = useLang();
+  const t = useT();
   const [s, action] = useActionState(addDocumentAction, {});
   return (
     <form action={action} className="stack" style={{ gap: 10 }}>
       <input type="hidden" name="asset_id" value={assetId} />
-      <label className="field">Documento<select className="input" name="kind" defaultValue={initialKind ?? "cee"}>{DOC_OPTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-      <label className="field">Texto del documento<textarea className="input txt" name="text" required rows={6} placeholder="Pega el texto del PDF…" /></label>
-      <div><Submit pending="Leyendo con IA…">Añadir al expediente</Submit></div>
+      <label className="field">{t("Documento", "Document")}<select className="input" name="kind" defaultValue={initialKind ?? "cee"}>{DOC_OPTIONS.map(([k, l]) => <option key={k} value={k}>{tr(l, lang)}</option>)}</select></label>
+      <label className="field">{t("Texto del documento", "Document text")}<textarea className="input txt" name="text" required rows={6} placeholder={t("Pega el texto del PDF…", "Paste the PDF text…")} /></label>
+      <div><Submit pending={t("Leyendo con IA…", "Reading with AI…")}>{t("Añadir al expediente", "Add to file")}</Submit></div>
       <Msg s={s} />
           </form>
   );
 }
 
 export function ShareForm({ assetId, defaultAgent }: { assetId: string; defaultAgent: string }) {
+  const t = useT();
   const [s, action] = useActionState(shareAction, {});
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
       <input type="hidden" name="asset_id" value={assetId} />
-      <label className="field">Firma del agente<input className="input" name="agent_name" defaultValue={defaultAgent} /></label>
-      <label className="field">Comentario para el cliente (opcional)<textarea className="input" name="comment" style={{ minHeight: 110, fontFamily: "var(--f-body)" }} placeholder="La comunidad aprobó la rehabilitación de fachada en 2024; ya está pagada." /></label>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>Los datos verificados no se pueden editar. Tu comentario aparece aparte y firmado.</p>
-      <div><Submit pending="Creando…">Crear enlace con mi marca</Submit></div>
+      <label className="field">{t("Firma del agente", "Agent signature")}<input className="input" name="agent_name" defaultValue={defaultAgent} /></label>
+      <label className="field">{t("Comentario para el cliente (opcional)", "Comment for the client (optional)")}<textarea className="input" name="comment" style={{ minHeight: 110, fontFamily: "var(--f-body)" }} placeholder={t("La comunidad aprobó la rehabilitación de fachada en 2024; ya está pagada.", "The owners' association approved the facade renovation in 2024; it's already paid.")} /></label>
+      <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Los datos verificados no se pueden editar. Tu comentario aparece aparte y firmado.", "Verified data can't be edited. Your comment appears separately and signed.")}</p>
+      <div><Submit pending={t("Creando…", "Creating…")}>{t("Crear enlace con mi marca", "Create branded link")}</Submit></div>
       <Msg s={s} />
       {typeof s.data?.url === "string" && <CopyField value={s.data.url} />}
     </form>
@@ -164,14 +175,15 @@ export function ShareForm({ assetId, defaultAgent }: { assetId: string; defaultA
 /* ------------------------------ Equipo y API ------------------------------ */
 
 export function InviteForm() {
+  const t = useT();
   const [s, action] = useActionState(inviteAction, {});
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
       <div className="form-grid">
-        <label className="field">Email del agente<input className="input" name="email" type="email" required /></label>
-        <label className="field">Rol<select className="input" name="role" defaultValue="agent"><option value="agent">Agente</option><option value="admin">Administrador</option></select></label>
+        <label className="field">{t("Email del agente", "Agent email")}<input className="input" name="email" type="email" required /></label>
+        <label className="field">{t("Rol", "Role")}<select className="input" name="role" defaultValue="agent"><option value="agent">{t("Agente", "Agent")}</option><option value="admin">{t("Administrador", "Admin")}</option></select></label>
       </div>
-      <div><Submit pending="Creando…">Crear invitación</Submit></div>
+      <div><Submit pending={t("Creando…", "Creating…")}>{t("Crear invitación", "Create invitation")}</Submit></div>
       <Msg s={s} />
       {typeof s.data?.link === "string" && <CopyField value={s.data.link} />}
     </form>
@@ -179,13 +191,14 @@ export function InviteForm() {
 }
 
 export function ApiKeyForm() {
+  const t = useT();
   const [s, action] = useActionState(createApiKeyAction, {});
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
-      <label className="field">Nombre de la integración<input className="input" name="name" placeholder="Inmovilla, Witei, Mobilia…" /></label>
-      <div><Submit pending="Creando…">Crear clave de API</Submit></div>
+      <label className="field">{t("Nombre de la integración", "Integration name")}<input className="input" name="name" placeholder="Inmovilla, Witei, Mobilia…" /></label>
+      <div><Submit pending={t("Creando…", "Creating…")}>{t("Crear clave de API", "Create API key")}</Submit></div>
       <Msg s={s} />
-      {typeof s.data?.key === "string" && (<><p className="ok-msg" style={{ margin: 0 }}>Copia la clave ahora: no se volverá a mostrar.</p><CopyField value={s.data.key} /></>)}
+      {typeof s.data?.key === "string" && (<><p className="ok-msg" style={{ margin: 0 }}>{t("Copia la clave ahora: no se volverá a mostrar.", "Copy the key now: it won't be shown again.")}</p><CopyField value={s.data.key} /></>)}
     </form>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useLang } from "@/i18n/client";
+import { locale } from "@/i18n/core";
 
 /**
  * Activa las animaciones de entrada: todo elemento con [data-reveal] recibe la clase «in» al entrar en pantalla.
@@ -21,6 +23,7 @@ export function RevealObserver() {
 
 /** Cifra que cuenta desde 0 al entrar en pantalla. */
 export function CountUp({ value, suffix = "" }: { value: number; suffix?: string }) {
+  const lang = useLang();
   const ref = useRef<HTMLSpanElement>(null);
   const [n, setN] = useState(value);
   useEffect(() => {
@@ -41,7 +44,7 @@ export function CountUp({ value, suffix = "" }: { value: number; suffix?: string
     io.observe(el);
     return () => io.disconnect();
   }, [value]);
-  return <span ref={ref} className="num">{n.toLocaleString("es-ES")}{suffix}</span>;
+  return <span ref={ref} className="num">{n.toLocaleString(locale(lang))}{suffix}</span>;
 }
 
 /** Pestañas que rotan solas cada pocos segundos hasta que el usuario elige una. */

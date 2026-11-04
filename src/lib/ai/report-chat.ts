@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
 import { buildContext, type ChatMessage } from "@/lib/agency/assistant-core";
 import type { ReportSections, ReportSummary } from "@/lib/report/types";
+import { answerIn } from "./lang";
+import type { Lang } from "@/i18n/core";
 
 /** Expediente compacto del informe para el modelo. */
 export async function reportContext(reportId: string): Promise<string> {
@@ -20,7 +22,7 @@ export async function reportContext(reportId: string): Promise<string> {
  * así que las preguntas siguientes de la misma conversación cuestan poco. Al terminar llama a onDone
  * con el texto completo para guardarlo.
  */
-export async function streamReportAnswer(opts: { reportId: string; system: string; history: ChatMessage[]; question: string; onDone: (text: string) => Promise<void> }): Promise<ReadableStream<Uint8Array>> {
+export async function streamReportAnswer(opts: { reportId: string; system: string; history: ChatMessage[]; question: string; onDone: (text: string) => Promise<void>; lang?: Lang }): Promise<ReadableStream<Uint8Array>> {
   const context = await reportContext(opts.reportId);
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     ...opts.history.slice(-20).map((h) => ({ role: h.role, content: h.text })),
@@ -34,7 +36,7 @@ export async function streamReportAnswer(opts: { reportId: string; system: strin
     fallbacks: "default",
     output_config: { effort: "medium" },
     system: [
-      { type: "text", text: opts.system },
+      { type: "text", text: opts.system + answerIn(opts.lang ?? "es") },
       { type: "text", text: `<expediente>\n${context}\n</expediente>`, cache_control: { type: "ephemeral" } },
     ],
     messages,

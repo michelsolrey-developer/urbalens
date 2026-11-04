@@ -4,14 +4,20 @@ import { canManage, requireMembership } from "@/lib/agency/service";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { InviteForm } from "@/components/panel/Forms";
 import { removeMemberAction } from "@/app/panel/actions";
+import { getLang } from "@/i18n/server";
+import { locale, makeT } from "@/i18n/core";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Equipo", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getLang()) === "en" ? "Team" : "Equipo", robots: { index: false } };
+}
 
-const ROLE: Record<string, string> = { owner: "Propietario", admin: "Administrador", agent: "Agente" };
+const ROLE: Record<string, [string, string]> = { owner: ["Propietario", "Owner"], admin: ["Administrador", "Admin"], agent: ["Agente", "Agent"] };
 
 export default async function TeamPage() {
   const m = await requireMembership("/panel/equipo");
+  const lang = await getLang();
+  const t = makeT(lang);
   const db = createAdminClient();
   const [{ data: members }, { data: invites }] = await Promise.all([
     db.from("agency_members").select("user_id, role, created_at").eq("agency_id", m.agency.id).order("created_at"),
@@ -25,24 +31,24 @@ export default async function TeamPage() {
     <PanelShell m={m} current="/panel/equipo">
       <div className="two">
         <section className="stack">
-          <h2 style={{ margin: 0 }}>Miembros</h2>
+          <h2 style={{ margin: 0 }}>{t("Miembros", "Members")}</h2>
           <ul className="doclist">{people.map((p) => (
             <li key={p.user_id}>
-              <div><b>{p.email}</b>{p.user_id === m.userId && <span className="muted"> · tú</span>}<div className="muted" style={{ fontSize: 13 }}>{ROLE[p.role]} · desde {new Date(p.created_at).toLocaleDateString("es-ES")}</div></div>
+              <div><b>{p.email}</b>{p.user_id === m.userId && <span className="muted"> · {t("tú", "you")}</span>}<div className="muted" style={{ fontSize: 13 }}>{t(...(ROLE[p.role] ?? [p.role, p.role]))} · {t("desde", "since")} {new Date(p.created_at).toLocaleDateString(locale(lang))}</div></div>
               {canManage(m) && p.role !== "owner" && p.user_id !== m.userId && (
-                <form action={removeMemberAction}><input type="hidden" name="user_id" value={p.user_id} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>Quitar</button></form>
+                <form action={removeMemberAction}><input type="hidden" name="user_id" value={p.user_id} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>{t("Quitar", "Remove")}</button></form>
               )}
             </li>
           ))}</ul>
           {!!invites?.length && (<>
-            <h3 style={{ margin: "8px 0 0" }}>Invitaciones pendientes</h3>
-            <ul className="doclist">{invites.map((i) => <li key={i.email + i.created_at}><div><b>{i.email}</b><div className="muted" style={{ fontSize: 13 }}>{ROLE[i.role]} · {new Date(i.created_at).toLocaleDateString("es-ES")}</div></div></li>)}</ul>
+            <h3 style={{ margin: "8px 0 0" }}>{t("Invitaciones pendientes", "Pending invitations")}</h3>
+            <ul className="doclist">{invites.map((i) => <li key={i.email + i.created_at}><div><b>{i.email}</b><div className="muted" style={{ fontSize: 13 }}>{t(...(ROLE[i.role] ?? [i.role, i.role]))} · {new Date(i.created_at).toLocaleDateString(locale(lang))}</div></div></li>)}</ul>
           </>)}
         </section>
         <section className="stack">
-          <h2 style={{ margin: 0 }}>Invitar a un agente</h2>
-          {canManage(m) ? <InviteForm /> : <p className="muted">Pide a un administrador que te invite.</p>}
-          <p className="muted" style={{ fontSize: 13, margin: 0 }}>Envía el enlace por email o WhatsApp. El agente entra con ese mismo email y queda unido a la agencia.</p>
+          <h2 style={{ margin: 0 }}>{t("Invitar a un agente", "Invite an agent")}</h2>
+          {canManage(m) ? <InviteForm /> : <p className="muted">{t("Pide a un administrador que te invite.", "Ask an admin to invite you.")}</p>}
+          <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t("Envía el enlace por email o WhatsApp. El agente entra con ese mismo email y queda unido a la agencia.", "Send the link by email or WhatsApp. The agent logs in with that same email and joins the agency.")}</p>
         </section>
       </div>
     </PanelShell>

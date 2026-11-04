@@ -1,6 +1,9 @@
 "use client";
-import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import Link from "@/i18n/Link";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { usePath, useT } from "@/i18n/client";
+import { LangSwitch } from "@/components/LangSwitch";
 import { useEffect, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
 import { IcAlert, IcBrush, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcShare, IcUpload, IcUsers } from "./Icons";
@@ -13,40 +16,41 @@ type Props = {
   children: React.ReactNode;
 };
 
-const ROLE: Record<string, string> = { owner: "Propietario", admin: "Administrador", agent: "Agente" };
 
 /** Armazón del panel: barra lateral fija (desplegable en móvil) y barra superior con buscador. */
 export function AppChrome({ agency, user, counts, notice, children }: Props) {
-  const path = usePathname();
+  const t = useT();
+  const ROLE: Record<string, string> = { owner: t("Propietario", "Owner"), admin: t("Administrador", "Admin"), agent: t("Agente", "Agent") };
+  const path = usePath();
   const sp = useSearchParams();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path, sp]);
 
   const nivel = sp.get("nivel");
   const main: [string, string, React.FC<{ size?: number }>, boolean, React.ReactNode?][] = [
-    ["/panel", "Vista general", IcGrid, path === "/panel"],
-    ["/panel/analitica", "Analítica", IcChart, path === "/panel/analitica"],
-    ["/panel/asistente", "Asistente", IcChat, path === "/panel/asistente", <span className="badge new">IA</span>],
-    ["/panel/inmuebles", "Inmuebles", IcHome, path === "/panel/inmuebles" && !nivel, counts.assets ? <span className="badge">{counts.assets}</span> : null],
-    ["/panel/inmuebles?nivel=red", "Alertas", IcAlert, path === "/panel/inmuebles" && nivel === "red", counts.red ? <span className="badge red">{counts.red}</span> : null],
-    ["/panel/inmuebles/nuevo", "Añadir inmueble", IcPlus, path === "/panel/inmuebles/nuevo"],
-    ["/panel/importar", "Importar del CRM", IcUpload, path === "/panel/importar", counts.pending ? <span className="badge warn">{counts.pending}</span> : null],
-    ["/panel/compartidos", "Informes compartidos", IcShare, path === "/panel/compartidos"],
+    ["/panel", t("Vista general", "Overview"), IcGrid, path === "/panel"],
+    ["/panel/analitica", t("Analítica", "Analytics"), IcChart, path === "/panel/analitica"],
+    ["/panel/asistente", t("Asistente", "Assistant"), IcChat, path === "/panel/asistente", <span className="badge new">{t("IA", "AI")}</span>],
+    ["/panel/inmuebles", t("Inmuebles", "Properties"), IcHome, path === "/panel/inmuebles" && !nivel, counts.assets ? <span className="badge">{counts.assets}</span> : null],
+    ["/panel/inmuebles?nivel=red", t("Alertas", "Alerts"), IcAlert, path === "/panel/inmuebles" && nivel === "red", counts.red ? <span className="badge red">{counts.red}</span> : null],
+    ["/panel/inmuebles/nuevo", t("Añadir inmueble", "Add property"), IcPlus, path === "/panel/inmuebles/nuevo"],
+    ["/panel/importar", t("Importar del CRM", "Import from CRM"), IcUpload, path === "/panel/importar", counts.pending ? <span className="badge warn">{counts.pending}</span> : null],
+    ["/panel/compartidos", t("Informes compartidos", "Shared reports"), IcShare, path === "/panel/compartidos"],
   ];
   const crm: [string, string, React.FC<{ size?: number }>, boolean][] = [
-    ["/panel/contactos", "Contactos", IcContacts, path.startsWith("/panel/contactos")],
-    ["/panel/leads", "Oportunidades", IcFunnel, path === "/panel/leads"],
+    ["/panel/contactos", t("Contactos", "Contacts"), IcContacts, path.startsWith("/panel/contactos")],
+    ["/panel/leads", t("Oportunidades", "Opportunities"), IcFunnel, path === "/panel/leads"],
   ];
   const second: [string, string, React.FC<{ size?: number }>, boolean][] = [
-    ["/panel/equipo", "Equipo", IcUsers, path === "/panel/equipo"],
-    ["/panel/ajustes", "Marca e integración", IcBrush, path === "/panel/ajustes"],
-    ["/", "Ver la web", IcGlobe, false],
+    ["/panel/equipo", t("Equipo", "Team"), IcUsers, path === "/panel/equipo"],
+    ["/panel/ajustes", t("Marca e integración", "Brand and integration"), IcBrush, path === "/panel/ajustes"],
+    ["/", t("Ver la web", "View website"), IcGlobe, false],
   ];
   const initial = (user.email ?? "?").slice(0, 1).toUpperCase();
 
   return (
     <div className={`app${open ? " nav-open" : ""}`}>
-      <aside className="app-side" aria-label="Menú del panel">
+      <aside className="app-side" aria-label={t("Menú del panel", "Dashboard menu")}>
         <Link href="/panel" className="app-logo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {agency.logo_url ? <img src={agency.logo_url} alt="" /> : <span className="sw" style={{ background: agency.brand_color }} aria-hidden="true">{agency.name.slice(0, 1)}</span>}
@@ -66,25 +70,25 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
           {second.map(([href, label, Icon, on]) => (
             <Link key={href} href={href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span></Link>
           ))}
-          <form action="/auth/logout" method="post"><button type="submit"><IcLogout /><span>Salir</span></button></form>
+          <form action="/auth/logout" method="post"><button type="submit"><IcLogout /><span>{t("Salir", "Log out")}</span></button></form>
         </nav>
         <div className="app-user">
           <span className="av" aria-hidden="true">{initial}</span>
-          <div><b>{user.email}</b><span>{ROLE[user.role] ?? user.role} · plan {agency.plan}</span></div>
+          <div><b>{user.email}</b><span>{ROLE[user.role] ?? user.role} · {t("plan", "plan")} {agency.plan === "prueba" ? t("prueba", "trial") : agency.plan}</span></div>
         </div>
-        <div className="app-powered">con <b>Urbalens</b></div>
+        <div className="app-powered">{t("con", "with")} <b>Urbalens</b><Suspense><LangSwitch className="app-lang" /></Suspense></div>
       </aside>
-      <button type="button" className="app-scrim" aria-label="Cerrar menú" onClick={() => setOpen(false)} />
+      <button type="button" className="app-scrim" aria-label={t("Cerrar menú", "Close menu")} onClick={() => setOpen(false)} />
       <div className="app-main">
         <header className="app-top">
-          <button type="button" className="app-burger" aria-label="Abrir menú" aria-expanded={open} onClick={() => setOpen(true)}><IcMenu /></button>
+          <button type="button" className="app-burger" aria-label={t("Abrir menú", "Open menu")} aria-expanded={open} onClick={() => setOpen(true)}><IcMenu /></button>
           <GlobalSearch />
-          <Link href="/" className="app-link">Ver web</Link>
-          <Link href="/panel/inmuebles/nuevo" className="app-icbtn" aria-label="Añadir inmueble" title="Añadir inmueble"><IcPlus size={18} /></Link>
-          <Link href="/panel/inmuebles?nivel=red" className="app-icbtn" aria-label={`${counts.red} inmuebles con alertas`} title="Alertas"><IcAlert size={18} />{counts.red > 0 && <i>{counts.red > 99 ? "99+" : counts.red}</i>}</Link>
-          <span className="app-hello">Hola, {(user.email ?? "").split("@")[0]}<span className="av" aria-hidden="true">{initial}</span></span>
+          <Link href="/" className="app-link">{t("Ver web", "Website")}</Link>
+          <Link href="/panel/inmuebles/nuevo" className="app-icbtn" aria-label={t("Añadir inmueble", "Add property")} title={t("Añadir inmueble", "Add property")}><IcPlus size={18} /></Link>
+          <Link href="/panel/inmuebles?nivel=red" className="app-icbtn" aria-label={t(`${counts.red} inmuebles con alertas`, `${counts.red} properties with alerts`)} title={t("Alertas", "Alerts")}><IcAlert size={18} />{counts.red > 0 && <i>{counts.red > 99 ? "99+" : counts.red}</i>}</Link>
+          <span className="app-hello">{t("Hola,", "Hi,")} {(user.email ?? "").split("@")[0]}<span className="av" aria-hidden="true">{initial}</span></span>
         </header>
-        {notice && <div className={`app-notice ${notice.level}`} role="status"><span>{notice.text}</span><Link href="/precios#agencias">Ver planes</Link></div>}
+        {notice && <div className={`app-notice ${notice.level}`} role="status"><span>{notice.text}</span><Link href="/precios#agencias">{t("Ver planes", "See plans")}</Link></div>}
         <main className="app-content">{children}</main>
       </div>
     </div>

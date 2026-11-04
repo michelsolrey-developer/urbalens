@@ -9,11 +9,11 @@ export type Neighborhood = {
 };
 
 export const PRIORITIES = [
-  ["quiet", "Silencio por la noche"],
-  ["notourist", "Pocos pisos turísticos"],
-  ["green", "Zonas verdes"],
-  ["schools", "Colegios cerca"],
-  ["transit", "Buen transporte"],
+  ["quiet", "Silencio por la noche", "Quiet at night"],
+  ["notourist", "Pocos pisos turísticos", "Few tourist flats"],
+  ["green", "Zonas verdes", "Green spaces"],
+  ["schools", "Colegios cerca", "Schools nearby"],
+  ["transit", "Buen transporte", "Good transport"],
 ] as const;
 export type Priority = (typeof PRIORITIES)[number][0];
 

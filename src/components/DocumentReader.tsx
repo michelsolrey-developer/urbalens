@@ -1,14 +1,16 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/i18n/Link";
+import { useLang, useT } from "@/i18n/client";
+import { tr } from "@/i18n/dict";
 
-const KINDS: [string, string][] = [
-  ["ite", "Informe o certificado de la ITE"],
-  ["nota_simple", "Nota simple del Registro"],
-  ["ibi", "Recibo del IBI"],
-  ["deudas", "Certificado de deudas con la comunidad"],
-  ["cedula", "Cédula de habitabilidad"],
-  ["cee", "Certificado de eficiencia energética"],
+const KINDS: [string, string, string][] = [
+  ["ite", "Informe o certificado de la ITE", "Building inspection (ITE) report or certificate"],
+  ["nota_simple", "Nota simple del Registro", "Land registry extract"],
+  ["ibi", "Recibo del IBI", "Property tax (IBI) bill"],
+  ["deudas", "Certificado de deudas con la comunidad", "Service charge arrears certificate"],
+  ["cedula", "Cédula de habitabilidad", "Habitability certificate"],
+  ["cee", "Certificado de eficiencia energética", "Energy performance certificate"],
 ];
 
 type Result = {
@@ -17,6 +19,8 @@ type Result = {
 };
 
 export function DocumentReader({ reportId, signedIn }: { reportId: string; signedIn: boolean }) {
+  const t = useT();
+  const lang = useLang();
   const [kind, setKind] = useState(KINDS[0][0]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -24,7 +28,7 @@ export function DocumentReader({ reportId, signedIn }: { reportId: string; signe
   const [result, setResult] = useState<Result | null>(null);
 
   if (!signedIn) {
-    return <div className="card" style={{ padding: 18 }}><p style={{ margin: 0 }}>Para leer documentos con IA, <Link href={`/login?next=/informe/${reportId}`}>entra con tu email</Link>.</p></div>;
+    return <div className="card" style={{ padding: 18 }}><p style={{ margin: 0 }}>{t("Para leer documentos con IA,", "To read documents with AI,")} <Link href={`/login?next=/informe/${reportId}`}>{t("entra con tu email", "log in with your email")}</Link>.</p></div>;
   }
 
   async function analyze() {
@@ -35,7 +39,7 @@ export function DocumentReader({ reportId, signedIn }: { reportId: string; signe
       if (!res.ok) throw new Error(json.error);
       setResult(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error inesperado.");
+      setError(e instanceof Error ? tr(e.message, lang) : t("Error inesperado.", "Unexpected error."));
     } finally {
       setBusy(false);
     }
@@ -44,23 +48,23 @@ export function DocumentReader({ reportId, signedIn }: { reportId: string; signe
   return (
     <div className="split" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", marginTop: 14 }}>
       <div className="card ctrl">
-        <label className="field" htmlFor="doc-kind">Documento
-          <select id="doc-kind" className="input" value={kind} onChange={(e) => setKind(e.target.value)}>{KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <label className="field" htmlFor="doc-kind">{t("Documento", "Document")}
+          <select id="doc-kind" className="input" value={kind} onChange={(e) => setKind(e.target.value)}>{KINDS.map(([k, l, le]) => <option key={k} value={k}>{t(l, le)}</option>)}</select>
         </label>
-        <label className="field" htmlFor="doc-text">Texto del documento<textarea id="doc-text" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder="Pega aquí el texto del documento…" /></label>
-        <button className="btn acc" type="button" onClick={analyze} disabled={busy || text.trim().length < 60}>{busy ? "Leyendo el documento…" : "Analizar documento"}</button>
+        <label className="field" htmlFor="doc-text">{t("Texto del documento", "Document text")}<textarea id="doc-text" className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t("Pega aquí el texto del documento…", "Paste the document text here…")} /></label>
+        <button className="btn acc" type="button" onClick={analyze} disabled={busy || text.trim().length < 60}>{busy ? t("Leyendo el documento…", "Reading the document…") : t("Analizar documento", "Analyse document")}</button>
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="disc">Extraemos datos y los cruzamos con Catastro. No es asesoramiento jurídico. No guardamos nombres ni DNI.</div>
+        <div className="disc">{t("Extraemos datos y los cruzamos con Catastro. No es asesoramiento jurídico. No guardamos nombres ni DNI.", "We extract data and check it against the Cadastre. This is not legal advice. We do not store names or ID numbers.")}</div>
       </div>
       <div className="card" style={{ padding: 18 }} aria-live="polite">
-        <div className="eyebrow">Resultado</div>
-        {!result ? <p className="muted">Elige el tipo, pega el texto y pulsa «Analizar documento».</p> : (
+        <div className="eyebrow">{t("Resultado", "Result")}</div>
+        {!result ? <p className="muted">{t("Elige el tipo, pega el texto y pulsa «Analizar documento».", "Choose the type, paste the text and press «Analyse document».")}</p> : (
           <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
             {result.doc.resumen && <p style={{ margin: 0 }}>{result.doc.resumen}</p>}
             {result.checks.map((c, i) => <div key={`c${i}`} className="fitem"><span><span className={`dot ${c.level}`} /> {c.text}</span></div>)}
             {result.doc.campos.map((f, i) => <div key={`f${i}`} className="fitem"><span className="muted">{f.etiqueta}</span><b>{f.valor}</b></div>)}
-            {result.doc.alertas.map((a, i) => <div key={`a${i}`} className="fitem"><b>{a.nivel === "alta" ? "Importante" : a.nivel === "media" ? "A revisar" : "Nota"}</b><span>{a.texto}</span></div>)}
-            {result.doc.preguntas_vendedor.length > 0 && <div><div className="eyebrow">Pregunta al vendedor</div><ul>{result.doc.preguntas_vendedor.map((q) => <li key={q}>{q}</li>)}</ul></div>}
+            {result.doc.alertas.map((a, i) => <div key={`a${i}`} className="fitem"><b>{a.nivel === "alta" ? t("Importante", "Important") : a.nivel === "media" ? t("A revisar", "To review") : t("Nota", "Note")}</b><span>{a.texto}</span></div>)}
+            {result.doc.preguntas_vendedor.length > 0 && <div><div className="eyebrow">{t("Pregunta al vendedor", "Ask the seller")}</div><ul>{result.doc.preguntas_vendedor.map((q) => <li key={q}>{q}</li>)}</ul></div>}
           </div>
         )}
       </div>

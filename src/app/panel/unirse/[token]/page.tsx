@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { currentUser } from "@/lib/agency/service";
 import { acceptInviteAction } from "../../actions";
+import { getLang, getT } from "@/i18n/server";
+import { tr } from "@/i18n/dict";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Unirse a la agencia", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getLang()) === "en" ? "Join the agency" : "Unirse a la agencia", robots: { index: false } };
+}
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -18,16 +22,18 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
   if (!inv) notFound();
   const agency = (Array.isArray(inv.agencies) ? inv.agencies[0] : inv.agencies) as { name: string } | null;
   const user = await currentUser();
+  const t = await getT();
+  const lang = await getLang();
   return (
     <div className="wrap" style={{ maxWidth: 640, paddingBlock: "48px" }}>
       <div className="card stack" style={{ padding: 24 }}>
-        <div className="eyebrow">Invitación</div>
-        <h1 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Únete a {agency?.name ?? "la agencia"} en Urbalens</h1>
-        <p style={{ margin: 0 }}>La invitación es para <b>{inv.email}</b> como {inv.role === "admin" ? "administrador" : "agente"}.</p>
-        {inv.accepted_at ? <p>Ya está aceptada. <Link href="/panel">Ir al panel</Link></p>
-          : !user ? <p><Link className="btn acc" href={`/login?tipo=agencia&next=/panel/unirse/${token}`}>Entrar con {inv.email}</Link></p>
-          : <form action={acceptInviteAction}><input type="hidden" name="token" value={token} /><button className="btn acc" type="submit">Aceptar invitación</button>{user.email?.toLowerCase() !== inv.email.toLowerCase() && <p className="muted" style={{ fontSize: 13 }}>Has entrado como {user.email}. Si no coincide, sal y entra con {inv.email}.</p>}</form>}
-        {error && <p className="error" role="alert">{error}</p>}
+        <div className="eyebrow">{t("Invitación", "Invitation")}</div>
+        <h1 style={{ fontFamily: "var(--f-display)", margin: 0 }}>{t("Únete a", "Join")} {agency?.name ?? t("la agencia", "the agency")} {t("en Urbalens", "on Urbalens")}</h1>
+        <p style={{ margin: 0 }}>{t("La invitación es para", "The invitation is for")} <b>{inv.email}</b> {t("como", "as")} {inv.role === "admin" ? t("administrador", "admin") : t("agente", "agent")}.</p>
+        {inv.accepted_at ? <p>{t("Ya está aceptada.", "It has already been accepted.")} <Link href="/panel">{t("Ir al panel", "Go to the dashboard")}</Link></p>
+          : !user ? <p><Link className="btn acc" href={`/login?tipo=agencia&next=/panel/unirse/${token}`}>{t("Entrar con", "Log in with")} {inv.email}</Link></p>
+          : <form action={acceptInviteAction}><input type="hidden" name="token" value={token} /><button className="btn acc" type="submit">{t("Aceptar invitación", "Accept invitation")}</button>{user.email?.toLowerCase() !== inv.email.toLowerCase() && <p className="muted" style={{ fontSize: 13 }}>{t("Has entrado como", "You are logged in as")} {user.email}. {t("Si no coincide, sal y entra con", "If that doesn't match, log out and log in with")} {inv.email}.</p>}</form>}
+        {error && <p className="error" role="alert">{tr(error, lang)}</p>}
       </div>
     </div>
   );

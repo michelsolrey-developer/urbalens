@@ -1,8 +1,10 @@
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { IcAlert, IcCalendar, IcCheck, IcChevron, IcClock, IcDoc, IcEye, IcHome } from "./Icons";
 import { ChartEmpty, ColumnChart, CountUp, SplitBar } from "./Charts";
 import { CLIENT_GROUPS, MIN_POINTS } from "@/lib/agency/analytics-core";
 import type { overviewAnalytics } from "@/lib/agency/analytics";
+import { makeT, type Lang } from "@/i18n/core";
+import { tr } from "@/i18n/dict";
 
 export type DashboardData = {
   totals: { assets: number; complete: number; red: number; expiring: number; missing: number; views: number; shares: number; pending: number };
@@ -18,38 +20,40 @@ export type DashboardData = {
 const CLIENT_COLOR: Record<string, string> = { comprador: "var(--s1)", propietario: "var(--s2)", inquilino: "var(--s3)", otro: "var(--s4)" };
 
 /** Fila de analítica de la Vista general: pipeline, clientes nuevos y expedientes. */
-function Analytics({ a }: { a: DashboardData["ana"] }) {
+function Analytics({ a, lang }: { a: DashboardData["ana"]; lang: Lang }) {
+  const t = makeT(lang);
+  const L = (x: string) => tr(x, lang);
   const r = a.ready, assets = r.listos + r.faltan + r.sinInforme;
   return (
     <section className="dash-ana" aria-labelledby="ana-h">
-      <div className="dash-ana-h"><h2 id="ana-h">Tu negocio, <em>en datos</em></h2><Link className="dc-more" href="/panel/analitica">Ver toda la analítica <IcChevron size={14} /></Link></div>
+      <div className="dash-ana-h"><h2 id="ana-h">{t("Tu negocio, ", "Your business, ")}<em>{t("en datos", "in data")}</em></h2><Link className="dc-more" href="/panel/analitica">{t("Ver toda la analítica", "See all analytics")} <IcChevron size={14} /></Link></div>
 
       <article className="dcard glow rise" style={{ ["--d" as string]: 1 }}>
-        <div className="dc-h"><h2>Antigüedad del pipeline</h2><p>Cuánto llevan las oportunidades activas en su etapa actual.</p></div>
-        {a.aging.total < MIN_POINTS ? <ChartEmpty have={a.aging.total} need={MIN_POINTS} what="oportunidades activas" action={<Link className="dc-more" href="/panel/leads?nuevo=1">Crear una oportunidad</Link>} /> : (<>
-          <div className="dc-meta"><span className="dc-big"><CountUp value={a.aging.stale} /><small>de {a.aging.total} llevan más de un mes paradas</small></span></div>
-          <ColumnChart label={`Oportunidades activas por antigüedad: ${a.aging.rows.map((x) => `${x.label} ${x.value}`).join(", ")}`} series={[{ key: "n", label: "Oportunidades", color: "var(--s1)" }]} height={200}
-            rows={a.aging.rows.map((x) => ({ key: x.key, label: x.label, short: x.short, values: { n: x.value }, href: `/panel/leads?antiguedad=${x.key}` }))} />
+        <div className="dc-h"><h2>{t("Antigüedad del pipeline", "Pipeline age")}</h2><p>{t("Cuánto llevan las oportunidades activas en su etapa actual.", "How long active opportunities have been in their current stage.")}</p></div>
+        {a.aging.total < MIN_POINTS ? <ChartEmpty have={a.aging.total} need={MIN_POINTS} what={t("oportunidades activas", "active opportunities")} action={<Link className="dc-more" href="/panel/leads?nuevo=1">{t("Crear una oportunidad", "Create an opportunity")}</Link>} /> : (<>
+          <div className="dc-meta"><span className="dc-big"><CountUp value={a.aging.stale} /><small>{t(`de ${a.aging.total} llevan más de un mes paradas`, `of ${a.aging.total} have been stuck for over a month`)}</small></span></div>
+          <ColumnChart label={`${t("Oportunidades activas por antigüedad", "Active opportunities by age")}: ${a.aging.rows.map((x) => `${L(x.label)} ${x.value}`).join(", ")}`} series={[{ key: "n", label: t("Oportunidades", "Opportunities"), color: "var(--s1)" }]} height={200}
+            rows={a.aging.rows.map((x) => ({ key: x.key, label: L(x.label), short: L(x.short), values: { n: x.value }, href: `/panel/leads?antiguedad=${x.key}` }))} />
         </>)}
       </article>
 
       <article className="dcard glow rise" style={{ ["--d" as string]: 2 }}>
-        <div className="dc-h"><h2>Nuevos clientes por mes</h2><p>Contactos dados de alta en los últimos 12 meses, por su rol.</p></div>
-        {a.clients.total < MIN_POINTS ? <ChartEmpty have={a.clients.total} need={MIN_POINTS} what="contactos nuevos" action={<Link className="dc-more" href="/panel/importar">Importar contactos</Link>} /> : (<>
-          <div className="dc-meta"><span className="dc-big"><CountUp value={a.clients.total} /><small>en 12 meses</small></span></div>
-          <ColumnChart label={`Nuevos clientes por mes. Total: ${a.clients.total}.`} series={CLIENT_GROUPS.map((g) => ({ ...g, color: CLIENT_COLOR[g.key] }))} height={200}
-            rows={a.clients.rows.map((x) => ({ key: x.key, label: x.label, values: x.values }))} />
+        <div className="dc-h"><h2>{t("Nuevos clientes por mes", "New clients per month")}</h2><p>{t("Contactos dados de alta en los últimos 12 meses, por su rol.", "Contacts added in the last 12 months, by role.")}</p></div>
+        {a.clients.total < MIN_POINTS ? <ChartEmpty have={a.clients.total} need={MIN_POINTS} what={t("contactos nuevos", "new contacts")} action={<Link className="dc-more" href="/panel/importar">{t("Importar contactos", "Import contacts")}</Link>} /> : (<>
+          <div className="dc-meta"><span className="dc-big"><CountUp value={a.clients.total} /><small>{t("en 12 meses", "in 12 months")}</small></span></div>
+          <ColumnChart label={`${t("Nuevos clientes por mes", "New clients per month")}. Total: ${a.clients.total}.`} series={CLIENT_GROUPS.map((g) => ({ ...g, label: L(g.label), color: CLIENT_COLOR[g.key] }))} height={200}
+            rows={a.clients.rows.map((x) => ({ key: x.key, label: L(x.label), values: x.values }))} />
         </>)}
       </article>
 
       <article className="dcard glow rise" style={{ ["--d" as string]: 3 }}>
-        <div className="dc-h"><h2>Expedientes listos</h2><p>Inmuebles con toda la documentación frente a los que tienen algo pendiente.</p></div>
-        {assets === 0 ? <ChartEmpty have={0} need={1} what="inmueble en cartera" action={<Link className="dc-more" href="/panel/inmuebles/nuevo">Añadir inmueble</Link>} /> : (<>
-          <div className="dc-meta"><span className="dc-big"><CountUp value={Math.round((r.listos / assets) * 100)} suffix="%" /><small>de la cartera, listo para operar</small></span></div>
-          <SplitBar label="Expedientes" parts={[
-            { key: "listos", label: "Completos", value: r.listos, color: "var(--s1)" },
-            { key: "faltan", label: "Falta documentación", value: r.faltan, color: "var(--s2)" },
-            { key: "sin", label: "Informe en curso", value: r.sinInforme, color: "var(--s3)" },
+        <div className="dc-h"><h2>{t("Expedientes listos", "Files ready")}</h2><p>{t("Inmuebles con toda la documentación frente a los que tienen algo pendiente.", "Properties with all their documents versus those with something pending.")}</p></div>
+        {assets === 0 ? <ChartEmpty have={0} need={1} what={t("inmueble en cartera", "property in the portfolio")} action={<Link className="dc-more" href="/panel/inmuebles/nuevo">{t("Añadir inmueble", "Add property")}</Link>} /> : (<>
+          <div className="dc-meta"><span className="dc-big"><CountUp value={Math.round((r.listos / assets) * 100)} suffix="%" /><small>{t("de la cartera, listo para operar", "of the portfolio, ready to transact")}</small></span></div>
+          <SplitBar label={t("Expedientes", "Property files")} parts={[
+            { key: "listos", label: t("Completos", "Complete"), value: r.listos, color: "var(--s1)" },
+            { key: "faltan", label: t("Falta documentación", "Missing documents"), value: r.faltan, color: "var(--s2)" },
+            { key: "sin", label: t("Informe en curso", "Report in progress"), value: r.sinInforme, color: "var(--s3)" },
           ]} />
         </>)}
       </article>
@@ -57,6 +61,7 @@ function Analytics({ a }: { a: DashboardData["ana"] }) {
   );
 }
 
+const MONTHS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const SHORT = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 export { SHORT as MONTHS_SHORT };
@@ -70,7 +75,8 @@ function Kpi({ tone, icon, label, value, href }: { tone: string; icon: React.Rea
   );
 }
 
-function AreaChart({ data }: { data: { label: string; value: number }[] }) {
+function AreaChart({ data, lang }: { data: { label: string; value: number }[]; lang: Lang }) {
+  const t = makeT(lang);
   const W = 560, H = 230, pl = 30, pr = 10, pt = 28, pb = 26;
   const max = Math.max(4, ...data.map((d) => d.value));
   const top = Math.ceil(max / 4) * 4;
@@ -86,17 +92,19 @@ function AreaChart({ data }: { data: { label: string; value: number }[] }) {
   }).join(" ");
   const peak = data.reduce((m, d, i) => (d.value > data[m].value ? i : m), 0);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="dc-area" role="img" aria-label={`Inmuebles añadidos por mes. Máximo: ${data[peak]?.value ?? 0} en ${data[peak]?.label ?? ""}.`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="dc-area" role="img" aria-label={t(`Inmuebles añadidos por mes. Máximo: ${data[peak]?.value ?? 0} en ${data[peak]?.label ?? ""}.`, `Properties added per month. Peak: ${data[peak]?.value ?? 0} in ${tr(data[peak]?.label ?? "", lang)}.`)}>
       {[0, 1, 2, 3, 4].map((k) => { const v = (top / 4) * k; return <g key={k}><line x1={pl} x2={W - pr} y1={y(v)} y2={y(v)} className="grid" /><text x={pl - 6} y={y(v) + 4} textAnchor="end">{v}</text></g>; })}
       <path d={`${path} L${x(data.length - 1)},${H - pb} L${x(0)},${H - pb} Z`} className="fill" />
       <path d={path} className="line" />
-      {data.map((d, i) => <text key={d.label + i} x={x(i)} y={H - 8} textAnchor="middle">{d.label}</text>)}
+      {data.map((d, i) => <text key={d.label + i} x={x(i)} y={H - 8} textAnchor="middle">{tr(d.label, lang)}</text>)}
       {data[peak]?.value > 0 && <><circle cx={x(peak)} cy={y(data[peak].value)} r="4.5" className="dot" /><text x={x(peak)} y={y(data[peak].value) - 10} textAnchor="middle" className="peak">{data[peak].value}</text></>}
     </svg>
   );
 }
 
-function Calendar({ month }: { month: DashboardData["month"] }) {
+function Calendar({ month, lang }: { month: DashboardData["month"]; lang: Lang }) {
+  const t = makeT(lang);
+  const mName = lang === "en" ? MONTHS_EN[month.month] : MONTHS[month.month];
   const first = new Date(Date.UTC(month.year, month.month, 1));
   const days = new Date(Date.UTC(month.year, month.month + 1, 0)).getUTCDate();
   const lead = (first.getUTCDay() + 6) % 7; // lunes primero
@@ -113,11 +121,11 @@ function Calendar({ month }: { month: DashboardData["month"] }) {
   return (
     <>
       <div className="dc-cal-head">
-        <h2>Agenda y caducidades</h2>
-        <div className="dc-month"><Link href={`/panel?mes=${key(prev)}`} aria-label="Mes anterior">‹</Link><span>{MONTHS[month.month][0].toUpperCase() + MONTHS[month.month].slice(1)} {month.year}</span><Link href={`/panel?mes=${key(next)}`} aria-label="Mes siguiente">›</Link></div>
+        <h2>{t("Agenda y caducidades", "Schedule and expiries")}</h2>
+        <div className="dc-month"><Link href={`/panel?mes=${key(prev)}`} aria-label={t("Mes anterior", "Previous month")}>‹</Link><span>{mName[0].toUpperCase() + mName.slice(1)} {month.year}</span><Link href={`/panel?mes=${key(next)}`} aria-label={t("Mes siguiente", "Next month")}>›</Link></div>
       </div>
-      <div className="dc-cal" role="grid" aria-label={`Documentos que caducan en ${MONTHS[month.month]} de ${month.year}`}>
-        {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => <span key={d} className="wd">{d}</span>)}
+      <div className="dc-cal" role="grid" aria-label={t(`Documentos que caducan en ${mName} de ${month.year}`, `Documents expiring in ${mName} ${month.year}`)}>
+        {(lang === "en" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]).map((d) => <span key={d} className="wd">{d}</span>)}
         {cells.map((c, i) => {
           const hit = c.cur ? month.days[c.d] : undefined;
           return (
@@ -128,81 +136,83 @@ function Calendar({ month }: { month: DashboardData["month"] }) {
         })}
       </div>
       {list.length ? (
-        <ul className="dc-exp">{list.slice(0, 6).map((x, i) => <li key={i} className={x.kind}><span className="day">{x.d}</span><Link href={x.href}>{x.label}</Link></li>)}{list.length > 6 && <li className="muted">y {list.length - 6} más este mes</li>}</ul>
-      ) : <p className="muted dc-empty">Sin visitas, tareas ni caducidades este mes.</p>}
+        <ul className="dc-exp">{list.slice(0, 6).map((x, i) => <li key={i} className={x.kind}><span className="day">{x.d}</span><Link href={x.href}>{x.label}</Link></li>)}{list.length > 6 && <li className="muted">{t(`y ${list.length - 6} más este mes`, `and ${list.length - 6} more this month`)}</li>}</ul>
+      ) : <p className="muted dc-empty">{t("Sin visitas, tareas ni caducidades este mes.", "No viewings, tasks or expiries this month.")}</p>}
     </>
   );
 }
 
 const TASK_IC = { falta: IcDoc, caduca: IcClock, informe: IcAlert, otro: IcAlert };
-const LEVEL_LABEL: Record<string, string> = { red: "Bloqueante", amber: "Atención", green: "Listo", unknown: "Sin informe" };
-const STATUS_LABEL: Record<string, string> = { pendiente: "En cola", generando: "Generando…", listo: "Informe listo", error: "Error" };
+const LEVEL_LABEL: Record<string, [string, string]> = { red: ["Bloqueante", "Blocking"], amber: ["Atención", "Attention"], green: ["Listo", "Ready"], unknown: ["Sin informe", "No report"] };
+const STATUS_LABEL: Record<string, [string, string]> = { pendiente: ["En cola", "Queued"], generando: ["Generando…", "Generating…"], listo: ["Informe listo", "Report ready"], error: ["Error", "Error"] };
 
-export function Dashboard({ d, name }: { d: DashboardData; name: string }) {
+export function Dashboard({ d, name, lang = "es" }: { d: DashboardData; name: string; lang?: Lang }) {
+  const tx = makeT(lang);
   const t = d.totals;
+  const pl = (n: number, es: string, en: string) => `${n} ${lang === "en" ? en : es}${n === 1 ? "" : "s"}`;
   const lv = d.levels, total = Math.max(1, lv.red + lv.amber + lv.green + lv.unknown);
   return (
     <div className="dash">
-      <div className="pg-head"><div><h1>Vista general</h1><p>Hola{name ? `, ${name}` : ""}. Esto es lo que necesita tu cartera hoy.</p></div><div className="pg-actions"><Link className="btn ghost" href="/panel/importar">Importar del CRM</Link><Link className="btn acc" href="/panel/inmuebles/nuevo">Añadir inmueble</Link></div></div>
+      <div className="pg-head"><div><h1>{tx("Vista general", "Overview")}</h1><p>{tx("Hola", "Hi")}{name ? `, ${name}` : ""}. {tx("Esto es lo que necesita tu cartera hoy.", "Here is what your portfolio needs today.")}</p></div><div className="pg-actions"><Link className="btn ghost" href="/panel/importar">{tx("Importar del CRM", "Import from CRM")}</Link><Link className="btn acc" href="/panel/inmuebles/nuevo">{tx("Añadir inmueble", "Add property")}</Link></div></div>
 
       {(d.reviews.anuncios + d.reviews.contratos + d.reviews.documentos) > 0 && (
         <section className="dash-review" role="status">
           <div>
-            <div className="eyebrow">Agentes de IA · pendiente de revisar</div>
-            <b>{[d.reviews.anuncios && `${d.reviews.anuncios} anuncio${d.reviews.anuncios === 1 ? "" : "s"}`, d.reviews.contratos && `${d.reviews.contratos} contrato${d.reviews.contratos === 1 ? "" : "s"}`, d.reviews.documentos && `${d.reviews.documentos} documento${d.reviews.documentos === 1 ? "" : "s"} con datos sensibles`].filter(Boolean).join(" · ")}</b>
+            <div className="eyebrow">{tx("Agentes de IA · pendiente de revisar", "AI agents · awaiting review")}</div>
+            <b>{[d.reviews.anuncios && pl(d.reviews.anuncios, "anuncio", "listing"), d.reviews.contratos && pl(d.reviews.contratos, "contrato", "contract"), d.reviews.documentos && `${pl(d.reviews.documentos, "documento", "document")} ${tx("con datos sensibles", "with sensitive data")}`].filter(Boolean).join(" · ")}</b>
           </div>
           <ul>{d.reviews.assets.map((a) => <li key={a.id}><Link href={`/panel/inmuebles/${a.id}`}>{a.address}</Link><span className="badge warn">{a.count}</span></li>)}</ul>
         </section>
       )}
 
       <div className="dks">
-        <Kpi tone="blue" href="/panel/inmuebles" icon={<IcHome />} label="Expedientes completos" value={<>{t.complete} <small>de {t.assets}</small></>} />
-        <Kpi tone="red" href="/panel/inmuebles?nivel=red" icon={<IcAlert />} label="Con alertas bloqueantes" value={t.red} />
-        <Kpi tone="amber" href="/panel/inmuebles?nivel=amber" icon={<IcClock />} label="Caducan en 90 días" value={t.expiring} />
-        <Kpi tone="green" href="/panel/compartidos" icon={<IcEye />} label="Visitas a tus informes" value={<>{t.views} <small>en {t.shares} enlaces</small></>} />
+        <Kpi tone="blue" href="/panel/inmuebles" icon={<IcHome />} label={tx("Expedientes completos", "Complete files")} value={<>{t.complete} <small>{tx("de", "of")} {t.assets}</small></>} />
+        <Kpi tone="red" href="/panel/inmuebles?nivel=red" icon={<IcAlert />} label={tx("Con alertas bloqueantes", "With blocking alerts")} value={t.red} />
+        <Kpi tone="amber" href="/panel/inmuebles?nivel=amber" icon={<IcClock />} label={tx("Caducan en 90 días", "Expiring within 90 days")} value={t.expiring} />
+        <Kpi tone="green" href="/panel/compartidos" icon={<IcEye />} label={tx("Visitas a tus informes", "Views of your reports")} value={<>{t.views} <small>{tx(`en ${t.shares} enlaces`, `across ${t.shares} links`)}</small></>} />
       </div>
 
       <div className="dgrid">
         <section className="dcard glow rise">
-          <div className="dc-h"><h2>Pendiente hoy</h2><p>Lo más urgente de tu cartera, primero lo bloqueante.</p></div>
+          <div className="dc-h"><h2>{tx("Pendiente hoy", "To do today")}</h2><p>{tx("Lo más urgente de tu cartera, primero lo bloqueante.", "The most urgent items in your portfolio, blocking ones first.")}</p></div>
           {d.tasks.length ? (
             <ul className="dc-tasks">{d.tasks.map((x, i) => {
               const Ic = TASK_IC[x.kind];
               return (
                 <li key={i}><Link href={`/panel/inmuebles/${x.assetId}`}>
                   <span className={`ti ${x.level}`}><Ic size={17} /></span>
-                  <span className="tt"><b>{x.text}</b><span>{x.address}</span></span>
-                  <span className={`chip ${x.level === "red" ? "no" : "warn"}`}><i />{x.level === "red" ? "Bloquea" : "Revisar"}</span>
+                  <span className="tt"><b>{tr(x.text, lang)}</b><span>{x.address}</span></span>
+                  <span className={`chip ${x.level === "red" ? "no" : "warn"}`}><i />{x.level === "red" ? tx("Bloquea", "Blocking") : tx("Revisar", "Review")}</span>
                 </Link></li>
               );
             })}</ul>
           ) : (
-            <div className="dc-ok"><IcCheck size={28} /><p>{t.assets ? "Todo al día. No hay nada urgente." : "Aún no hay inmuebles. Importa tu cartera para empezar."}</p></div>
+            <div className="dc-ok"><IcCheck size={28} /><p>{t.assets ? tx("Todo al día. No hay nada urgente.", "All up to date. Nothing urgent.") : tx("Aún no hay inmuebles. Importa tu cartera para empezar.", "No properties yet. Import your portfolio to get started.")}</p></div>
           )}
-          {t.pending > 0 && <p className="dc-note">{t.pending} informe(s) generándose. <Link href="/panel/inmuebles">Ver cartera</Link></p>}
+          {t.pending > 0 && <p className="dc-note">{tx(`${t.pending} informe(s) generándose.`, `${t.pending} report(s) being generated.`)} <Link href="/panel/inmuebles">{tx("Ver cartera", "View portfolio")}</Link></p>}
         </section>
 
-        <section className="dcard glow rise dc-calendar" style={{ ["--d" as string]: 1 }}><Calendar month={d.month} /></section>
+        <section className="dcard glow rise dc-calendar" style={{ ["--d" as string]: 1 }}><Calendar month={d.month} lang={lang} /></section>
 
         <section className="dcard glow rise" style={{ ["--d" as string]: 2 }}>
-          <div className="dc-h"><h2>Altas en cartera</h2><p>Inmuebles añadidos por mes, últimos 12 meses.</p></div>
-          <AreaChart data={d.perMonth} />
+          <div className="dc-h"><h2>{tx("Altas en cartera", "New listings")}</h2><p>{tx("Inmuebles añadidos por mes, últimos 12 meses.", "Properties added per month, last 12 months.")}</p></div>
+          <AreaChart data={d.perMonth} lang={lang} />
         </section>
 
         <section className="dcard glow rise" style={{ ["--d" as string]: 3 }}>
-          <div className="dc-h"><h2>Estado de la cartera</h2><p>Según las alertas de cada expediente.</p></div>
-          <div className="dc-stack" role="img" aria-label={`${lv.red} bloqueantes, ${lv.amber} con atención, ${lv.green} listos, ${lv.unknown} sin informe`}>
+          <div className="dc-h"><h2>{tx("Estado de la cartera", "Portfolio status")}</h2><p>{tx("Según las alertas de cada expediente.", "Based on each file's alerts.")}</p></div>
+          <div className="dc-stack" role="img" aria-label={tx(`${lv.red} bloqueantes, ${lv.amber} con atención, ${lv.green} listos, ${lv.unknown} sin informe`, `${lv.red} blocking, ${lv.amber} needing attention, ${lv.green} ready, ${lv.unknown} without a report`)}>
             {(["red", "amber", "green", "unknown"] as const).map((k) => lv[k] > 0 && <span key={k} className={k} style={{ width: `${(lv[k] / total) * 100}%` }} />)}
           </div>
-          <ul className="dc-legend">{(["red", "amber", "green", "unknown"] as const).map((k) => <li key={k}><span className={`sq ${k}`} />{LEVEL_LABEL[k]}<b>{lv[k]}</b></li>)}</ul>
-          <div className="dc-h" style={{ marginTop: 18 }}><h2 style={{ fontSize: 18 }}>Últimos movimientos</h2></div>
+          <ul className="dc-legend">{(["red", "amber", "green", "unknown"] as const).map((k) => <li key={k}><span className={`sq ${k}`} />{tx(...LEVEL_LABEL[k])}<b>{lv[k]}</b></li>)}</ul>
+          <div className="dc-h" style={{ marginTop: 18 }}><h2 style={{ fontSize: 18 }}>{tx("Últimos movimientos", "Latest activity")}</h2></div>
           <ul className="dc-recent">{d.recent.map((r) => (
-            <li key={r.id}><Link href={`/panel/inmuebles/${r.id}`}><span className={`dot ${r.level}`} /><span className="tt"><b>{r.address}</b><span>{STATUS_LABEL[r.status] ?? r.status} · {r.when}</span></span><IcChevron size={16} /></Link></li>
-          ))}{!d.recent.length && <li className="muted">Sin movimientos todavía.</li>}</ul>
+            <li key={r.id}><Link href={`/panel/inmuebles/${r.id}`}><span className={`dot ${r.level}`} /><span className="tt"><b>{r.address}</b><span>{STATUS_LABEL[r.status] ? tx(...STATUS_LABEL[r.status]) : r.status} · {r.when}</span></span><IcChevron size={16} /></Link></li>
+          ))}{!d.recent.length && <li className="muted">{tx("Sin movimientos todavía.", "No activity yet.")}</li>}</ul>
         </section>
       </div>
 
-      <Analytics a={d.ana} />
+      <Analytics a={d.ana} lang={lang} />
     </div>
   );
 }

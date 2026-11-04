@@ -1,16 +1,17 @@
 import type { Membership } from "@/lib/agency/service";
+import { getT } from "@/i18n/server";
 import { PageTitle } from "./AppChrome";
 
-const TITLES: Record<string, [string, string]> = {
-  "/panel/inmuebles": ["Inmuebles", "Tu cartera con el estado de cada expediente."],
-  "/panel/inmuebles/nuevo": ["Añadir inmueble", "Con la dirección o la referencia catastral generamos el informe y abrimos su expediente."],
-  "/panel/importar": ["Importar del CRM", ""],
-  "/panel/equipo": ["Equipo", "Agentes con acceso a la cartera de la agencia."],
-  "/panel/ajustes": ["Marca e integración", "Cómo se ve tu agencia en los informes y cómo se conecta tu CRM."],
-};
-
 /** Cabecera de página dentro del armazón del panel (la barra lateral la pone el layout). */
-export function PanelShell({ current, title, sub, actions, children }: { m?: Membership; current: string; title?: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
+export async function PanelShell({ current, title, sub, actions, children }: { m?: Membership; current: string; title?: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
+  const tt = await getT();
+  const TITLES: Record<string, [string, string]> = {
+    "/panel/inmuebles": [tt("Inmuebles", "Properties"), tt("Tu cartera con el estado de cada expediente.", "Your portfolio with the status of every file.")],
+    "/panel/inmuebles/nuevo": [tt("Añadir inmueble", "Add property"), tt("Con la dirección o la referencia catastral generamos el informe y abrimos su expediente.", "From the address or cadastral reference we generate the report and open its file.")],
+    "/panel/importar": [tt("Importar del CRM", "Import from CRM"), ""],
+    "/panel/equipo": [tt("Equipo", "Team"), tt("Agentes con acceso a la cartera de la agencia.", "Agents with access to the agency's portfolio.")],
+    "/panel/ajustes": [tt("Marca e integración", "Brand and integration"), tt("Cómo se ve tu agencia en los informes y cómo se conecta tu CRM.", "How your agency looks in reports and how your CRM connects.")],
+  };
   const [t, s] = TITLES[current] ?? ["", ""];
   return (
     <>

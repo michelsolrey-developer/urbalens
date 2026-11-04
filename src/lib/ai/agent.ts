@@ -2,9 +2,11 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
-import { AGENT_SYSTEM, TOOL_LABEL, WRITE_TOOLS, clip, parseInput, proposalResult, toolDefinitions, type ActionType, type AgentAction, type ToolName } from "@/lib/agency/agent-core";
+import { AGENT_SYSTEM, TOOL_LABEL, TOOL_LABEL_EN, WRITE_TOOLS, clip, parseInput, proposalResult, toolDefinitions, type ActionType, type AgentAction, type ToolName } from "@/lib/agency/agent-core";
 import { runReadTool } from "@/lib/agency/agent-tools";
 import type { Membership } from "@/lib/agency/service";
+import { answerIn } from "./lang";
+import { locale, type Lang } from "@/i18n/core";
 
 /** Mensaje guardado de una conversación con el agente. «note» son avisos del sistema (decisiones sobre propuestas). */
 export type AgentMessage = { role: "user" | "assistant"; text: string; at: string; actions?: string[]; note?: boolean };
@@ -48,10 +50,10 @@ const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.
  *   {"t":"done"}
  * Al terminar guarda la pregunta, la respuesta y las propuestas.
  */
-export function agentStream(m: Membership, chat: AgentChat, question: string): ReadableStream<Uint8Array> {
+export function agentStream(m: Membership, chat: AgentChat, question: string, lang: Lang = "es"): ReadableStream<Uint8Array> {
   const client = new Anthropic({ apiKey: env.anthropicKey() });
   const tools = toolDefinitions() as Anthropic.Beta.BetaTool[];
-  const today = new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" });
+  const today = new Date().toLocaleDateString(locale(lang), { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Madrid" });
   const messages: Anthropic.Beta.BetaMessageParam[] = [...history(chat.messages), { role: "user", content: `${question}\n\n(Hoy es ${today}. Agencia: ${m.agency.name}.)` }];
   const enc = new TextEncoder();
   let abort: (() => void) | null = null;
@@ -71,7 +73,7 @@ export function agentStream(m: Membership, chat: AgentChat, question: string): R
             betas: ["server-side-fallback-2026-07-01"],
             fallbacks: "default",
             output_config: { effort: "medium" },
-            system: [{ type: "text", text: AGENT_SYSTEM, cache_control: { type: "ephemeral" } }],
+            system: [{ type: "text", text: AGENT_SYSTEM + answerIn(lang), cache_control: { type: "ephemeral" } }],
             tools,
             messages,
           });
@@ -86,7 +88,7 @@ export function agentStream(m: Membership, chat: AgentChat, question: string): R
             if (e instanceof Anthropic.APIError || jsonRetries++ >= 2) throw e;
             continue;
           }
-          if (msg.stop_reason === "refusal") { const n = "\n\nNo puedo ayudarte con esto. Prueba a plantearlo de otra manera."; text += n; send({ t: "text", d: n }); finished = true; break; }
+          if (msg.stop_reason === "refusal") { const n = lang === "en" ? "\n\nI can't help with this. Try asking in a different way." : "\n\nNo puedo ayudarte con esto. Prueba a plantearlo de otra manera."; text += n; send({ t: "text", d: n }); finished = true; break; }
           const uses = msg.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
           if (msg.stop_reason === "pause_turn") { messages.push({ role: "assistant", content: msg.content }); continue; }
           if (!uses.length) { finished = true; break; }
@@ -96,7 +98,7 @@ export function agentStream(m: Membership, chat: AgentChat, question: string): R
           if (text && !/\n$/.test(text)) { text += "\n\n"; send({ t: "text", d: "\n\n" }); }
           const results = await Promise.all(uses.map(async (u): Promise<Anthropic.Beta.BetaToolResultBlockParam> => {
             const name = u.name as ToolName;
-            send({ t: "tool", d: TOOL_LABEL[name] ?? "Consultando" });
+            send({ t: "tool", d: (lang === "en" ? TOOL_LABEL_EN[name] : TOOL_LABEL[name]) ?? (lang === "en" ? "Checking" : "Consultando") });
             if (WRITE_TOOLS.has(name)) {
               const p = parseInput(name, u.input);
               if (!p.ok) return { type: "tool_result", tool_use_id: u.id, is_error: true, content: `Entrada no válida: ${p.error}` };

@@ -496,3 +496,13 @@ main { overflow-x: clip; }
 .mk-lead { padding: 6px 7px; }
 .mk-lead b { font-size: 11px; line-height: 1.25; }
 .mk-lead span { white-space: normal; line-height: 1.3; }
+
+/* Selector de idioma */
+.lang-switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); margin-left: 6px; }
+.lang-switch a { padding: 4px 7px !important; font-size: 12px !important; border-radius: 6px; text-decoration: none; color: var(--muted); letter-spacing: .04em; }
+.lang-switch a[aria-current="true"] { background: var(--soft); color: var(--ink); font-weight: 600; }
+.bar.over .lang-switch { border-color: rgba(255, 255, 255, .45); }
+.bar.over .lang-switch a { color: rgba(255, 255, 255, .8) !important; }
+.bar.over .lang-switch a[aria-current="true"] { background: rgba(255, 255, 255, .18); color: #fff !important; }
+.foot-lang { margin: 12px 0 0; }
+@media (max-width: 760px) { nav.main .lang-switch { align-self: flex-start; margin: 6px 10px; } }

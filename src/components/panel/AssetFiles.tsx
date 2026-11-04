@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useLRouter as useRouter, useLang, useT } from "@/i18n/client";
+import { tr } from "@/i18n/dict";
 import { createClient } from "@/lib/supabase/client";
 import { BUCKET, MAX_FILE, MAX_VIDEO, MB, validateFile } from "@/lib/agency/files-core";
 
@@ -39,6 +40,8 @@ export function FileUploader({ assetId, section, token, compact, base }: { asset
   const createUrl = root ?? `/api/panel/inmuebles/${assetId}/archivos`;
   const processUrl = (id: string) => (root ? `${root}/${id}` : `/api/panel/archivos/${id}`);
   const router = useRouter();
+  const t = useT();
+  const lang = useLang();
   const input = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [over, setOver] = useState(false);
@@ -47,22 +50,22 @@ export function FileUploader({ assetId, section, token, compact, base }: { asset
   async function one(file: File) {
     const key = `${file.name}-${file.size}-${Math.random()}`;
     const mime = file.type || "application/octet-stream";
-    setItems((xs) => [...xs, { key, name: file.name, state: "subiendo", text: "Subiendo…" }]);
+    setItems((xs) => [...xs, { key, name: file.name, state: "subiendo", text: t("Subiendo…", "Uploading…") }]);
     const why = validateFile({ name: file.name, size: file.size, mime });
-    if (why) { set(key, { state: "error", text: why }); return; }
+    if (why) { set(key, { state: "error", text: tr(why, lang) }); return; }
     try {
       const up = await json<{ fileId: string; path: string; token: string }>(await fetch(createUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: file.name, size: file.size, mime, section }) }));
       const { error } = await createClient().storage.from(BUCKET).uploadToSignedUrl(up.path, up.token, file, { contentType: mime });
       if (error) throw new Error(/size|large|exceed/i.test(error.message) ? "El archivo supera el límite de subida del almacén." : "No se ha podido subir el archivo.");
-      set(key, { state: "leyendo", text: section === "documentos" ? "Leyendo con IA…" : file.type.startsWith("image/") ? "Describiendo la foto…" : "Guardando…" });
+      set(key, { state: "leyendo", text: section === "documentos" ? t("Leyendo con IA…", "Reading with AI…") : file.type.startsWith("image/") ? t("Describiendo la foto…", "Describing the photo…") : t("Guardando…", "Saving…") });
       const r = await json<{ status: string; label?: string; docKind?: string; needsReview?: boolean; room?: string; isDocument?: boolean }>(await fetch(processUrl(up.fileId), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preview: await preview(file) }) }));
-      const text = r.label ? `Leído: ${r.label}${r.needsReview ? " · pendiente de revisar" : ""}`
-        : r.docKind === "otro" ? "Guardado (documento no reconocido por el lector)"
-        : r.room ? `Foto: ${r.room}${r.isDocument ? " · parece un documento: súbelo en Documentos para leerlo" : ""}`
-        : "Guardado";
+      const text = r.label ? `${t("Leído", "Read")}: ${tr(r.label, lang)}${r.needsReview ? t(" · pendiente de revisar", " · awaiting review") : ""}`
+        : r.docKind === "otro" ? t("Guardado (documento no reconocido por el lector)", "Saved (document not recognised by the reader)")
+        : r.room ? `${t("Foto", "Photo")}: ${r.room}${r.isDocument ? t(" · parece un documento: súbelo en Documentos para leerlo", " · looks like a document: upload it under Documents to read it") : ""}`
+        : t("Guardado", "Saved");
       set(key, { state: "ok", text });
     } catch (e) {
-      set(key, { state: "error", text: e instanceof Error ? e.message : "Error" });
+      set(key, { state: "error", text: e instanceof Error ? tr(e.message, lang) : "Error" });
     }
   }
 
@@ -77,8 +80,8 @@ export function FileUploader({ assetId, section, token, compact, base }: { asset
       <button type="button" className={`up-drop${over ? " over" : ""}`} onClick={() => input.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) handle(e.dataTransfer.files); }}>
-        <b>{compact ? "Pulsa para elegir los documentos o una foto" : section === "documentos" ? "Arrastra aquí los documentos o pulsa para elegirlos" : "Arrastra aquí fotos, planos o vídeos"}</b>
-        <span>{compact ? `PDF o fotos del documento, hasta ${MAX_FILE / MB} MB por archivo. Puedes subir varios a la vez.` : section === "documentos" ? `PDF, fotos del documento, Word, Excel… hasta ${MAX_FILE / MB} MB por archivo. La IA lee los PDF y las imágenes y detecta qué documento es.` : `Fotos y planos hasta ${MAX_FILE / MB} MB; vídeos hasta ${MAX_VIDEO / MB} MB. La IA describe las fotos para el anuncio.`}</span>
+        <b>{compact ? t("Pulsa para elegir los documentos o una foto", "Tap to choose the documents or a photo") : section === "documentos" ? t("Arrastra aquí los documentos o pulsa para elegirlos", "Drag the documents here or click to choose them") : t("Arrastra aquí fotos, planos o vídeos", "Drag photos, floor plans or videos here")}</b>
+        <span>{compact ? t(`PDF o fotos del documento, hasta ${MAX_FILE / MB} MB por archivo. Puedes subir varios a la vez.`, `PDF or photos of the document, up to ${MAX_FILE / MB} MB per file. You can upload several at once.`) : section === "documentos" ? t(`PDF, fotos del documento, Word, Excel… hasta ${MAX_FILE / MB} MB por archivo. La IA lee los PDF y las imágenes y detecta qué documento es.`, `PDF, photos of the document, Word, Excel… up to ${MAX_FILE / MB} MB per file. The AI reads PDFs and images and detects which document it is.`) : t(`Fotos y planos hasta ${MAX_FILE / MB} MB; vídeos hasta ${MAX_VIDEO / MB} MB. La IA describe las fotos para el anuncio.`, `Photos and floor plans up to ${MAX_FILE / MB} MB; videos up to ${MAX_VIDEO / MB} MB. The AI describes the photos for the listing.`)}</span>
       </button>
       <input ref={input} type="file" multiple hidden accept={section === "multimedia" ? "image/*,video/*,application/pdf" : undefined} onChange={(e) => { if (e.target.files?.length) handle(e.target.files); e.target.value = ""; }} />
       {!!items.length && <ul className="up-list">{items.map((x) => <li key={x.key} className={x.state}><span className="up-name">{x.name}</span><span className="up-state">{x.state === "subiendo" || x.state === "leyendo" ? <i className="up-spin" /> : null}{x.text}</span></li>)}</ul>}

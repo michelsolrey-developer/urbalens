@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -30,19 +30,28 @@ import { DocumentFiles, MediaGallery } from "@/components/panel/FileGallery";
 import { listFiles } from "@/lib/agency/files";
 import { pendingReviews, type ActivityItem } from "@/lib/agency/activity";
 import { confirmDocumentAction, createUploadLinkAction } from "@/app/panel/crm-actions";
+import { getLang } from "@/i18n/server";
+import { locale, makeT } from "@/i18n/core";
+import { tr } from "@/i18n/dict";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Expediente", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getLang()) === "en" ? "Property file" : "Expediente", robots: { index: false } };
+}
 
 const UUID = /^[0-9a-f-]{36}$/i;
-const OP: Record<string, string> = { venta: "Venta", alquiler: "Alquiler", alquiler_temporada: "Alquiler de temporada" };
-const ST: Record<string, [string, string]> = { falta: ["no", "Falta"], caducado: ["no", "Caducado"], caduca: ["warn", "Caduca pronto"], vigente: ["ok", "Vigente"], registro: ["ok", "Verificado en registro"], no_aplica: ["", "No obligatoria"] };
+const OP: Record<string, [string, string]> = { venta: ["Venta", "Sale"], alquiler: ["Alquiler", "Rental"], alquiler_temporada: ["Alquiler de temporada", "Seasonal rental"] };
+const ST: Record<string, [string, string, string]> = { falta: ["no", "Falta", "Missing"], caducado: ["no", "Caducado", "Expired"], caduca: ["warn", "Caduca pronto", "Expiring soon"], vigente: ["ok", "Vigente", "Valid"], registro: ["ok", "Verificado en registro", "Verified in registry"], no_aplica: ["", "No obligatoria", "Not required"] };
 
 export default async function AssetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ generar?: string; doc?: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const m = await requireMembership(`/panel/inmuebles/${id}`);
   const sp = await searchParams;
+  const lang = await getLang();
+  const t = makeT(lang);
+  const L = (x: string | null | undefined) => tr(x, lang);
+  const loc = locale(lang);
   const a = await getAssetForMember(m, id);
   if (!a) notFound();
   const db = createAdminClient();
@@ -85,9 +94,9 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
     message: powerRequestMessage({ agency: m.agency.name, legalName: m.agency.legal_name, taxId: m.agency.tax_id, owner: powerOwner?.full_name ?? null, address: where, scopes: power.scopes, link: `${site}/poder/${power.token}` }) } : null;
   const covered = { ibi: powerCovers(power, "ibi"), cedula: powerCovers(power, "cedula"), catastro: powerCovers(power, "catastro") } as Record<Scope, boolean>;
   const requests = [
-    { audience: "propietario" as const, title: "Propietario", items: reqs.propietario.length, email: owner?.email ?? null, phone: owner?.phone ?? null, contactId: owner?.id ?? null, subject: `Documentación de ${where}`, link: linkUrl("propietario"), expires: uploadLinks.propietario?.expires_at ?? null, uploads: uploadLinks.propietario?.uploads ?? 0,
+    { audience: "propietario" as const, title: t("Propietario", "Owner"), items: reqs.propietario.length, email: owner?.email ?? null, phone: owner?.phone ?? null, contactId: owner?.id ?? null, subject: `Documentación de ${where}`, link: linkUrl("propietario"), expires: uploadLinks.propietario?.expires_at ?? null, uploads: uploadLinks.propietario?.uploads ?? 0,
       message: docRequestMessage({ agency: m.agency.name, agent: agentName, owner: owner?.full_name ?? null, address: where, items: reqs.propietario, link: linkUrl("propietario") }) },
-    { audience: "administrador" as const, title: "Administrador de fincas", items: reqs.administrador.length, email: admin?.email ?? null, phone: admin?.phone ?? null, contactId: admin?.id ?? null, subject: `Documentación de la comunidad · ${where}`, link: linkUrl("administrador"), expires: uploadLinks.administrador?.expires_at ?? null, uploads: uploadLinks.administrador?.uploads ?? 0,
+    { audience: "administrador" as const, title: t("Administrador de fincas", "Property manager"), items: reqs.administrador.length, email: admin?.email ?? null, phone: admin?.phone ?? null, contactId: admin?.id ?? null, subject: `Documentación de la comunidad · ${where}`, link: linkUrl("administrador"), expires: uploadLinks.administrador?.expires_at ?? null, uploads: uploadLinks.administrador?.uploads ?? 0,
       message: adminRequestMessage({ agency: m.agency.name, agent: agentName, owner: owner?.full_name ?? null, address: where, items: reqs.administrador, link: linkUrl("administrador") }) },
   ];
   const reviews = pendingReviews(a.id, { listing: a.listing as Listing | null, contracts, docs: docs ?? [], docLabel: (k) => DOC_LABEL[k as DocKind] ?? k });
@@ -98,85 +107,86 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
 
   return (
     <PanelShell m={m} current="">
-      <p style={{ margin: "0 0 8px" }}><Link href="/panel/inmuebles">← Cartera</Link></p>
+      <p style={{ margin: "0 0 8px" }}><Link href="/panel/inmuebles">{t("← Cartera", "← Portfolio")}</Link></p>
       {reviews.length > 0 && (
         <div className="review-bar" role="status">
-          <b>{reviews.length === 1 ? "1 tarea de los agentes de IA pendiente de revisar" : `${reviews.length} tareas de los agentes de IA pendientes de revisar`}</b>
-          <ul>{reviews.map((r) => <li key={r.href + r.label}><Link href={r.href}>{r.label}</Link></li>)}</ul>
+          <b>{reviews.length === 1 ? t("1 tarea de los agentes de IA pendiente de revisar", "1 AI agent task awaiting review") : t(`${reviews.length} tareas de los agentes de IA pendientes de revisar`, `${reviews.length} AI agent tasks awaiting review`)}</b>
+          <ul>{reviews.map((r) => <li key={r.href + r.label}><Link href={r.href}>{L(r.label)}</Link></li>)}</ul>
         </div>
       )}
       <div className="rep-head" style={{ paddingTop: 0 }}>
         <div>
-          <div className="eyebrow">{OP[a.operation ?? "venta"]}{a.external_ref ? ` · Ref. ${a.external_ref}` : ""}</div>
+          <div className="eyebrow">{t(...(OP[a.operation ?? "venta"] ?? OP.venta))}{a.external_ref ? ` · Ref. ${a.external_ref}` : ""}</div>
           <h1 style={{ fontFamily: "var(--f-display)", fontSize: "clamp(28px,4vw,42px)", margin: "6px 0" }}>{a.title || prop?.address || a.address || a.ref_catastral}</h1>
-          <div className="muted">{[prop?.address && a.title ? prop.address : null, a.floor && `Planta ${a.floor}`, a.door && `Puerta ${a.door}`, prop?.ref_catastral && `Ref. catastral ${prop.ref_catastral}`].filter(Boolean).join(" · ")}</div>
+          <div className="muted">{[prop?.address && a.title ? prop.address : null, a.floor && `${t("Planta", "Floor")} ${a.floor}`, a.door && `${t("Puerta", "Door")} ${a.door}`, prop?.ref_catastral && `${t("Ref. catastral", "Cadastral ref.")} ${prop.ref_catastral}`].filter(Boolean).join(" · ")}</div>
         </div>
         <div className="facts">
-          <div><b className="num">{a.price ? eur(Number(a.price)) : "—"}</b><span>{a.operation === "venta" ? "Precio" : "Renta mensual"}</span></div>
-          <div><b className="num">{a.m2 ? `${a.m2} m²` : "—"}</b><span>Anunciados</span></div>
-          <div><b className="num">{prop?.built_m2 ? `${prop.built_m2} m²` : "—"}</b><span>Catastro</span></div>
-          <div><b className="num">{prop?.year_built ?? "—"}</b><span>Construcción</span></div>
+          <div><b className="num">{a.price ? eur(Number(a.price), lang) : "—"}</b><span>{a.operation === "venta" ? t("Precio", "Price") : t("Renta mensual", "Monthly rent")}</span></div>
+          <div><b className="num">{a.m2 ? `${a.m2} m²` : "—"}</b><span>{t("Anunciados", "Advertised")}</span></div>
+          <div><b className="num">{prop?.built_m2 ? `${prop.built_m2} m²` : "—"}</b><span>{t("Catastro", "Cadastre")}</span></div>
+          <div><b className="num">{prop?.year_built ?? "—"}</b><span>{t("Construcción", "Year built")}</span></div>
         </div>
       </div>
 
       {pending && <ProcessQueue pending={1} auto={sp.generar === "1" || a.report_status === "pendiente"} />}
       {a.report_status === "error" && (
         <div className="card" style={{ padding: 14, marginBottom: 14, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <span className="dot red" /><span>{a.report_error ?? "No se pudo generar el informe."}</span>
-          <form action={retryAssetAction}><input type="hidden" name="id" value={a.id} /><button className="btn ghost" type="submit">Reintentar</button></form>
+          <span className="dot red" /><span>{a.report_error ? L(a.report_error) : t("No se pudo generar el informe.", "Couldn't generate the report.")}</span>
+          <form action={retryAssetAction}><input type="hidden" name="id" value={a.id} /><button className="btn ghost" type="submit">{t("Reintentar", "Retry")}</button></form>
         </div>
       )}
 
       {!!twins?.length && (
-        <div className="card ct-banner" role="status">Posible duplicado: el mismo inmueble está también en {twins.map((t, i) => <span key={t.id}>{i > 0 && ", "}<Link href={`/panel/inmuebles/${t.id}`}>{t.title || t.address || t.external_ref || "otro expediente"}</Link></span>)}. Revisa si debes unificarlos.</div>
+        <div className="card ct-banner" role="status">{t("Posible duplicado: el mismo inmueble está también en", "Possible duplicate: the same property is also in")} {twins.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/panel/inmuebles/${x.id}`}>{x.title || x.address || x.external_ref || t("otro expediente", "another file")}</Link></span>)}. {t("Revisa si debes unificarlos.", "Check whether you should merge them.")}</div>
       )}
       <div className="two">
         <div className="stack">
           <section className="card" style={{ padding: 18 }}>
-            <h2 style={{ margin: "0 0 10px" }}>Alertas</h2>
-            {alerts.length ? <ul className="issues">{alerts.map((x) => <li key={x.code}><span className={`dot ${x.level}`} /><span>{x.text}{x.doc && <> · <Link href={`?doc=${x.doc}#documento`}>Añadir</Link></>}</span></li>)}</ul>
-              : <p className="muted" style={{ margin: 0 }}>{a.report_id ? "Sin alertas: el expediente está completo y vigente." : "Las alertas aparecerán cuando el informe esté listo."}</p>}
+            <h2 style={{ margin: "0 0 10px" }}>{t("Alertas", "Alerts")}</h2>
+            {alerts.length ? <ul className="issues">{alerts.map((x) => <li key={x.code}><span className={`dot ${x.level}`} /><span>{L(x.text)}{x.doc && <> · <Link href={`?doc=${x.doc}#documento`}>{t("Añadir", "Add")}</Link></>}</span></li>)}</ul>
+              : <p className="muted" style={{ margin: 0 }}>{a.report_id ? t("Sin alertas: el expediente está completo y vigente.", "No alerts: the file is complete and up to date.") : t("Las alertas aparecerán cuando el informe esté listo.", "Alerts will appear once the report is ready.")}</p>}
           </section>
 
           <section className="card" style={{ padding: 18 }}>
-            <h2 style={{ margin: "0 0 10px" }}>Expediente</h2>
+            <h2 style={{ margin: "0 0 10px" }}>{t("Expediente", "File")}</h2>
             <ul className="doclist">{list.map((d) => {
-              const [cls, label] = ST[d.status];
+              const [cls, es, en] = ST[d.status];
+              const label = t(es, en);
               return (
                 <li key={d.kind}>
-                  <div><b>{d.label}</b>{d.required && <span className="muted"> · requerido</span>}<div className="muted" style={{ fontSize: 13 }}>{d.expires ? `Caduca el ${d.expires}` : d.why ?? ""}</div></div>
-                  <span style={{ display: "flex", gap: 8, alignItems: "center" }}>{(d.status !== "falta" || d.required) && <span className={`chip ${cls}`}><i />{label}</span>}<Link href={`?doc=${d.kind}#documento`} style={{ fontSize: 13 }}>{d.status === "falta" ? "Añadir" : "Actualizar"}</Link></span>
+                  <div><b>{L(d.label)}</b>{d.required && <span className="muted"> · {t("requerido", "required")}</span>}<div className="muted" style={{ fontSize: 13 }}>{d.expires ? t(`Caduca el ${d.expires}`, `Expires on ${d.expires}`) : L(d.why ?? "")}</div></div>
+                  <span style={{ display: "flex", gap: 8, alignItems: "center" }}>{(d.status !== "falta" || d.required) && <span className={`chip ${cls}`}><i />{label}</span>}<Link href={`?doc=${d.kind}#documento`} style={{ fontSize: 13 }}>{d.status === "falta" ? t("Añadir", "Add") : t("Actualizar", "Update")}</Link></span>
                 </li>
               );
             })}</ul>
           </section>
 
           <section className="card stack" style={{ padding: 18 }} id="documento">
-            <div className="auto-head"><div><div className="eyebrow">Lector de documentos · IA</div><h2>Documentos</h2></div></div>
+            <div className="auto-head"><div><div className="eyebrow">{t("Lector de documentos · IA", "Document reader · AI")}</div><h2>{t("Documentos", "Documents")}</h2></div></div>
             <FileUploader assetId={a.id} section="documentos" />
-            <DocumentFiles files={docFiles} />
-            <details open={!!sp.doc}><summary style={{ cursor: "pointer", fontSize: 13.5 }}>¿No tienes el archivo? Pega el texto del documento</summary><div style={{ marginTop: 10 }}><DocumentForm assetId={a.id} initialKind={sp.doc} key={sp.doc ?? "doc"} /></div></details>
-            <div className="disc">Guardamos el original de forma privada para tu agencia y extraemos fechas e importes para cruzarlos con el Catastro. Los datos sensibles quedan pendientes de tu revisión. No es asesoramiento jurídico.</div>
+            <DocumentFiles files={docFiles} lang={lang} />
+            <details open={!!sp.doc}><summary style={{ cursor: "pointer", fontSize: 13.5 }}>{t("¿No tienes el archivo? Pega el texto del documento", "Don't have the file? Paste the document text")}</summary><div style={{ marginTop: 10 }}><DocumentForm assetId={a.id} initialKind={sp.doc} key={sp.doc ?? "doc"} /></div></details>
+            <div className="disc">{t("Guardamos el original de forma privada para tu agencia y extraemos fechas e importes para cruzarlos con el Catastro. Los datos sensibles quedan pendientes de tu revisión. No es asesoramiento jurídico.", "We store the original privately for your agency and extract dates and amounts to check them against the Cadastre. Sensitive data waits for your review. Not legal advice.")}</div>
           </section>
 
           {!!docs?.length && (
             <section className="card" style={{ padding: 18 }} id="documentos">
-              <h2 style={{ margin: "0 0 10px" }}>Documentos leídos</h2>
+              <h2 style={{ margin: "0 0 10px" }}>{t("Documentos leídos", "Documents read")}</h2>
               <ul className="doclist">{docs.map((d) => (
                 <li key={d.id}>
                   <div style={{ flex: 1 }}>
-                    <b>{DOC_LABEL[d.kind as DocKind]}</b> <span className="muted" style={{ fontSize: 13 }}>· {new Date(d.created_at).toLocaleDateString("es-ES")}{d.issued_at ? ` · emitido ${d.issued_at}` : ""}{d.expires_at ? ` · caduca ${d.expires_at}` : ""}</span>
+                    <b>{L(DOC_LABEL[d.kind as DocKind])}</b> <span className="muted" style={{ fontSize: 13 }}>· {new Date(d.created_at).toLocaleDateString(loc)}{d.issued_at ? ` · ${t("emitido", "issued")} ${d.issued_at}` : ""}{d.expires_at ? ` · ${t("caduca", "expires")} ${d.expires_at}` : ""}</span>
                     {d.summary && <p style={{ margin: "4px 0 0", fontSize: 13.5 }}>{d.summary}</p>}
-                    {((d.checks ?? []) as { level: string; text: string }[]).map((c, i) => <div key={i} style={{ fontSize: 13 }}><span className={`dot ${c.level}`} style={{ marginRight: 6 }} />{c.text}</div>)}
+                    {((d.checks ?? []) as { level: string; text: string }[]).map((c, i) => <div key={i} style={{ fontSize: 13 }}><span className={`dot ${c.level}`} style={{ marginRight: 6 }} />{L(c.text)}</div>)}
                     {d.needs_review && !d.reviewed_at && (
                       <div className="doc-review">
-                        <span className="chip warn"><i />Pendiente de revisar: datos sensibles</span>
+                        <span className="chip warn"><i />{t("Pendiente de revisar: datos sensibles", "Awaiting review: sensitive data")}</span>
                         <ul>{(((d.extracted as { campos?: { etiqueta: string; valor: string }[] } | null)?.campos) ?? []).map((f) => <li key={f.etiqueta}><span className="muted">{f.etiqueta}</span> <b>{f.valor}</b></li>)}</ul>
-                        <form action={confirmDocumentAction}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="asset_id" value={a.id} /><button className="btn acc" type="submit" style={{ padding: "7px 12px" }}>Confirmar datos</button></form>
+                        <form action={confirmDocumentAction}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="asset_id" value={a.id} /><button className="btn acc" type="submit" style={{ padding: "7px 12px" }}>{t("Confirmar datos", "Confirm data")}</button></form>
                       </div>
                     )}
                   </div>
-                  <form action={deleteDocumentAction}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="asset_id" value={a.id} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>Quitar</button></form>
+                  <form action={deleteDocumentAction}><input type="hidden" name="id" value={d.id} /><input type="hidden" name="asset_id" value={a.id} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>{t("Quitar", "Remove")}</button></form>
                 </li>
               ))}</ul>
             </section>
@@ -185,9 +195,9 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
 
         <div className="stack">
           <section className="card stack" style={{ padding: 18 }} id="multimedia">
-            <div className="auto-head"><div><div className="eyebrow">Fotos y multimedia</div><h2>Fotos, planos y vídeos</h2></div>{mediaFiles.length > 0 && <span className="chip">{mediaFiles.length}</span>}</div>
+            <div className="auto-head"><div><div className="eyebrow">{t("Fotos y multimedia", "Photos and media")}</div><h2>{t("Fotos, planos y vídeos", "Photos, floor plans and videos")}</h2></div>{mediaFiles.length > 0 && <span className="chip">{mediaFiles.length}</span>}</div>
             <FileUploader assetId={a.id} section="multimedia" />
-            <MediaGallery files={mediaFiles} />
+            <MediaGallery files={mediaFiles} lang={lang} />
           </section>
           <div id="anuncio" />
           <ListingPanel assetId={a.id} initial={(a.listing ?? null) as Listing | null} hasReport={!!a.report_id} />
@@ -195,62 +205,62 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           <ReplyPanel assetId={a.id} />
 
           <section className="card stack" style={{ padding: 18 }}>
-            <h2 style={{ margin: 0 }}>Contactos del inmueble</h2>
+            <h2 style={{ margin: 0 }}>{t("Contactos del inmueble", "Property contacts")}</h2>
             {links.length ? <ul className="doclist">{links.map((l) => (
               <li key={`${l.contact.id}-${l.role}`}>
-                <div><Link href={`/panel/contactos/${l.contact.id}`}><b>{l.contact.full_name}</b></Link> <span className="chip">{ROLE_LABEL[l.role]}</span><div className="muted" style={{ fontSize: 13 }}>{[l.contact.email, l.contact.phone].filter(Boolean).join(" · ")}</div></div>
-                <form action={unlinkContactAction}><input type="hidden" name="asset_id" value={a.id} /><input type="hidden" name="contact_id" value={l.contact.id} /><input type="hidden" name="role" value={l.role} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>Quitar</button></form>
+                <div><Link href={`/panel/contactos/${l.contact.id}`}><b>{l.contact.full_name}</b></Link> <span className="chip">{L(ROLE_LABEL[l.role])}</span><div className="muted" style={{ fontSize: 13 }}>{[l.contact.email, l.contact.phone].filter(Boolean).join(" · ")}</div></div>
+                <form action={unlinkContactAction}><input type="hidden" name="asset_id" value={a.id} /><input type="hidden" name="contact_id" value={l.contact.id} /><input type="hidden" name="role" value={l.role} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>{t("Quitar", "Remove")}</button></form>
               </li>
-            ))}</ul> : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Vincula al propietario y a los interesados: los contratos y los mensajes se rellenan con sus datos.</p>}
-            <details><summary style={{ cursor: "pointer", fontSize: 14 }}>Vincular contacto</summary><div style={{ marginTop: 10 }}><LinkContactForm assetId={a.id} contacts={(allContacts ?? []).map((c) => ({ id: c.id, label: [c.full_name, c.email].filter(Boolean).join(" · ") }))} /></div></details>
+            ))}</ul> : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Vincula al propietario y a los interesados: los contratos y los mensajes se rellenan con sus datos.", "Link the owner and interested parties: contracts and messages are filled in with their details.")}</p>}
+            <details><summary style={{ cursor: "pointer", fontSize: 14 }}>{t("Vincular contacto", "Link contact")}</summary><div style={{ marginTop: 10 }}><LinkContactForm assetId={a.id} contacts={(allContacts ?? []).map((c) => ({ id: c.id, label: [c.full_name, c.email].filter(Boolean).join(" · ") }))} /></div></details>
           </section>
 
           <section className="card stack" style={{ padding: 18 }} id="representacion">
-            <div className="auto-head"><div><div className="eyebrow">Representación · organismos públicos</div><h2>Trámites en nombre del propietario</h2></div></div>
-            <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Con una autorización del propietario en el registro oficial de apoderamientos, la agencia pide el IBI, la cédula y la certificación catastral con su certificado digital, sin que él tenga que buscarlos.</p>
+            <div className="auto-head"><div><div className="eyebrow">{t("Representación · organismos públicos", "Representation · public bodies")}</div><h2>{t("Trámites en nombre del propietario", "Procedures on the owner's behalf")}</h2></div></div>
+            <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Con una autorización del propietario en el registro oficial de apoderamientos, la agencia pide el IBI, la cédula y la certificación catastral con su certificado digital, sin que él tenga que buscarlos.", "With the owner's authorisation in the official power-of-attorney registry, the agency requests the property tax bill, the habitability certificate and the cadastral certificate with its digital certificate, without the owner having to find them.")}</p>
             {powerView ? <PowerCard p={powerView} /> : <RequestPowerForm assetId={a.id} owners={links.filter((l) => l.role === "propietario").map((l) => ({ id: l.contact.id, name: l.contact.full_name }))} missingLegal={!m.agency.legal_name || !m.agency.tax_id} />}
             {power?.status === "verificado" && <ProcedureList assetId={a.id} procedures={rep.procedures} covered={covered} card={{ owner: powerOwner?.full_name ?? null, ownerDoc: powerOwner?.id_doc ?? null, ownerAddress: powerOwner?.address ?? null, address: where, rc: prop?.ref_catastral ?? a.ref_catastral, legalName: m.agency.legal_name, taxId: m.agency.tax_id }} />}
           </section>
 
           <section className="card stack" style={{ padding: 18 }}>
-            <div className="auto-head" id="contratos"><div><div className="eyebrow">Agente de contratos · IA</div><h2>Contratos</h2></div></div>
+            <div className="auto-head" id="contratos"><div><div className="eyebrow">{t("Agente de contratos · IA", "Contracts agent · AI")}</div><h2>{t("Contratos", "Contracts")}</h2></div></div>
             {contracts.length ? <ul className="doclist">{contracts.map((c) => (
-              <li key={c.id}><Link href={`/panel/inmuebles/${a.id}/contratos/${c.id}`}><b>{c.kind === "alquiler" ? "Alquiler de vivienda" : "Arras"}</b></Link><span className="muted" style={{ fontSize: 13 }}>{c.status} · {new Date(c.updated_at).toLocaleDateString("es-ES")}</span></li>
-            ))}</ul> : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>El agente redacta el contrato con los datos del expediente y lo comprueba; tú lo revisas y lo validas.</p>}
+              <li key={c.id}><Link href={`/panel/inmuebles/${a.id}/contratos/${c.id}`}><b>{c.kind === "alquiler" ? t("Alquiler de vivienda", "Residential lease") : t("Arras", "Deposit contract")}</b></Link><span className="muted" style={{ fontSize: 13 }}>{L(c.status)} · {new Date(c.updated_at).toLocaleDateString(loc)}</span></li>
+            ))}</ul> : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("El agente redacta el contrato con los datos del expediente y lo comprueba; tú lo revisas y lo validas.", "The agent drafts the contract with the file's data and checks it; you review and validate it.")}</p>}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <form action={createContractAction}><input type="hidden" name="asset_id" value={a.id} /><input type="hidden" name="kind" value="alquiler" /><button className="btn ghost" type="submit">Nuevo contrato de alquiler</button></form>
-              <form action={createContractAction}><input type="hidden" name="asset_id" value={a.id} /><input type="hidden" name="kind" value="arras" /><button className="btn ghost" type="submit">Nuevo contrato de arras</button></form>
+              <form action={createContractAction}><input type="hidden" name="asset_id" value={a.id} /><input type="hidden" name="kind" value="alquiler" /><button className="btn ghost" type="submit">{t("Nuevo contrato de alquiler", "New lease")}</button></form>
+              <form action={createContractAction}><input type="hidden" name="asset_id" value={a.id} /><input type="hidden" name="kind" value="arras" /><button className="btn ghost" type="submit">{t("Nuevo contrato de arras", "New deposit contract")}</button></form>
             </div>
           </section>
 
           <section className="card" style={{ padding: 18 }}>
-            <h2 style={{ margin: "0 0 10px" }}>Informe del inmueble</h2>
+            <h2 style={{ margin: "0 0 10px" }}>{t("Informe del inmueble", "Property report")}</h2>
             {sum ? (
               <>
                 <div className="lights" style={{ marginBottom: 10 }}>
-                  <div className="light r"><b className="num">{sum.red}</b><span>Rojas</span></div>
-                  <div className="light a"><b className="num">{sum.amber}</b><span>Ámbar</span></div>
-                  <div className="light g"><b className="num">{sum.green}</b><span>Verdes</span></div>
+                  <div className="light r"><b className="num">{sum.red}</b><span>{t("Rojas", "Red")}</span></div>
+                  <div className="light a"><b className="num">{sum.amber}</b><span>{t("Ámbar", "Amber")}</span></div>
+                  <div className="light g"><b className="num">{sum.green}</b><span>{t("Verdes", "Green")}</span></div>
                 </div>
-                <ul className="issues" style={{ fontSize: 13.5 }}>{sum.issues.slice(0, 4).map((i, k) => <li key={k}><span className={`dot ${i.level}`} /><span>{i.text}</span></li>)}</ul>
-                <p style={{ margin: "10px 0 0" }}><Link href={`/informe/${report!.id}`} target="_blank">Ver informe completo</Link></p>
+                <ul className="issues" style={{ fontSize: 13.5 }}>{sum.issues.slice(0, 4).map((i, k) => <li key={k}><span className={`dot ${i.level}`} /><span>{L(i.text)}</span></li>)}</ul>
+                <p style={{ margin: "10px 0 0" }}><Link href={`/informe/${report!.id}`} target="_blank">{t("Ver informe completo", "See full report")}</Link></p>
               </>
-            ) : <p className="muted" style={{ margin: 0 }}>{pending ? "Generando…" : "Sin informe todavía."}</p>}
-            {a.operation !== "venta" && <p style={{ margin: "10px 0 0", fontSize: 13.5 }}><Link href="/alquiler">Comprobar la renta con el índice de referencia</Link></p>}
+            ) : <p className="muted" style={{ margin: 0 }}>{pending ? t("Generando…", "Generating…") : t("Sin informe todavía.", "No report yet.")}</p>}
+            {a.operation !== "venta" && <p style={{ margin: "10px 0 0", fontSize: 13.5 }}><Link href="/alquiler">{t("Comprobar la renta con el índice de referencia", "Check the rent against the reference index")}</Link></p>}
           </section>
 
           {a.report_id && (
             <section className="stack">
-              <h2 style={{ margin: "8px 0 0" }}>Compartir con tu marca</h2>
+              <h2 style={{ margin: "8px 0 0" }}>{t("Compartir con tu marca", "Share with your branding")}</h2>
               <ShareForm assetId={a.id} defaultAgent={m.email ?? ""} />
               {!!shares?.length && (
                 <ul className="doclist">{shares.map((s) => (
                   <li key={s.id}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="muted" style={{ fontSize: 13 }}>{new Date(s.created_at).toLocaleDateString("es-ES")} · {s.views} visita(s){s.agent_name ? ` · ${s.agent_name}` : ""}{s.revoked_at ? " · desactivado" : ""}</div>
+                      <div className="muted" style={{ fontSize: 13 }}>{new Date(s.created_at).toLocaleDateString(loc)} · {s.views} {t("visita(s)", "view(s)")}{s.agent_name ? ` · ${s.agent_name}` : ""}{s.revoked_at ? ` · ${t("desactivado", "disabled")}` : ""}</div>
                       {!s.revoked_at && <CopyField value={`${site}/r/${s.token}`} />}
                     </div>
-                    {!s.revoked_at && <form action={revokeShareAction}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="asset_id" value={a.id} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>Desactivar</button></form>}
+                    {!s.revoked_at && <form action={revokeShareAction}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="asset_id" value={a.id} /><button className="btn ghost" type="submit" style={{ padding: "6px 10px" }}>{t("Desactivar", "Disable")}</button></form>}
                   </li>
                 ))}</ul>
               )}
@@ -258,13 +268,13 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           )}
 
           <section className="card stack" style={{ padding: 18 }}>
-            <h2 style={{ margin: 0 }}>Actividad</h2>
+            <h2 style={{ margin: 0 }}>{t("Actividad", "Activity")}</h2>
             <ActivityForm assetId={a.id} back={`/panel/inmuebles/${a.id}`} />
-            <Timeline items={(acts ?? []) as ActivityItem[]} back={`/panel/inmuebles/${a.id}`} docsComplete={missing.length === 0} />
+            <Timeline items={(acts ?? []) as ActivityItem[]} back={`/panel/inmuebles/${a.id}`} docsComplete={missing.length === 0} lang={lang} />
           </section>
 
           {canManage(m) && (
-            <form action={deleteAssetAction}><input type="hidden" name="id" value={a.id} /><button className="btn ghost" type="submit">Quitar de la cartera</button></form>
+            <form action={deleteAssetAction}><input type="hidden" name="id" value={a.id} /><button className="btn ghost" type="submit">{t("Quitar de la cartera", "Remove from portfolio")}</button></form>
           )}
         </div>
       </div>

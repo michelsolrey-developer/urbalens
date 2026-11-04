@@ -1,5 +1,5 @@
 "use server";
-import { redirect } from "next/navigation";
+import { lredirect } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canManage, requireMembership } from "@/lib/agency/service";
@@ -31,7 +31,7 @@ export async function createContactAction(_: ActionState, fd: FormData): Promise
     if (assetId && role) await linkContact(m, assetId, r.contact.id, role as ContactRole);
     revalidatePath("/panel/contactos");
     if (assetId) { revalidatePath(`/panel/inmuebles/${assetId}`); return { ok: true, message: "Contacto creado y vinculado." }; }
-    redirect(`/panel/contactos/${r.contact.id}`);
+    return lredirect(`/panel/contactos/${r.contact.id}`);
   } catch (e) {
     if (e && typeof e === "object" && "digest" in e) throw e; // redirect
     return err(e, "No se pudo crear el contacto.");
@@ -50,7 +50,7 @@ export async function deleteContactAction(_: ActionState, fd: FormData): Promise
   if (!canManage(m)) return { error: "Solo los administradores pueden suprimir contactos." };
   try { await deleteContact(m, str(fd, "id")); } catch (e) { return err(e, "No se pudo suprimir."); }
   revalidatePath("/panel/contactos");
-  redirect("/panel/contactos?suprimido=1");
+  return lredirect("/panel/contactos?suprimido=1");
 }
 
 export async function linkContactAction(_: ActionState, fd: FormData): Promise<ActionState> {

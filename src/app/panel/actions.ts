@@ -1,6 +1,6 @@
 "use server";
+import { lredirect } from "@/i18n/server";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -35,13 +35,13 @@ const AgencyForm = z.object({
 
 export async function createAgencyAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const user = await currentUser();
-  if (!user) redirect("/login?tipo=agencia&next=/panel/alta");
-  if (await getMembership(user.id)) redirect("/panel");
+  if (!user) return lredirect("/login?tipo=agencia&next=/panel/alta");
+  if (await getMembership(user.id)) return lredirect("/panel");
   if ((await claimAccountType(user.id, "agencia")) !== "agencia") return { error: AGENCY_ONLY };
   const parsed = AgencyForm.safeParse({ name: str(fd, "name"), brand_color: str(fd, "brand_color") || "#0F5B57", logo_url: str(fd, "logo_url"), website: str(fd, "website"), contact_email: str(fd, "contact_email"), contact_phone: str(fd, "contact_phone") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   try { await createAgency(user.id, parsed.data); } catch (e) { return { error: e instanceof Error ? e.message : "No se pudo crear la agencia." }; }
-  redirect("/panel");
+  return lredirect("/panel");
 }
 
 export async function updateAgencyAction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -74,7 +74,7 @@ export async function addAssetAction(_: ActionState, fd: FormData): Promise<Acti
   } catch (e) { return { error: e instanceof Error ? e.message : "No se pudo añadir el inmueble." }; }
   if (!ids.length) return { error: "Ese inmueble ya está en tu cartera (misma referencia catastral). Búscalo en Inmuebles." };
   revalidatePath("/panel");
-  redirect(`/panel/inmuebles/${ids[0]}?generar=1`);
+  return lredirect(`/panel/inmuebles/${ids[0]}?generar=1`);
 }
 
 export async function previewImportAction(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -103,7 +103,7 @@ export async function deleteAssetAction(fd: FormData) {
   if (!canManage(m)) return;
   await createAdminClient().from("agency_assets").delete().eq("id", str(fd, "id")).eq("agency_id", m.agency.id);
   revalidatePath("/panel");
-  redirect("/panel");
+  return lredirect("/panel");
 }
 
 export async function retryAssetAction(fd: FormData) {
@@ -111,7 +111,7 @@ export async function retryAssetAction(fd: FormData) {
   assertWritable(m.agency);
   const id = str(fd, "id");
   await createAdminClient().from("agency_assets").update({ report_status: "pendiente", report_error: null }).eq("id", id).eq("agency_id", m.agency.id);
-  redirect(`/panel/inmuebles/${id}?generar=1`);
+  return lredirect(`/panel/inmuebles/${id}?generar=1`);
 }
 
 export async function refreshAlertsAction() {
@@ -196,10 +196,10 @@ export async function removeMemberAction(fd: FormData) {
 export async function acceptInviteAction(fd: FormData) {
   const token = str(fd, "token");
   const user = await currentUser();
-  if (!user) redirect(`/login?next=/panel/unirse/${token}`);
+  if (!user) return lredirect(`/login?next=/panel/unirse/${token}`);
   const r = await acceptInvite(token, user);
-  if (!r.ok) redirect(`/panel/unirse/${token}?error=${encodeURIComponent(r.error)}`);
-  redirect("/panel");
+  if (!r.ok) return lredirect(`/panel/unirse/${token}?error=${encodeURIComponent(r.error)}`);
+  return lredirect("/panel");
 }
 
 /* ------------------------------ API ------------------------------ */

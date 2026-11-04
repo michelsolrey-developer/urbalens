@@ -656,3 +656,6 @@ textarea.input.txt { font-family: var(--f-body); font-size: 14.5px; min-height: 
 .crm-lead { cursor: pointer; }
 @media (max-width: 640px) { .ld-form { grid-template-columns: 1fr; } .ld-stages button.lost { margin-left: 0; } .ld-note-new { flex-wrap: wrap; } .ld-note-new select { flex-basis: 100%; } }
 @media (prefers-reduced-motion: reduce) { .ld-load span { animation: none; } }
+.legal-note { padding: 12px 16px; background: var(--info-soft); border-color: transparent; font-size: 14px; }
+.app-powered { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.app-lang { margin: 0; }

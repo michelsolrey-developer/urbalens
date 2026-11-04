@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { requireMembership } from "@/lib/agency/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LEAD_STATUS } from "@/lib/agency/crm";
@@ -9,15 +9,22 @@ import { searchLeadIds } from "@/lib/agency/search";
 import { LeadBoard } from "@/components/panel/LeadBoard";
 import { eur } from "@/lib/format";
 import { AGE_BUCKETS } from "@/lib/agency/analytics-core";
+import { getLang } from "@/i18n/server";
+import { makeT } from "@/i18n/core";
+import { tr } from "@/i18n/dict";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Oportunidades", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getLang()) === "en" ? "Opportunities" : "Oportunidades", robots: { index: false } };
+}
 
-const KIND: Record<string, string> = { comprador: "Comprar", inquilino: "Alquilar", propietario: "Captación" };
+const KIND: Record<string, [string, string]> = { comprador: ["Comprar", "Buy"], inquilino: ["Alquilar", "Rent"], propietario: ["Captación", "Acquisition"] };
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<{ nuevo?: string; tipo?: string; antiguedad?: string; q?: string }> }) {
   const m = await requireMembership("/panel/leads");
   const sp = await searchParams;
+  const lang = await getLang();
+  const t = makeT(lang);
   const db = createAdminClient();
   let q = db.from("agency_leads").select("id, kind, status, budget, zone, needs, source, lost_reason, updated_at, agency_contacts(id, full_name, phone, email), agency_assets(id, address, title)").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(300);
   if (sp.tipo) q = q.eq("kind", sp.tipo);
@@ -38,26 +45,26 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   ]);
   const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] : x);
   return (
-    <PanelShell m={m} current="/panel/leads" title="Oportunidades" sub="Interesados en comprar o alquilar y propietarios en captación, de la primera llamada a la firma." actions={<Link className="btn acc" href="?nuevo=1">Nueva oportunidad</Link>}>
+    <PanelShell m={m} current="/panel/leads" title={t("Oportunidades", "Opportunities")} sub={t("Interesados en comprar o alquilar y propietarios en captación, de la primera llamada a la firma.", "People looking to buy or rent and owners you are winning over, from first call to signing.")} actions={<Link className="btn acc" href="?nuevo=1">{t("Nueva oportunidad", "New opportunity")}</Link>}>
       {sp.nuevo && <div style={{ maxWidth: 820, marginBottom: 16 }}><LeadForm contacts={(contacts ?? []).map((c) => ({ id: c.id, label: [c.full_name, c.email].filter(Boolean).join(" · ") }))} assets={(assets ?? []).map((a) => ({ id: a.id, label: a.title || a.address || a.id }))} /></div>}
       <form className="crm-filter" role="search">
-        <input className="input" name="q" defaultValue={sp.q ?? ""} placeholder="Buscar por nombre, teléfono, zona, inmueble o lo que busca" aria-label="Buscar oportunidades" style={{ flex: "1 1 280px" }} />
+        <input className="input" name="q" defaultValue={sp.q ?? ""} placeholder={t("Buscar por nombre, teléfono, zona, inmueble o lo que busca", "Search by name, phone, area, property or what they want")} aria-label={t("Buscar oportunidades", "Search opportunities")} style={{ flex: "1 1 280px" }} />
         {sp.tipo && <input type="hidden" name="tipo" value={sp.tipo} />}
-        <button className="btn ghost" type="submit">Buscar</button>
-        {sp.q && <Link href={sp.tipo ? `?tipo=${sp.tipo}` : "?"} className="as-link">Quitar búsqueda</Link>}
+        <button className="btn ghost" type="submit">{t("Buscar", "Search")}</button>
+        {sp.q && <Link href={sp.tipo ? `?tipo=${sp.tipo}` : "?"} className="as-link">{t("Quitar búsqueda", "Clear search")}</Link>}
       </form>
       <div className="crm-filter">
-        {[["", "Todas"], ["comprador", "Comprar"], ["inquilino", "Alquilar"], ["propietario", "Captación"]].map(([k, n]) => <Link key={k} href={`?${new URLSearchParams({ ...(k ? { tipo: k } : {}), ...(age ? { antiguedad: age.key } : {}), ...(sp.q ? { q: sp.q } : {}) })}`} className={`chip${(sp.tipo ?? "") === k ? " ok" : ""}`}>{n}</Link>)}
-        {age && <Link href={sp.tipo ? `?tipo=${sp.tipo}` : "?"} className="chip warn" aria-label="Quitar el filtro de antigüedad">En su etapa: {age.label} ×</Link>}
-        <span className="muted" style={{ fontSize: 13 }}>Las oportunidades de tu web o de portales entran solas con la API (<code>POST /api/v1/leads</code>).</span>
+        {[["", t("Todas", "All")], ["comprador", t("Comprar", "Buy")], ["inquilino", t("Alquilar", "Rent")], ["propietario", t("Captación", "Acquisition")]].map(([k, n]) => <Link key={k} href={`?${new URLSearchParams({ ...(k ? { tipo: k } : {}), ...(age ? { antiguedad: age.key } : {}), ...(sp.q ? { q: sp.q } : {}) })}`} className={`chip${(sp.tipo ?? "") === k ? " ok" : ""}`}>{n}</Link>)}
+        {age && <Link href={sp.tipo ? `?tipo=${sp.tipo}` : "?"} className="chip warn" aria-label={t("Quitar el filtro de antigüedad", "Clear the age filter")}>{t("En su etapa", "In stage for")}: {tr(age.label, lang)} ×</Link>}
+        <span className="muted" style={{ fontSize: 13 }}>{t("Las oportunidades de tu web o de portales entran solas con la API", "Opportunities from your website or portals come in automatically via the API")} (<code>POST /api/v1/leads</code>).</span>
       </div>
       <LeadBoard stages={LEAD_STATUS} initial={(leads ?? []).map((l) => {
         const c = one(l.agency_contacts) as { id: string; full_name: string } | null;
         const a = one(l.agency_assets) as { id: string; address: string | null; title: string | null } | null;
         return {
-          id: l.id, status: l.status, kindLabel: KIND[l.kind] ?? l.kind, source: l.source,
-          contact: c ? { id: c.id, name: c.full_name } : null, asset: a ? { id: a.id, label: a.title || a.address || "Inmueble" } : null,
-          meta: [l.budget ? eur(Number(l.budget)) : null, l.zone].filter(Boolean).join(" · "), needs: l.needs, lostReason: l.lost_reason,
+          id: l.id, status: l.status, kindLabel: KIND[l.kind] ? t(...KIND[l.kind]) : l.kind, source: l.source,
+          contact: c ? { id: c.id, name: c.full_name } : null, asset: a ? { id: a.id, label: a.title || a.address || t("Inmueble", "Property") } : null,
+          meta: [l.budget ? eur(Number(l.budget), lang) : null, l.zone].filter(Boolean).join(" · "), needs: l.needs, lostReason: l.lost_reason,
         };
       })} />
     </PanelShell>

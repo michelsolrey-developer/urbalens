@@ -120,6 +120,25 @@ export const PARTICULAR_STARTERS = [
 ];
 
 /** Preguntas de arranque que el panel ofrece tras validar la vivienda. */
+export const PARTICULAR_STARTERS_EN = [
+  "Summarise the most important points about this flat",
+  "What should I ask at the viewing?",
+  "Are there tourist flats or nightlife venues in the building?",
+  "What energy certificate does it have and how much will I spend on electricity?",
+  "Does it need a building inspection (ITE)?",
+  "What is going to change in the surrounding area?",
+];
+
+/** Preguntas de arranque que el panel ofrece tras validar la vivienda. */
+export const STARTERS_EN = [
+  "Summarise the most important points about this home",
+  "Are there tourist flats or nightlife venues in the building?",
+  "What energy certificate does it have and how much will it cost in electricity?",
+  "Does it need a building inspection (ITE)?",
+  "What is going to change in the surrounding area?",
+  "Write a description for the listing",
+];
+
 export const STARTERS = [
   "Resúmeme lo más importante de esta vivienda",
   "¿Hay pisos turísticos o locales de ocio en el edificio?",

@@ -7,6 +7,8 @@ export type JobResult = { rows: number; detail?: string };
 export type Job = {
   id: string;
   label: string;
+  /** Nombre en inglés para la página de fuentes. */
+  en: string;
   kind: "CKAN" | "SODA" | "ATOM" | "API" | "GBFS" | "GPKG";
   /** Grupo de ejecución del cron: cada grupo cabe en una función de 300 s. */
   group: "diario" | "semanal-a" | "semanal-b" | "semanal-c";
