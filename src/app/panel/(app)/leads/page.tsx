@@ -3,9 +3,9 @@ import Link from "next/link";
 import { requireMembership } from "@/lib/agency/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LEAD_STATUS } from "@/lib/agency/crm";
-import { setLeadStatusAction } from "@/app/panel/crm-actions";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { LeadForm } from "@/components/panel/CrmForms";
+import { LeadBoard } from "@/components/panel/LeadBoard";
 import { eur } from "@/lib/format";
 import { AGE_BUCKETS } from "@/lib/agency/analytics-core";
 
@@ -43,36 +43,15 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
         {age && <Link href={sp.tipo ? `?tipo=${sp.tipo}` : "?"} className="chip warn" aria-label="Quitar el filtro de antigüedad">En su etapa: {age.label} ×</Link>}
         <span className="muted" style={{ fontSize: 13 }}>Las oportunidades de tu web o de portales entran solas con la API (<code>POST /api/v1/leads</code>).</span>
       </div>
-      <div className="crm-board">
-        {LEAD_STATUS.map(([status, label]) => {
-          const col = (leads ?? []).filter((l) => l.status === status);
-          return (
-            <section key={status} className="crm-col">
-              <header><b>{label}</b><span className="badge">{col.length}</span></header>
-              {col.map((l) => {
-                const c = one(l.agency_contacts) as { id: string; full_name: string; phone: string | null; email: string | null } | null;
-                const a = one(l.agency_assets) as { id: string; address: string | null; title: string | null } | null;
-                return (
-                  <article key={l.id} className="card crm-lead">
-                    <div className="eyebrow">{KIND[l.kind]} · {l.source}</div>
-                    {c && <Link href={`/panel/contactos/${c.id}`}><b>{c.full_name}</b></Link>}
-                    {a && <Link href={`/panel/inmuebles/${a.id}`} className="muted" style={{ fontSize: 13 }}>{a.title || a.address}</Link>}
-                    <div className="muted" style={{ fontSize: 12.5 }}>{[l.budget ? eur(Number(l.budget)) : null, l.zone].filter(Boolean).join(" · ")}</div>
-                    {l.needs && <p style={{ margin: 0, fontSize: 13 }}>{l.needs.slice(0, 140)}{l.needs.length > 140 ? "…" : ""}</p>}
-                    {l.lost_reason && <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Motivo: {l.lost_reason}</p>}
-                    <form action={setLeadStatusAction} className="crm-move">
-                      <input type="hidden" name="id" value={l.id} />
-                      <select className="input" name="status" defaultValue={l.status} aria-label="Cambiar estado">{LEAD_STATUS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
-                      <input className="input" name="lost_reason" placeholder="Motivo si se pierde" aria-label="Motivo de descarte" />
-                      <button className="btn ghost" type="submit">Mover</button>
-                    </form>
-                  </article>
-                );
-              })}
-            </section>
-          );
-        })}
-      </div>
+      <LeadBoard stages={LEAD_STATUS} initial={(leads ?? []).map((l) => {
+        const c = one(l.agency_contacts) as { id: string; full_name: string } | null;
+        const a = one(l.agency_assets) as { id: string; address: string | null; title: string | null } | null;
+        return {
+          id: l.id, status: l.status, kindLabel: KIND[l.kind] ?? l.kind, source: l.source,
+          contact: c ? { id: c.id, name: c.full_name } : null, asset: a ? { id: a.id, label: a.title || a.address || "Inmueble" } : null,
+          meta: [l.budget ? eur(Number(l.budget)) : null, l.zone].filter(Boolean).join(" · "), needs: l.needs, lostReason: l.lost_reason,
+        };
+      })} />
     </PanelShell>
   );
 }

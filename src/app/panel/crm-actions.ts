@@ -154,3 +154,14 @@ export async function createUploadLinkAction(fd: FormData) {
   await createLink(m, assetId, audience, str(fd, "contact_id") || null);
   revalidatePath(`/panel/inmuebles/${assetId}`);
 }
+
+/** Mover una oportunidad de etapa desde el tablero (arrastrar y soltar). */
+export async function moveLeadAction(id: string, status: string, lostReason: string | null): Promise<ActionState> {
+  const m = await requireMembership("/panel/leads");
+  const { LEAD_STATUS } = await import("@/lib/agency/crm");
+  if (!LEAD_STATUS.some(([k]) => k === status)) return { error: "Etapa no válida." };
+  try { await setLeadStatus(m, id, status as LeadStatus, lostReason); } catch (e) { return err(e, "No se pudo mover la oportunidad."); }
+  revalidatePath("/panel/leads");
+  revalidatePath("/panel");
+  return { ok: true };
+}
