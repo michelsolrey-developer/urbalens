@@ -113,7 +113,7 @@ export function LegalForm({ legalName, taxId }: { legalName: string | null; taxI
   const [s, action] = useActionState(saveLegalAction, {});
   return (
     <form action={action} className="card stack" style={{ padding: 18 }} id="legal">
-      <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Datos legales</h2>
+      <h2 style={{ margin: 0 }}>Datos legales</h2>
       <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Figuran como representante cuando el propietario os autoriza en Represent@ o en el REA. Los trámites los hacéis con el certificado digital de la agencia; Urbalens no lo guarda.</p>
       <div className="form-grid">
         <label className="field">Razón social<input className="input" name="legal_name" defaultValue={legalName ?? ""} placeholder="Finques Gràcia, S.L." required /></label>

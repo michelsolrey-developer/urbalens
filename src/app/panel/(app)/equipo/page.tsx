@@ -25,7 +25,7 @@ export default async function TeamPage() {
     <PanelShell m={m} current="/panel/equipo">
       <div className="two">
         <section className="stack">
-          <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Miembros</h2>
+          <h2 style={{ margin: 0 }}>Miembros</h2>
           <ul className="doclist">{people.map((p) => (
             <li key={p.user_id}>
               <div><b>{p.email}</b>{p.user_id === m.userId && <span className="muted"> · tú</span>}<div className="muted" style={{ fontSize: 13 }}>{ROLE[p.role]} · desde {new Date(p.created_at).toLocaleDateString("es-ES")}</div></div>
@@ -40,7 +40,7 @@ export default async function TeamPage() {
           </>)}
         </section>
         <section className="stack">
-          <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Invitar a un agente</h2>
+          <h2 style={{ margin: 0 }}>Invitar a un agente</h2>
           {canManage(m) ? <InviteForm /> : <p className="muted">Pide a un administrador que te invite.</p>}
           <p className="muted" style={{ fontSize: 13, margin: 0 }}>Envía el enlace por email o WhatsApp. El agente entra con ese mismo email y queda unido a la agencia.</p>
         </section>

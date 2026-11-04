@@ -38,7 +38,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
       <ProcessQueue pending={pending} />
       {stats.length === 0 ? (
         <div className="card" style={{ padding: 24 }}>
-          <h2 style={{ fontFamily: "var(--f-display)", marginTop: 0 }}>Empieza por tu cartera</h2>
+          <h2 style={{ marginTop: 0 }}>Empieza por tu cartera</h2>
           <p>Importa la exportación de tu CRM o añade un inmueble. Generamos el informe de cada uno y te avisamos de lo que falta o caduca.</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Link className="btn acc" href="/panel/importar">Importar del CRM</Link><Link className="btn ghost" href="/panel/inmuebles/nuevo">Añadir un inmueble</Link></div>
         </div>

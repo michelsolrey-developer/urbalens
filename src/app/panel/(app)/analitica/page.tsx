@@ -52,7 +52,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         <div className="ana-kpi rise" style={{ ["--k" as string]: "var(--s1)" }}><span>Oportunidades nuevas</span><b><CountUp value={a.kpis.leads} /></b><small>en {period}</small></div>
         <div className="ana-kpi rise" style={{ ["--k" as string]: "var(--s3)", ["--d" as string]: 1 }}><span>Tasa de cierre</span><b>{a.kpis.winRate === null ? "—" : <CountUp value={Math.round(a.kpis.winRate * 100)} suffix=" %" />}</b><small>{a.kpis.won} ganadas de las cerradas</small></div>
         <div className="ana-kpi rise" style={{ ["--k" as string]: "var(--s2)", ["--d" as string]: 2 }}><span>Inmuebles dados de alta</span><b><CountUp value={a.kpis.assets} /></b><small>en {period}</small></div>
-        <div className="ana-kpi rise" style={{ ["--k" as string]: "var(--s1)", ["--d" as string]: 3 }}><span>Tiempo ahorrado por la IA</span><b>≈ <CountUp value={a.ai.hours} decimals={a.ai.hours < 10 ? 1 : 0} suffix=" h" /></b><small>estimación, {a.ai.total} tareas</small></div>
+        <div className="ana-kpi rise" style={{ ["--k" as string]: "var(--s1)", ["--d" as string]: 3 }}><span>Tiempo ahorrado por la IA</span><b><span className="approx" aria-label="aproximadamente">≈</span><CountUp value={a.ai.hours} decimals={a.ai.hours < 10 ? 1 : 0} suffix=" h" /></b><small>estimación · {a.ai.total} tarea{a.ai.total === 1 ? "" : "s"}</small></div>
       </div>
 
       <h2 className="ana-sec">Embudo de oportunidades</h2>

@@ -133,13 +133,13 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
       <div className="two">
         <div className="stack">
           <section className="card" style={{ padding: 18 }}>
-            <h2 style={{ fontFamily: "var(--f-display)", margin: "0 0 10px" }}>Alertas</h2>
+            <h2 style={{ margin: "0 0 10px" }}>Alertas</h2>
             {alerts.length ? <ul className="issues">{alerts.map((x) => <li key={x.code}><span className={`dot ${x.level}`} /><span>{x.text}{x.doc && <> · <Link href={`?doc=${x.doc}#documento`}>Añadir</Link></>}</span></li>)}</ul>
               : <p className="muted" style={{ margin: 0 }}>{a.report_id ? "Sin alertas: el expediente está completo y vigente." : "Las alertas aparecerán cuando el informe esté listo."}</p>}
           </section>
 
           <section className="card" style={{ padding: 18 }}>
-            <h2 style={{ fontFamily: "var(--f-display)", margin: "0 0 10px" }}>Expediente</h2>
+            <h2 style={{ margin: "0 0 10px" }}>Expediente</h2>
             <ul className="doclist">{list.map((d) => {
               const [cls, label] = ST[d.status];
               return (
@@ -161,7 +161,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
 
           {!!docs?.length && (
             <section className="card" style={{ padding: 18 }} id="documentos">
-              <h2 style={{ fontFamily: "var(--f-display)", margin: "0 0 10px" }}>Documentos leídos</h2>
+              <h2 style={{ margin: "0 0 10px" }}>Documentos leídos</h2>
               <ul className="doclist">{docs.map((d) => (
                 <li key={d.id}>
                   <div style={{ flex: 1 }}>
@@ -195,7 +195,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           <ReplyPanel assetId={a.id} />
 
           <section className="card stack" style={{ padding: 18 }}>
-            <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Contactos del inmueble</h2>
+            <h2 style={{ margin: 0 }}>Contactos del inmueble</h2>
             {links.length ? <ul className="doclist">{links.map((l) => (
               <li key={`${l.contact.id}-${l.role}`}>
                 <div><Link href={`/panel/contactos/${l.contact.id}`}><b>{l.contact.full_name}</b></Link> <span className="chip">{ROLE_LABEL[l.role]}</span><div className="muted" style={{ fontSize: 13 }}>{[l.contact.email, l.contact.phone].filter(Boolean).join(" · ")}</div></div>
@@ -224,7 +224,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           </section>
 
           <section className="card" style={{ padding: 18 }}>
-            <h2 style={{ fontFamily: "var(--f-display)", margin: "0 0 10px" }}>Informe del inmueble</h2>
+            <h2 style={{ margin: "0 0 10px" }}>Informe del inmueble</h2>
             {sum ? (
               <>
                 <div className="lights" style={{ marginBottom: 10 }}>
@@ -241,7 +241,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
 
           {a.report_id && (
             <section className="stack">
-              <h2 style={{ fontFamily: "var(--f-display)", margin: "8px 0 0" }}>Compartir con tu marca</h2>
+              <h2 style={{ margin: "8px 0 0" }}>Compartir con tu marca</h2>
               <ShareForm assetId={a.id} defaultAgent={m.email ?? ""} />
               {!!shares?.length && (
                 <ul className="doclist">{shares.map((s) => (
@@ -258,7 +258,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           )}
 
           <section className="card stack" style={{ padding: 18 }}>
-            <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Actividad</h2>
+            <h2 style={{ margin: 0 }}>Actividad</h2>
             <ActivityForm assetId={a.id} back={`/panel/inmuebles/${a.id}`} />
             <Timeline items={(acts ?? []) as ActivityItem[]} back={`/panel/inmuebles/${a.id}`} docsComplete={missing.length === 0} />
           </section>

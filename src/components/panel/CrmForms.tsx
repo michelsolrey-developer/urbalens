@@ -147,7 +147,7 @@ export function ContactsImportForm() {
   const [s, action] = useActionState(importContactsAction, {});
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
-      <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Contactos</h2>
+      <h2 style={{ margin: 0 }}>Contactos</h2>
       <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Pega el CSV de clientes de tu CRM: nombre, apellidos, email, teléfono, DNI, dirección, tipo (propietario, comprador, inquilino) y consentimiento. No duplicamos: emparejamos por referencia, email o teléfono.</p>
       <textarea className="input" name="csv" rows={6} required placeholder={"nombre;apellidos;email;telefono;tipo\nLaura;Puig;laura@ejemplo.com;600000000;propietaria"} />
       <div><Submit pending="Importando…">Importar contactos</Submit></div>
@@ -161,7 +161,7 @@ export function FeedForm({ url, syncedAt, error }: { url: string | null; syncedA
   const imported = (s.data?.imported as number | undefined) ?? 0;
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
-      <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Conectar el CRM por feed XML</h2>
+      <h2 style={{ margin: 0 }}>Conectar el CRM por feed XML</h2>
       <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>La mayoría de CRM (Inmovilla, Witei, Mobilia…) exportan la cartera en XML para portales (formato Kyero). Pega la dirección del feed: lo leemos ahora y cada noche, damos de alta lo nuevo y actualizamos lo que cambia.</p>
       <label className="field">Dirección del feed<input className="input" name="feed_url" type="url" required defaultValue={url ?? ""} placeholder="https://tucrm.com/export/kyero/agencia.xml" /></label>
       <div><Submit pending="Leyendo el feed…">{url ? "Sincronizar ahora" : "Conectar y sincronizar"}</Submit></div>

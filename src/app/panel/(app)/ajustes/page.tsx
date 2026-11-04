@@ -19,11 +19,11 @@ export default async function SettingsPage() {
   return (
     <PanelShell m={m} current="/panel/ajustes">
       <div className="stack" style={{ maxWidth: 900 }}>
-        <h2 style={{ fontFamily: "var(--f-display)", margin: 0 }}>Marca</h2>
+        <h2 style={{ margin: 0 }}>Marca</h2>
         {admin ? <AgencyForm mode="ajustes" defaults={m.agency} /> : <p className="muted">Solo los administradores pueden cambiar la marca.</p>}
         {admin && <LegalForm legalName={m.agency.legal_name} taxId={m.agency.tax_id} />}
 
-        <h2 id="api" style={{ fontFamily: "var(--f-display)", margin: "18px 0 0" }}>Integración con tu CRM</h2>
+        <h2 id="api" style={{ margin: "18px 0 0" }}>Integración con tu CRM</h2>
         <p style={{ margin: 0 }}>Urbalens no sustituye a tu CRM: se conecta a él. Con una clave de API, el CRM envía cada inmueble nuevo y recibe el enlace del informe y sus alertas.</p>
         {admin && <ApiKeyForm />}
         {!!keys?.length && (
