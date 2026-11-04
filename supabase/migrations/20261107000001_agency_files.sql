@@ -3,7 +3,7 @@
 -- desde el servidor) y no se borran mientras la agencia tenga cuenta.
 
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('agency-files', 'agency-files', false, 209715200)
+values ('agency-files', 'agency-files', false, 52428800)
 on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;
 
 create table if not exists public.agency_files (

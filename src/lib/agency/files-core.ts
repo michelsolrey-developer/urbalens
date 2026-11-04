@@ -2,13 +2,14 @@
 
 export type FileCategory = "documento" | "foto" | "plano" | "video" | "otro";
 export const MB = 1024 * 1024;
-export const MAX_VIDEO = 200 * MB;
+/** Plan gratuito de Supabase: 50 MB por archivo como máximo. Con el plan Pro se puede subir (y cambiar aquí y en el almacén). */
+export const MAX_VIDEO = 50 * MB;
 export const MAX_FILE = 20 * MB;
 export const BUCKET = "agency-files";
 
 const BLOCKED = /\.(exe|bat|cmd|com|msi|scr|ps1|sh|app|dmg|jar|js|mjs|vbs|dll)$/i;
 
-/** Límite de tamaño por archivo: 200 MB los vídeos, 20 MB el resto. */
+/** Límite de tamaño por archivo: 50 MB los vídeos, 20 MB el resto. */
 export function sizeLimit(mime: string): number {
   return mime.startsWith("video/") ? MAX_VIDEO : MAX_FILE;
 }

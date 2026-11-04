@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { aiReadable, categorize, MB, safeName, sizeLimit, validateFile } from "./files-core";
 
 describe("archivos · límites y tipos", () => {
-  it("200 MB por vídeo y 20 MB por el resto", () => {
-    expect(sizeLimit("video/mp4")).toBe(200 * MB);
+  it("50 MB por vídeo (máximo del plan gratuito de Supabase) y 20 MB por el resto", () => {
+    expect(sizeLimit("video/mp4")).toBe(50 * MB);
     expect(sizeLimit("application/pdf")).toBe(20 * MB);
-    expect(validateFile({ name: "visita.mp4", size: 150 * MB, mime: "video/mp4" })).toBeNull();
-    expect(validateFile({ name: "visita.mp4", size: 250 * MB, mime: "video/mp4" })).toMatch(/200 MB/);
+    expect(validateFile({ name: "visita.mp4", size: 45 * MB, mime: "video/mp4" })).toBeNull();
+    expect(validateFile({ name: "visita.mp4", size: 60 * MB, mime: "video/mp4" })).toMatch(/50 MB/);
     expect(validateFile({ name: "nota.pdf", size: 25 * MB, mime: "application/pdf" })).toMatch(/20 MB/);
     expect(validateFile({ name: "virus.exe", size: 10, mime: "application/octet-stream" })).toMatch(/no se puede subir/);
   });
