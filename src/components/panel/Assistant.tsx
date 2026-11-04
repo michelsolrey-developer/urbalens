@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { useEffect, useRef, useState } from "react";
 import type { Candidate, ChatMessage } from "@/lib/agency/assistant-core";
 import type { ReportSummary } from "@/lib/report/types";

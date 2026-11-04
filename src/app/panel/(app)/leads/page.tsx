@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { requireMembership } from "@/lib/agency/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LEAD_STATUS } from "@/lib/agency/crm";

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { useEffect, useRef, useState } from "react";
 import { Bubble, RichText, Send, Typing } from "./Assistant";
 import { ACTION_TITLE, type AgentAction, type ActionType } from "@/lib/agency/agent-core";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { notFound } from "next/navigation";
 import { getAssetForMember, requireMembership } from "@/lib/agency/service";
 import { assetContacts, ROLE_LABEL } from "@/lib/agency/crm";

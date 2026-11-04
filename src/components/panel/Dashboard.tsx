@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { IcAlert, IcCalendar, IcCheck, IcChevron, IcClock, IcDoc, IcEye, IcHome } from "./Icons";
 import { ChartEmpty, ColumnChart, CountUp, SplitBar } from "./Charts";
 import { CLIENT_GROUPS, MIN_POINTS } from "@/lib/agency/analytics-core";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { requireMembership } from "@/lib/agency/service";
 import { searchAll } from "@/lib/agency/search";
 import { PanelShell } from "@/components/panel/PanelShell";

@@ -1,6 +1,7 @@
 "use client";
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "@/i18n/Link";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useLRouter as useRouter } from "@/i18n/client";
 import { useEffect, useId, useRef, useState } from "react";
 import { IcContacts, IcFunnel, IcHome, IcSearch } from "./Icons";
 

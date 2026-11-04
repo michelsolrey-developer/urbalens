@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import {
   addAssetAction, addDocumentAction, createAgencyAction, createApiKeyAction, importAction, inviteAction, previewImportAction, shareAction, updateAgencyAction,
   type ActionState,

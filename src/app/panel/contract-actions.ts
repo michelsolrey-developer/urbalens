@@ -1,5 +1,5 @@
 "use server";
-import { redirect } from "next/navigation";
+import { lredirect } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { getAssetForMember, requireMembership } from "@/lib/agency/service";
 import { createContract, getContract, saveContractBody, saveContractData, setContractStatus, validateContract } from "@/lib/contracts/service";
@@ -15,9 +15,9 @@ export async function createContractAction(fd: FormData) {
   const m = await requireMembership("/panel");
   const assetId = str(fd, "asset_id");
   const kind = str(fd, "kind") === "arras" ? "arras" : "alquiler";
-  if (!(await getAssetForMember(m, assetId))) redirect("/panel/inmuebles");
+  if (!(await getAssetForMember(m, assetId))) return lredirect("/panel/inmuebles");
   const id = await createContract(m, assetId, kind);
-  redirect(path(assetId, id));
+  return lredirect(path(assetId, id));
 }
 
 function dataFrom(kind: "alquiler" | "arras", fd: FormData): ContractData {

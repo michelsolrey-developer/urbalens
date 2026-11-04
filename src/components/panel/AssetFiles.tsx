@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useLRouter as useRouter } from "@/i18n/client";
 import { createClient } from "@/lib/supabase/client";
 import { BUCKET, MAX_FILE, MAX_VIDEO, MB, validateFile } from "@/lib/agency/files-core";
 

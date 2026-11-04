@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { requireMembership } from "@/lib/agency/service";
 import { fullAnalytics, parseFilters, type AnaFilters } from "@/lib/agency/analytics";
 import { AI_TASKS, CLIENT_GROUPS, MIN_POINTS, shortName } from "@/lib/agency/analytics-core";

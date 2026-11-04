@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/i18n/Link";
+import { useLRouter as useRouter } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import { moveLeadAction } from "@/app/panel/crm-actions";
 import { LeadDetails } from "./LeadDetails";

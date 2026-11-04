@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/i18n/Link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireMembership } from "@/lib/agency/service";
 import { PageTitle } from "@/components/panel/AppChrome";

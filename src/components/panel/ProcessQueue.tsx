@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useLRouter as useRouter } from "@/i18n/client";
 
 /** Llama al servidor en bucle hasta que no queden informes pendientes y refresca la página. */
 export function ProcessQueue({ pending, auto = true }: { pending: number; auto?: boolean }) {

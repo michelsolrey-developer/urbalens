@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useLRouter as useRouter } from "@/i18n/client";
 import { saveContractBodyAction, saveContractDataAction, validateContractAction } from "@/app/panel/contract-actions";
 import type { DepositData, RentalData } from "@/lib/contracts/model";
 import { Msg, Submit } from "./Forms";

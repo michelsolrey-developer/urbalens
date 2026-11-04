@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useLRouter as useRouter } from "@/i18n/client";
 import type { Listing, ListingLang } from "@/lib/agency/automations";
 
 const LANGS: [ListingLang, string][] = [["es", "Castellano"], ["ca", "Català"], ["en", "English"]];

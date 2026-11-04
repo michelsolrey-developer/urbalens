@@ -1,7 +1,9 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { useLRouter as useRouter } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/lib/agency/assistant-core";
+import { useLang, useT } from "@/i18n/client";
+import { trUnit, trUse } from "@/i18n/dict";
 
 type Found = { address: string | null; parcelRef: string; candidates: Candidate[]; suggestedRef: string | null };
 
@@ -12,6 +14,8 @@ const fmtRc = (rc: string) => rc.length === 20 ? `${rc.slice(0, 7)} ${rc.slice(7
  * 2) la persona elige la vivienda y confirma su referencia catastral → informe.
  */
 export function SearchForm() {
+  const t = useT();
+  const lang = useLang();
   const router = useRouter();
   const [busy, setBusy] = useState<"locate" | "report" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -36,10 +40,10 @@ export function SearchForm() {
     try {
       const res = await fetch("/api/reports/locate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: f.query, floor: f.floor, door: f.door }) });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "No encontramos esa dirección.");
+      if (!res.ok) throw new Error(json.error ?? t("No encontramos esa dirección.", "We couldn't find that address."));
       setFound(json); setRef(json.suggestedRef);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error inesperado.");
+      setError(err instanceof Error ? err.message : t("Error inesperado.", "Unexpected error."));
     } finally {
       setBusy(null);
     }
@@ -52,10 +56,10 @@ export function SearchForm() {
       const body = { ref, confirmed: true, kind, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) };
       const res = await fetch("/api/reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "No hemos podido generar el informe.");
+      if (!res.ok) throw new Error(json.error ?? t("No hemos podido generar el informe.", "We couldn't generate the report."));
       router.push(`/informe/${json.id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error inesperado.");
+      setError(err instanceof Error ? err.message : t("Error inesperado.", "Unexpected error."));
       setBusy(null);
     }
   }
@@ -68,16 +72,16 @@ export function SearchForm() {
       <form onSubmit={locate} className="search-form">
         <div className="row">
           <input className="input" name="query" required minLength={5} autoComplete="street-address"
-            placeholder="Calle y número, Barcelona · o referencia catastral" aria-label="Dirección o referencia catastral" onChange={() => found && setFound(null)} />
-          <button className="btn acc" type="submit" disabled={!!busy}>{busy === "locate" ? "Buscando en el Catastro…" : "Conocer este piso"}</button>
+            placeholder={t("Calle y número, Barcelona · o referencia catastral", "Street and number, Barcelona · or cadastral reference")} aria-label={t("Dirección o referencia catastral", "Address or cadastral reference")} onChange={() => found && setFound(null)} />
+          <button className="btn acc" type="submit" disabled={!!busy}>{busy === "locate" ? t("Buscando en el Catastro…", "Searching the Cadastre…") : t("Conocer este piso", "Check this flat")}</button>
         </div>
         <details>
-          <summary>Afinar: planta, puerta, precio y metros del anuncio</summary>
+          <summary>{t("Afinar: planta, puerta, precio y metros del anuncio", "Refine: floor, door, price and advertised floor area")}</summary>
           <div className="extra">
-            <label className="field">Planta<input className="input" name="floor" placeholder="3" /></label>
-            <label className="field">Puerta<input className="input" name="door" placeholder="1" /></label>
-            <label className="field">Precio (€)<input className="input" name="price" inputMode="numeric" placeholder="389000" /></label>
-            <label className="field">m² del anuncio<input className="input" name="advertisedM2" inputMode="numeric" placeholder="75" /></label>
+            <label className="field">{t("Planta", "Floor")}<input className="input" name="floor" placeholder="3" /></label>
+            <label className="field">{t("Puerta", "Door")}<input className="input" name="door" placeholder="1" /></label>
+            <label className="field">{t("Precio (€)", "Price (€)")}<input className="input" name="price" inputMode="numeric" placeholder="389000" /></label>
+            <label className="field">{t("m² del anuncio", "Advertised m²")}<input className="input" name="advertisedM2" inputMode="numeric" placeholder="75" /></label>
           </div>
         </details>
       </form>
@@ -85,22 +89,22 @@ export function SearchForm() {
       {found && (
         <div className="card sf-verify">
           <div>
-            <div className="eyebrow">Finca encontrada en el Catastro</div>
-            <b className="sf-addr">{found.address ?? "Finca"}</b>
-            <span className="muted sf-parcel">Parcela {found.parcelRef}</span>
+            <div className="eyebrow">{t("Finca encontrada en el Catastro", "Building found in the Cadastre")}</div>
+            <b className="sf-addr">{found.address ?? t("Finca", "Building")}</b>
+            <span className="muted sf-parcel">{t("Parcela", "Plot")} {found.parcelRef}</span>
           </div>
           {found.candidates.length > 1 && (
             <>
               <div className="sf-head">
-                <span>Elige tu vivienda ({found.candidates.length} inmuebles)</span>
-                {found.candidates.length > 6 && <input className="input" placeholder="Filtrar: planta 3, puerta 1…" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtrar inmuebles" />}
+                <span>{t("Elige tu vivienda", "Choose your home")} ({found.candidates.length} {t("inmuebles", "units")})</span>
+                {found.candidates.length > 6 && <input className="input" placeholder={t("Filtrar: planta 3, puerta 1…", "Filter: floor 3, door 1…")} value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={t("Filtrar inmuebles", "Filter units")} />}
               </div>
-              <div ref={box} className="sf-units" role="radiogroup" aria-label="Elige la vivienda">
+              <div ref={box} className="sf-units" role="radiogroup" aria-label={t("Elige la vivienda", "Choose the home")}>
                 {list.map((c) => (
                   <label key={c.ref} className={`sf-unit${ref === c.ref ? " on" : ""}`}>
                     <input type="radio" name="unit" checked={ref === c.ref} onChange={() => { setRef(c.ref); setOk(false); }} />
-                    <span><b>{c.label}</b><small>{[c.use, c.builtM2 ? `${c.builtM2} m²` : null, c.yearBuilt].filter(Boolean).join(" · ")}</small></span>
-                    {c.ref === found.suggestedRef && <em>coincide</em>}
+                    <span><b>{trUnit(c.label, lang)}</b><small>{[trUse(c.use, lang), c.builtM2 ? `${c.builtM2} m²` : null, c.yearBuilt].filter(Boolean).join(" · ")}</small></span>
+                    {c.ref === found.suggestedRef && <em>{t("coincide", "match")}</em>}
                   </label>
                 ))}
               </div>
@@ -108,21 +112,21 @@ export function SearchForm() {
           )}
           {ref ? (
             <div className="sf-rc">
-              <span className="eyebrow">Referencia catastral</span>
+              <span className="eyebrow">{t("Referencia catastral", "Cadastral reference")}</span>
               <code>{fmtRc(ref)}</code>
               <label className="sf-check">
                 <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
-                <span>He comprobado que es la vivienda que busco (anuncio, nota simple o ficha del Catastro).</span>
+                <span>{t("He comprobado que es la vivienda que busco (anuncio, nota simple o ficha del Catastro).", "I have checked this is the home I'm looking for (listing, registry extract or Cadastre record).")}</span>
               </label>
-              <div className="sf-kind" role="radiogroup" aria-label="Operación">
-                {(["compra", "alquiler"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{k === "compra" ? "Voy a comprar" : "Voy a alquilar"}</button>)}
+              <div className="sf-kind" role="radiogroup" aria-label={t("Operación", "Transaction")}>
+                {(["compra", "alquiler"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{k === "compra" ? t("Voy a comprar", "I'm buying") : t("Voy a alquilar", "I'm renting")}</button>)}
               </div>
               <div className="sf-actions">
-                <button className="btn acc" type="button" disabled={!ok || !!busy} onClick={generate}>{busy === "report" ? "Consultando más de 20 fuentes…" : "Ver el informe"}</button>
-                <a className="btn ghost" href={sede} target="_blank" rel="noreferrer">Ver en la Sede del Catastro</a>
+                <button className="btn acc" type="button" disabled={!ok || !!busy} onClick={generate}>{busy === "report" ? t("Consultando más de 20 fuentes…", "Checking 20+ sources…") : t("Ver el informe", "See the report")}</button>
+                <a className="btn ghost" href={sede} target="_blank" rel="noreferrer">{t("Ver en la Sede del Catastro", "View on the Cadastre website")}</a>
               </div>
             </div>
-          ) : <p className="muted" style={{ margin: 0 }}>Elige la vivienda para ver su referencia catastral.</p>}
+          ) : <p className="muted" style={{ margin: 0 }}>{t("Elige la vivienda para ver su referencia catastral.", "Choose the home to see its cadastral reference.")}</p>}
         </div>
       )}
       {error && <p className="error" role="alert">{error}</p>}

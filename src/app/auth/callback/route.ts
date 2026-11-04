@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { claimAccountType } from "@/lib/accounts";
 import { landingFor, type AccountType } from "@/lib/accounts-core";
+import { localize } from "@/i18n/core";
+import { getLang } from "@/i18n/server";
 
 /**
  * Destino del enlace mágico de Supabase. La primera vez fija el tipo de cuenta según la pestaña
@@ -15,7 +17,8 @@ export async function GET(req: Request) {
   const supabase = await createClient();
   if (code) await supabase.auth.exchangeCodeForSession(code);
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.redirect(new URL("/login", url.origin));
+  const lang = await getLang(); // el de la cookie: el enlace llega desde el correo, sin página de origen
+  if (!user) return NextResponse.redirect(new URL(localize("/login", lang), url.origin));
   const type = await claimAccountType(user.id, tipo);
-  return NextResponse.redirect(new URL(landingFor(type, next), url.origin));
+  return NextResponse.redirect(new URL(localize(landingFor(type, next), lang), url.origin));
 }
