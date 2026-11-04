@@ -6,6 +6,9 @@ import { PanelShell } from "@/components/panel/PanelShell";
 import { AgencyForm, ApiKeyForm } from "@/components/panel/Forms";
 import { LegalForm } from "@/components/panel/Representation";
 import { revokeApiKeyAction } from "@/app/panel/actions";
+import { portalAssets, portalConnections } from "@/lib/agency/portals";
+import { PortalSettings } from "@/components/panel/PortalSettings";
+import { tr } from "@/i18n/dict";
 import { getLang } from "@/i18n/server";
 import { locale, makeT } from "@/i18n/core";
 
@@ -22,12 +25,21 @@ export default async function SettingsPage() {
   const h = await headers();
   const site = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const admin = canManage(m);
+  const [{ data: ag }, items, connections] = await Promise.all([
+    createAdminClient().from("agencies").select("feed_token").eq("id", m.agency.id).single(),
+    portalAssets(m.agency.id),
+    portalConnections(m.agency.id),
+  ]);
+  const feedUrl = ag?.feed_token ? `${site}/api/feed/${ag.feed_token}/kyero.xml` : null;
+  const incomplete = items.filter((x) => x.missing.length).map((x) => ({ id: x.a.id, label: x.a.title || x.a.address || x.a.id, missing: x.missing.map((y) => tr(y, lang)) }));
   return (
     <PanelShell m={m} current="/panel/ajustes">
       <div className="stack" style={{ maxWidth: 900 }}>
         <h2 style={{ margin: 0 }}>{t("Marca", "Branding")}</h2>
         {admin ? <AgencyForm mode="ajustes" defaults={m.agency} /> : <p className="muted">{t("Solo los administradores pueden cambiar la marca.", "Only admins can change the branding.")}</p>}
         {admin && <LegalForm legalName={m.agency.legal_name} taxId={m.agency.tax_id} />}
+
+        <PortalSettings feedUrl={feedUrl} admin={admin} inFeed={items.length - incomplete.length} incomplete={incomplete} connections={connections} />
 
         <h2 id="api" style={{ margin: "18px 0 0" }}>{t("Integración con tu CRM", "Integration with your CRM")}</h2>
         <p style={{ margin: 0 }}>{t("Urbalens no sustituye a tu CRM: se conecta a él. Con una clave de API, el CRM envía cada inmueble nuevo y recibe el enlace del informe y sus alertas.", "Urbalens doesn't replace your CRM: it connects to it. With an API key, the CRM sends each new property and receives the report link and its alerts.")}</p>

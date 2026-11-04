@@ -75,7 +75,7 @@ export function ListingPanel({ assetId, initial, hasReport }: { assetId: string;
             <Copy text={`${l[lang].title}\n\n${l[lang].description}`} label={t("Copiar este idioma", "Copy this language")} />
             <button className="as-link" type="button" disabled={!!busy} onClick={generate}>{busy === "gen" ? t("Redactando…", "Writing…") : t("Volver a generar", "Regenerate")}</button>
           </div>
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Generado el", "Generated on")} {new Date(l.generated_at).toLocaleString(loc)}{l.approved_at ? ` · ${t("aprobado el", "approved on")} ${new Date(l.approved_at).toLocaleString(loc)}` : ""}. {t("La publicación en portales llegará con su integración.", "Publishing to portals will come with their integration.")}</p>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t("Generado el", "Generated on")} {new Date(l.generated_at).toLocaleString(loc)}{l.approved_at ? ` · ${t("aprobado el", "approved on")} ${new Date(l.approved_at).toLocaleString(loc)}` : ""}. {t("Para publicarlo, marca «Publicar en portales» más abajo.", "To publish it, tick «Publish on portals» below.")}</p>
         </>
       )}
       {error && <p className="error" role="alert">{error}</p>}

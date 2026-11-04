@@ -734,3 +734,21 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
 .t-13 { font-size: 13px !important; }
 .t-14 { font-size: 14px !important; }
 .t-18 { font-size: 18px !important; }
+
+/* Portales: datos del anuncio y publicación */
+.pt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.pt-grid .field { font-size: 13px; }
+.pt-sug { margin-left: 6px; font-size: 12px; color: var(--accent); font-weight: 500; }
+.pt-feats { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.pt-feats legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; padding: 0; }
+.pt-feats label { display: inline-flex; gap: 6px; align-items: center; }
+.pt-pub { font-size: 14px; }
+.pt-missing { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+.pt-ok { margin: 0; font-size: 13px; }
+.pr-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pr-item { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 8px; background: var(--surface); }
+.pr-item header { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pr-item ol { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 4px; }
+.pr-feed { display: grid; gap: 8px; }
+.pr-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+.pr-creds { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }

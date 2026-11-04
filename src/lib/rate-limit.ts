@@ -12,6 +12,7 @@ export const LIMITS = {
   files: { limit: 400, window: 3600 },           // archivos leídos por la IA, por agencia
   writer: { limit: 80, window: 3600 },           // anuncios, respuestas y contratos, por agencia
   uploadLink: { limit: 60, window: 3600 },       // subidas por un enlace de propietario, por enlace
+  feed: { limit: 240, window: 3600 },            // lecturas del feed de portales, por agencia
 } as const;
 
 export const RATE_LIMITED = "Has hecho muchas peticiones seguidas. Espera unos minutos y vuelve a intentarlo.";

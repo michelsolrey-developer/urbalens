@@ -126,6 +126,12 @@ export const API_EXACT: Record<string, string> = {
   "Sin agencia.": "No agency.", "Has hecho muchas peticiones seguidas. Espera unos minutos y vuelve a intentarlo.": "You've made a lot of requests in a row. Wait a few minutes and try again.", "Solo quien creó el informe puede preguntar sobre él.": "Only the person who created the report can ask about it.",
   "Solo quien creó el informe puede usar el lector de documentos.": "Only the person who created the report can use the document reader.",
   "Solo los administradores o quien subió el archivo pueden borrarlo.": "Only admins or the person who uploaded the file can delete it.", "No se han podido borrar los archivos del inmueble. Vuelve a intentarlo.": "Couldn't delete the property's files. Please try again.",
+  "Anuncio aprobado": "Approved listing", "Descripción del anuncio": "Listing description", Precio: "Price", "Tipo de inmueble": "Property type", Habitaciones: "Bedrooms", Baños: "Bathrooms", "Al menos una foto": "At least one photo",
+  "Estado comercial: vendido": "Status: sold", "Estado comercial: alquilado": "Status: let", "Estado comercial: retirado": "Status: withdrawn",
+  "El código postal tiene 5 cifras.": "The postcode has 5 digits.", "Enlace del feed creado.": "Feed link created.", "Enlace cambiado: actualízalo en los portales.": "Link changed: update it on the portals.",
+  "Solo los administradores pueden crear o cambiar el enlace del feed.": "Only admins can create or change the feed link.", "Solo los administradores pueden conectar portales.": "Only admins can connect portals.",
+  "Pega la clave de API o el usuario y la clave que te ha dado Fotocasa.": "Paste the API key or the user and password Fotocasa gave you.", "Portal no válido.": "Invalid portal.",
+  "Marcado para publicar en portales.": "Marked to publish on portals.",
   "No se pudo guardar el orden.": "Couldn't save the order.", "No se pudo borrar el archivo.": "Couldn't delete the file.", "No se ha podido borrar el archivo. Vuelve a intentarlo.": "Couldn't delete the file. Please try again.",
   "Valida primero la referencia catastral de la vivienda.": "Validate the home's cadastral reference first.",
 };
@@ -154,6 +160,7 @@ export const ACTIVITY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Justificante de la autorización recibido del propietario: (.+)\.$/, (m) => `Proof of authorisation received from the owner: ${m[1]}.`],
   [/^Leído: (.+?)( \(pendiente de revisar: tiene datos sensibles\))?\.$/, (m) => `Read: ${DOC_EN[m[1]] ?? m[1]}${m[2] ? " (awaiting review: contains sensitive data)" : ""}.`],
   [/^Archivo borrado: (.+)\.$/, (m) => `File deleted: ${m[1]}.`],
+  [/^Estado comercial: (\w+); sale de los portales\.$/, (m) => `Status: ${({ vendido: "sold", alquilado: "let", retirado: "withdrawn", reservado: "reserved", disponible: "available" } as Record<string, string>)[m[1]] ?? m[1]}; taken off the portals.`],
   [/^Vinculado al inmueble como (.+)\.$/, (m) => `Linked to the property as ${ROLE_EN[m[1]] ?? m[1]}.`],
   [/^Estado: (\w+)( · .+)?\.$/, (m) => `Status: ${STAGE_EN[m[1]] ?? m[1]}${m[2] ?? ""}.`],
 ];
