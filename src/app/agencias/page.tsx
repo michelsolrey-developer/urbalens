@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { RevealObserver, StickySteps } from "@/components/landing/Motion";
 import { AgencyShowcase } from "@/components/landing/Mockups";
@@ -54,12 +55,30 @@ export default function AgenciesPage() {
   return (
     <>
       <RevealObserver />
+      {/* Portada: foto a pantalla completa, titular y una sola acción */}
+      <section className="lp-cover ag-cover" aria-labelledby="ag-cover-h">
+        <Image src="/landing/fachada.jpg" alt="" fill priority sizes="100vw" className="lp-cover-img" />
+        <div className="lp-cover-shade" aria-hidden="true" />
+        <div className="wrap lp-cover-in">
+          <h1 id="ag-cover-h" className="lp-cover-h"><span>Tu equipo de agentes de IA.</span><span>Tú, a vender.</span></h1>
+          <div className="lp-cover-side">
+            <p>Agentes de IA que trabajan cada inmueble de tu cartera: recopilan la documentación, crean el anuncio y hacen el seguimiento. Tú revisas y apruebas. Sin cambiar de CRM.</p>
+            <div className="lp-cover-cta">
+              <Link href="/panel/alta" className="lp-cta">Probar 30 días gratis <span aria-hidden="true">→</span></Link>
+              <a href="#agentes" className="lp-cta-ghost">Ver los agentes</a>
+            </div>
+            <span className="lp-cover-badge"><i aria-hidden="true" />IA nativa · Para inmobiliarias</span>
+          </div>
+        </div>
+        <a href="#plataforma" className="lp-cover-down" aria-label="Seguir leyendo"><span aria-hidden="true" /></a>
+      </section>
+
       <div className="wrap">
-        {/* Héroe */}
-        <section className="lp-hero ag-hero">
+        {/* Lo que antes estaba en la portada */}
+        <section className="lp-hero ag-hero" id="plataforma">
           <div>
             <span className="lp-pill" data-reveal><b>IA nativa</b>Agentes para inmobiliarias</span>
-            <h1 data-reveal style={d(0.08)}>Tu equipo de agentes de IA. <em>Tú, a vender.</em></h1>
+            <h2 className="lp-hero-h" data-reveal style={d(0.08)}>Cada inmueble, trabajado. <em>Tú decides.</em></h2>
             <p className="sub" data-reveal style={d(0.16)}>Urbalens pone a trabajar agentes de IA en cada inmueble de tu cartera: recopilan la información, crean el anuncio, lo publican en los portales y hacen el seguimiento. Con la fuente de cada dato y sin cambiar de CRM.</p>
             <div className="ag-cta" data-reveal style={d(0.24)}>
               <Link className="btn acc" href="/panel/alta">Probar 30 días gratis</Link>

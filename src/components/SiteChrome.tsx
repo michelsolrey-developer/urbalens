@@ -3,6 +3,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+/** Páginas con portada a pantalla completa: la cabecera va transparente encima. */
+const COVER = new Set(["/", "/agencias"]);
+
 const NAV = [
   ["/#como-funciona", "Cómo funciona"],
   ["/explorar", "Encuentra tu zona"],
@@ -17,11 +20,11 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > (window.location.pathname === "/" ? window.innerHeight * 0.6 : 8));
+    const on = () => setScrolled(window.scrollY > (COVER.has(window.location.pathname) ? window.innerHeight * 0.6 : 8));
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
-  }, []);
+  }, [path]);
   useEffect(() => setOpen(false), [path]);
   // El panel y los informes con la marca de una agencia llevan su propio armazón.
   if ((path.startsWith("/panel") && !path.startsWith("/panel/alta") && !path.startsWith("/panel/unirse")) || path.startsWith("/r/") || path.startsWith("/subir/") || path.startsWith("/poder/")) return <>{children}</>;
@@ -29,7 +32,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
   return (
     <>
       {/* En la portada la cabecera va sobre la foto, transparente, hasta que se hace scroll. */}
-      <header className={`bar${scrolled ? " scrolled" : ""}${path === "/" ? " on-cover" : ""}${path === "/" && !scrolled && !open ? " over" : ""}`}>
+      <header className={`bar${scrolled ? " scrolled" : ""}${COVER.has(path) ? " on-cover" : ""}${COVER.has(path) && !scrolled && !open ? " over" : ""}`}>
         <div className="wrap">
           <Link className="mark" href="/">Urbalens<span>.</span></Link>
           <button type="button" className="menu-btn" aria-expanded={open} aria-controls="nav-main" onClick={() => setOpen((v) => !v)}>
