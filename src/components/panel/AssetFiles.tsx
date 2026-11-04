@@ -71,7 +71,7 @@ export function FileUploader({ assetId, section, token, compact, base }: { asset
     setItems((xs) => [...xs, { key, name: file.name, state: "subiendo", text: t("Subiendo…", "Uploading…") }]);
     try {
       const r = await uploadAssetFile(file, { createUrl, processUrl, section, onStage: (st) => { if (st === "leyendo") set(key, { state: "leyendo", text: section === "documentos" ? t("Leyendo con IA…", "Reading with AI…") : file.type.startsWith("image/") ? t("Describiendo la foto…", "Describing the photo…") : t("Guardando…", "Saving…") }); } });
-      if (r.status === "rechazado") { set(key, { state: "error", text: `${t("No guardado: no es de este inmueble o está incompleto", "Not saved: not this property's, or incomplete")}${r.label ? ` (${tr(r.label, lang)})` : ""}. ${(r.reasons ?? []).map((x) => tr(x, lang)).join(" ")}` }); return; }
+      if (r.status === "rechazado") { set(key, { state: "error", text: t("No guardado: no es de este inmueble o está incompleto. Mira la alerta del expediente.", "Not saved: not this property's, or incomplete. See the file's alert.") }); return; }
       const text = r.label ? `${t("Leído", "Read")}: ${tr(r.label, lang)}${r.needsReview ? t(" · pendiente de revisar", " · awaiting review") : ""}`
         : r.docKind === "otro" ? t("Guardado (documento no reconocido por el lector)", "Saved (document not recognised by the reader)")
         : r.room ? `${t("Foto", "Photo")}: ${r.room}${r.isDocument ? t(" · parece un documento: súbelo en Documentos para leerlo", " · looks like a document: upload it under Documents to read it") : ""}`

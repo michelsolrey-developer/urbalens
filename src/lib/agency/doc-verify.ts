@@ -115,3 +115,34 @@ export function parseRejection(body: string): { label: string; fileName: string 
   const m = /^Documento rechazado(?: y no guardado)? \((.+?)(?: · (.+))?\): (.+)$/s.exec(body);
   return m ? { label: m[1], fileName: m[2] ?? null, reasons: m[3] } : null;
 }
+
+/** Días que se mantiene la alerta de un documento rechazado si no se sube el correcto. */
+export const REJECT_ALERT_DAYS = 30;
+
+/**
+ * Alerta del expediente por cada tipo de documento rechazado recientemente, salvo que después se haya
+ * guardado uno válido de ese tipo. Los motivos no van en la alerta: los explica el asistente.
+ */
+export function rejectionAlerts(
+  logs: { body: string; created_at: string }[],
+  docs: { kind: string; created_at: string }[],
+  labels: Record<string, string>,
+  now = new Date(),
+): { level: "amber"; code: string; text: string; doc?: string }[] {
+  const byLabel = new Map(Object.entries(labels).map(([k, v]) => [v, k]));
+  const latest = new Map<string, string>();
+  for (const l of logs) {
+    const r = parseRejection(l.body);
+    if (!r) continue;
+    if (now.getTime() - new Date(l.created_at).getTime() > REJECT_ALERT_DAYS * 86_400_000) continue;
+    const kind = byLabel.get(r.label) ?? r.label;
+    if (!latest.has(kind) || latest.get(kind)! < l.created_at) latest.set(kind, l.created_at);
+  }
+  const out: { level: "amber"; code: string; text: string; doc?: string }[] = [];
+  for (const [kind, at] of latest) {
+    if (docs.some((d) => d.kind === kind && d.created_at > at)) continue;
+    const label = labels[kind] ?? kind;
+    out.push({ level: "amber", code: `rechazado-${kind}`, text: `${label}: documento rechazado, no es de este inmueble o está incompleto. No se ha guardado. Pregunta al asistente por qué y sube el correcto.`, ...(labels[kind] ? { doc: kind } : {}) });
+  }
+  return out;
+}

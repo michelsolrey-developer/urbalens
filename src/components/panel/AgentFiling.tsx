@@ -88,7 +88,7 @@ export function FilingCard({ chatId, a, files, onChange }: { chatId: string; a: 
           const u = await uploadAssetFile(file, { createUrl: `/api/panel/inmuebles/${asset.id}/archivos`, processUrl: (id) => `/api/panel/archivos/${id}`, section: r.seccion, onStage: (st) => set(r!.n, { state: st }) });
           if (u.status === "rechazado") {
             const why = (u.reasons ?? []).join(" ");
-            set(r.n, { state: "error", note: `${t("Rechazado y no guardado", "Rejected, not saved")}: ${(u.reasons ?? []).map((x) => tr(x, lang)).join(" ")}` });
+            set(r.n, { state: "error", note: t("Rechazado, no guardado", "Rejected, not saved") });
             uploaded.current.set(r.n, { file_id: u.fileId, nombre: file.name, seccion: r.seccion, detalle: why.slice(0, 200), rechazado: true });
             continue;
           }

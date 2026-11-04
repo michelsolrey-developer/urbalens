@@ -144,7 +144,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         <div className="stack">
           <section className="card" style={{ padding: 18 }}>
             <h2 style={{ margin: "0 0 10px" }}>{t("Alertas", "Alerts")}</h2>
-            {alerts.length ? <ul className="issues">{alerts.map((x) => <li key={x.code}><span className={`dot ${x.level}`} /><span>{L(x.text)}{x.doc && <> · <Link href={`?doc=${x.doc}#documento`}>{t("Añadir", "Add")}</Link></>}</span></li>)}</ul>
+            {alerts.length ? <ul className="issues">{alerts.map((x) => <li key={x.code}><span className={`dot ${x.level}`} /><span>{L(x.text)}{x.doc && <> · <Link href={`?doc=${x.doc}#documento`}>{t("Añadir", "Add")}</Link></>}{x.code.startsWith("rechazado-") && <> · <Link href={`/panel/asistente?pregunta=${encodeURIComponent(t(`¿Por qué se ha rechazado el documento «${L(DOC_LABEL[x.doc as DocKind] ?? x.doc ?? "")}» del inmueble ${a.title || a.address || a.ref_catastral} (id ${a.id})?`, `Why was the «${L(DOC_LABEL[x.doc as DocKind] ?? x.doc ?? "")}» document for the property ${a.title || a.address || a.ref_catastral} (id ${a.id}) rejected?`))}`}>{t("Pregunta al asistente por qué", "Ask the assistant why")}</Link></>}</span></li>)}</ul>
               : <p className="muted" style={{ margin: 0 }}>{a.report_id ? t("Sin alertas: el expediente está completo y vigente.", "No alerts: the file is complete and up to date.") : t("Las alertas aparecerán cuando el informe esté listo.", "Alerts will appear once the report is ready.")}</p>}
           </section>
 

@@ -171,7 +171,7 @@ const CAPABILITIES = (t: T) => [
   [t("Consulta una vivienda", "Look up a home"), t("con su dirección: la busco en el Catastro y preparo el informe.", "by its address: I'll find it in the Cadastre and prepare the report.")],
 ];
 
-export function AgentChat({ initial, starters }: { initial: AgentChatView | null; starters: string[] }) {
+export function AgentChat({ initial, starters, ask }: { initial: AgentChatView | null; starters: string[]; ask?: string }) {
   const t = useT();
   const lang = useLang();
   const L = useLocalize();
@@ -191,6 +191,15 @@ export function AgentChat({ initial, starters }: { initial: AgentChatView | null
   const busy = !!live;
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, live, error]);
+  // Llega con una pregunta desde otra pantalla (p. ej. «¿por qué se ha rechazado este documento?»): se envía sola una vez.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!ask || asked.current || initial) return;
+    asked.current = true;
+    window.history.replaceState(null, "", L("/panel/asistente"));
+    void send(ask);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask]);
   useEffect(() => { const f = field.current; if (f) { f.style.height = "auto"; f.style.height = `${Math.min(220, f.scrollHeight)}px`; } }, [input]);
 
   function attach(list: FileList | File[]) {

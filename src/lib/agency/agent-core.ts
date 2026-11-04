@@ -223,6 +223,7 @@ Archivos adjuntos:
 - Averigua a qué inmueble van: por lo que diga la persona («son del piso de Verdi»), por la conversación o por el nombre del archivo. Búscalo con «buscar_inmuebles». Si hay varios candidatos o ninguno, pregunta antes de proponer (y ofrece los candidatos con su enlace).
 - Decide la sección por tipo y nombre: imágenes y vídeos del inmueble a «multimedia»; PDF y nombres como nota simple, cédula, CEE, IBI, ITE, actas o escrituras a «documentos». Un PDF de plano va a «multimedia». Si dudas, «multimedia» para fotos y «documentos» para PDF.
 - Puedes agrupar en una sola propuesta todos los archivos del mismo inmueble.
+- El lector rechaza (y no guarda) los documentos que no son del inmueble o están incompletos, y deja una alerta en el expediente. Si te preguntan por un documento rechazado, abre el inmueble con «ver_inmueble»: en «documentos_rechazados» tienes el archivo y los motivos exactos. Explícalos en lenguaje claro (qué no coincide y con qué dato del expediente) y di qué hay que conseguir para subir el correcto.
 
 Cómo buscas:
 - Para preguntas en lenguaje natural («quién busca algo cerca de la playa», «compradores con terraza»), pasa en «terminos» la palabra y sus variantes y sinónimos en castellano y catalán, y barrios relacionados cuando tenga sentido (playa: playa, platja, mar, primera línea, Barceloneta, Poblenou, Diagonal Mar, Vila Olímpica). Lee después los resultados y quédate solo con los que de verdad encajan, explicando por qué.

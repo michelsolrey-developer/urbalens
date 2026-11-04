@@ -11,8 +11,8 @@ import { agencyAccess, newAssetsCount, TRIAL_ASSETS, trialEnd } from "@/lib/acco
 import { isSensitiveDoc } from "./activity";
 import { representationAlerts } from "./representation-core";
 import { claimAccountType, getAccountType, AGENCY_ONLY } from "@/lib/accounts";
-import { computeAlerts, DOC_LABEL, docDates, worstLevel, type AgencyDoc, type ContractLite, type DocKind, type Operation } from "./alerts";
-import { REJECT_PREFIX, rejectionBody, verifyDocument, type Verdict } from "./doc-verify";
+import { computeAlerts, DOC_LABEL, docDates, worstLevel, type AgencyDoc, type Alert, type ContractLite, type DocKind, type Operation } from "./alerts";
+import { REJECT_ALERT_DAYS, REJECT_PREFIX, rejectionAlerts, rejectionBody, verifyDocument, type Verdict } from "./doc-verify";
 
 export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string; trial_ends_at: string | null; legal_name: string | null; tax_id: string | null };
 export type Role = "owner" | "admin" | "agent";
@@ -203,11 +203,13 @@ export async function recomputeAlerts(assetId: string) {
     a.report_id ? db.from("reports").select("sections").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
     db.from("agency_contracts").select("kind, status, start_date, end_date, data").eq("asset_id", assetId),
   ]);
-  const [{ data: powers }, { data: procedures }] = await Promise.all([
+  const [{ data: powers }, { data: procedures }, { data: rejections }] = await Promise.all([
     db.from("agency_powers").select("status, expires_at").eq("asset_id", assetId),
     db.from("agency_procedures").select("kind, status, submitted_at").eq("asset_id", assetId),
+    db.from("agency_activities").select("body, created_at").eq("asset_id", assetId).eq("section", "documentacion").like("body", "Documento rechazado%").gte("created_at", new Date(Date.now() - REJECT_ALERT_DAYS * 86_400_000).toISOString()),
   ]);
   const alerts = computeAlerts({ operation: a.operation as Operation, docs: (docs ?? []) as AgencyDoc[], report: report as { sections: ReportSections } | null, reportStatus: a.report_status, contracts: (contracts ?? []) as ContractLite[] });
+  alerts.push(...(rejectionAlerts((rejections ?? []) as { body: string; created_at: string }[], (docs ?? []) as { kind: string; created_at: string }[], DOC_LABEL) as Alert[]));
   alerts.push(...representationAlerts({ powers: powers ?? [], procedures: (procedures ?? []) as { kind: "ibi" | "cedula" | "catastro"; status: string; submitted_at: string | null }[] }));
   await db.from("agency_assets").update({ alerts, alert_level: worstLevel(alerts, !!a.report_id), updated_at: new Date().toISOString() }).eq("id", assetId);
 }
@@ -259,6 +261,8 @@ export async function verifyForAsset(asset: { id: string; property_id: string | 
 
 export async function logRejection(m: Membership, assetId: string, kind: DocKind, reasons: string[], fileName?: string | null) {
   await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "ia", section: "documentacion", body: rejectionBody(DOC_LABEL[kind] ?? kind, reasons, fileName), done_at: new Date().toISOString(), created_by: m.userId });
+  // Queda como alerta del expediente hasta que se suba el documento correcto.
+  await recomputeAlerts(assetId);
 }
 
 /**

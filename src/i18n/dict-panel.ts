@@ -168,6 +168,7 @@ export const VERIFY_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^Documento rechazado y no guardado \((.+?)(?: · (.+))?\): (.+)$/s, (m) => `Document rejected and not saved (${DOC_EN[m[1]] ?? m[1]}${m[2] ? ` · ${m[2]}` : ""}): ${m[3]}`],
   [/^Documento rechazado \((.+?)\): (.+)$/, (m) => `Document rejected (${DOC_EN[m[1]] ?? m[1]}): ${m[2]}`],
   [/^Documento rechazado: (.+)$/, (m) => `Document rejected: ${m[1]}`],
+  [/^(.+): documento rechazado, no es de este inmueble o está incompleto\. No se ha guardado\. Pregunta al asistente por qué y sube el correcto\.$/, (m) => `${DOC_EN[m[1]] ?? m[1]}: document rejected, it isn't this property's or it's incomplete. It hasn't been saved. Ask the assistant why and upload the right one.`],
 ];
 export const VERIFY_EXACT: Record<string, string> = {
   "No trae la referencia catastral ni la dirección del inmueble: no se puede comprobar que sea de este inmueble.": "It has neither the cadastral reference nor the property's address: it can't be confirmed that it belongs to this property.",

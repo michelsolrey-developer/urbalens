@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normFloor, parseAddress, parseRejection, rejectionBody, verifyDocument } from "./doc-verify";
+import { normFloor, parseAddress, parseRejection, rejectionAlerts, rejectionBody, verifyDocument } from "./doc-verify";
 
 const asset = { address: "Carrer de Verdi 34, Barcelona", floor: "3", door: "1", refs: ["0427610DF3802G0007XY"], city: "Barcelona" };
 const full = { completo: true, faltan: [] };
@@ -62,5 +62,23 @@ describe("registro de documentos rechazados", () => {
     expect(body).toBe("Documento rechazado y no guardado (Nota simple · IMG_8168.webp): El documento es de Madrid, no de Barcelona. El documento está incompleto.");
     expect(parseRejection(body)).toEqual({ label: "Nota simple", fileName: "IMG_8168.webp", reasons: "El documento es de Madrid, no de Barcelona. El documento está incompleto." });
     expect(parseRejection("Documento rechazado (Nota simple): motivo.")).toEqual({ label: "Nota simple", fileName: null, reasons: "motivo." });
+  });
+});
+
+describe("alerta por documento rechazado", () => {
+  const labels = { nota_simple: "Nota simple", cedula: "Cédula de habitabilidad" };
+  const now = new Date("2026-11-04T12:00:00Z");
+  const log = (at: string, label = "Nota simple") => ({ body: rejectionBody(label, ["El documento es de Madrid, no de Barcelona."], "x.pdf"), created_at: at });
+  it("crea una alerta ámbar por tipo, sin los motivos (los explica el asistente)", () => {
+    const a = rejectionAlerts([log("2026-11-04T10:00:00Z"), log("2026-11-03T10:00:00Z")], [], labels, now);
+    expect(a).toHaveLength(1);
+    expect(a[0]).toMatchObject({ level: "amber", code: "rechazado-nota_simple", doc: "nota_simple" });
+    expect(a[0].text).toMatch(/^Nota simple: documento rechazado/);
+    expect(a[0].text).not.toMatch(/Madrid/);
+  });
+  it("desaparece al subir uno válido después, o pasados 30 días", () => {
+    expect(rejectionAlerts([log("2026-11-04T10:00:00Z")], [{ kind: "nota_simple", created_at: "2026-11-04T11:00:00Z" }], labels, now)).toHaveLength(0);
+    expect(rejectionAlerts([log("2026-11-04T10:00:00Z")], [{ kind: "nota_simple", created_at: "2026-11-01T11:00:00Z" }], labels, now)).toHaveLength(1);
+    expect(rejectionAlerts([log("2026-09-01T10:00:00Z")], [], labels, now)).toHaveLength(0);
   });
 });

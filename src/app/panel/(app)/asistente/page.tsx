@@ -27,9 +27,9 @@ const ago = (iso: string, lang: Lang) => {
  * Asistente del panel. Por defecto, el agente de IA con herramientas (CRM, analítica, altas con
  * confirmación). «Consultar una vivienda» abre el flujo de dirección → referencia catastral → informe.
  */
-export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ c?: string; modo?: string }> }) {
+export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ c?: string; modo?: string; pregunta?: string }> }) {
   const m = await requireMembership("/panel/asistente");
-  const { c, modo } = await searchParams;
+  const { c, modo, pregunta } = await searchParams;
   const lang = await getLang();
   const t = makeT(lang);
   const [agentChat, chat, chats] = await Promise.all([c ? getAgentChat(m, c) : null, c ? getChat(m, c) : null, listChats(m, 20)]);
@@ -51,7 +51,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
       </aside>
       {vivienda
         ? <Assistant key={chat?.id ?? "nueva"} initial={chat} initialSummary={summary} starters={lang === "en" ? STARTERS_EN : STARTERS} />
-        : <AgentChat key={agentChat?.id ?? "nuevo"} initial={agentChat ? { id: agentChat.id, messages: agentChat.messages, actions: agentChat.actions } : null} starters={lang === "en" ? AGENT_STARTERS_EN : AGENT_STARTERS} />}
+        : <AgentChat key={agentChat?.id ?? "nuevo"} initial={agentChat ? { id: agentChat.id, messages: agentChat.messages, actions: agentChat.actions } : null} starters={lang === "en" ? AGENT_STARTERS_EN : AGENT_STARTERS} ask={!agentChat && pregunta ? pregunta.slice(0, 600) : undefined} />}
     </div>
   );
 }

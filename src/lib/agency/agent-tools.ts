@@ -100,11 +100,12 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
       }
       case "ver_inmueble": {
         const aid = (p.data as { id: string }).id;
-        const [{ data: a }, { data: docs }, { data: contacts }, { data: leads }] = await Promise.all([
+        const [{ data: a }, { data: docs }, { data: contacts }, { data: leads }, { data: rejected }] = await Promise.all([
           db.from("agency_assets").select("id, title, address, ref_catastral, operation, price, m2, floor, door, alert_level, alerts, report_status, created_at, listing").eq("id", aid).eq("agency_id", id).maybeSingle(),
           db.from("agency_documents").select("kind, expires_at, needs_review, created_at").eq("asset_id", aid).eq("agency_id", id).order("created_at", { ascending: false }).limit(30),
           db.from("agency_asset_contacts").select("role, agency_contacts(id, full_name, phone, email)").eq("asset_id", aid).eq("agency_id", id),
           db.from("agency_leads").select("id, kind, status, budget, agency_contacts(id, full_name)").eq("asset_id", aid).eq("agency_id", id),
+          db.from("agency_activities").select("body, created_at").eq("asset_id", aid).eq("agency_id", id).eq("section", "documentacion").like("body", "Documento rechazado%").order("created_at", { ascending: false }).limit(10),
         ]);
         if (!a) return { content: "No existe ese inmueble en la cartera.", isError: true };
         const listing = a.listing as { approved_at?: string | null; es?: { title?: string; description?: string } } | null;
@@ -112,6 +113,7 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
           inmueble: { id: a.id, nombre: a.title || a.address, direccion: a.address, ref_catastral: a.ref_catastral, operacion: a.operation, precio_eur: a.price ? Number(a.price) : null, m2: a.m2 ? Number(a.m2) : null, planta: a.floor, puerta: a.door, estado_expediente: a.alert_level, informe: a.report_status, enlace: `/panel/inmuebles/${a.id}` },
           alertas: ((a.alerts ?? []) as { text: string; level: string }[]).map((x) => ({ nivel: x.level, texto: clip(x.text, 300) })),
           documentos: (docs ?? []).map((d) => ({ tipo: d.kind, caduca: d.expires_at, pendiente_de_revisar: d.needs_review })),
+          documentos_rechazados: (rejected ?? []).map((r) => { const x = parseRejection(String(r.body)); return x ? { tipo: x.label, archivo: x.fileName, motivos: x.reasons, fecha: madrid(r.created_at as string) } : null; }).filter(Boolean),
           anuncio: listing?.es ? { titulo: listing.es.title, descripcion: clip(listing.es.description, 1200), aprobado: !!listing.approved_at } : null,
           contactos: (contacts ?? []).map((x) => { const c = one(x.agency_contacts) as Contact | null; return c ? { id: c.id, nombre: c.full_name, rol: x.role, telefono: c.phone, email: c.email } : null; }).filter(Boolean),
           oportunidades: (leads ?? []).map((l) => { const c = one(l.agency_contacts) as Contact | null; return { id: l.id, tipo: l.kind, etapa: l.status, presupuesto_eur: l.budget ? Number(l.budget) : null, contacto: c ? { id: c.id, nombre: c.full_name } : null }; }),
