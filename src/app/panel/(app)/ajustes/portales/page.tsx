@@ -24,12 +24,12 @@ export default async function PortalsPage() {
     portalAssets(m.agency.id),
     portalConnections(m.agency.id),
   ]);
-  const feedUrl = ag?.feed_token ? `${site}/api/feed/${ag.feed_token}/kyero.xml` : null;
+  const feedBase = ag?.feed_token ? `${site}/api/feed/${ag.feed_token}` : null;
   const incomplete = items.filter((x) => x.missing.length).map((x) => ({ id: x.a.id, label: x.a.title || x.a.address || x.a.id, missing: x.missing.map((y) => tr(y, lang)) }));
   return (
     <PanelShell m={m} current="/panel/ajustes/portales" back>
       <div style={{ maxWidth: 900 }}>
-        <PortalSettings feedUrl={feedUrl} admin={canManage(m)} inFeed={items.length - incomplete.length} incomplete={incomplete} connections={connections} />
+        <PortalSettings feedBase={feedBase} admin={canManage(m)} inFeed={items.length - incomplete.length} incomplete={incomplete} connections={connections} />
       </div>
     </PanelShell>
   );

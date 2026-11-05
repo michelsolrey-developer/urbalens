@@ -12,7 +12,8 @@ import { getLang } from "@/i18n/server";
 import { localize, makeT } from "@/i18n/core";
 import { tr } from "@/i18n/dict";
 import { togglePublishAction } from "@/app/panel/portal-actions";
-import { OFF_MARKET, portalMissing, type PortalAsset } from "@/lib/agency/portals-core";
+import { assetPortals, OFF_MARKET, PORTALS, portalMissing, type PortalAsset } from "@/lib/agency/portals-core";
+import { connectedPortals } from "@/lib/agency/portals";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,7 +24,7 @@ const OP: Record<string, [string, string]> = { venta: ["Venta", "Sale"], alquile
 const LEVEL: Record<string, [string, string, string]> = { red: ["no", "Bloqueante", "Blocking"], amber: ["warn", "Atención", "Attention"], green: ["ok", "Listo", "Ready"], unknown: ["", "Sin informe", "No report"] };
 const STATUS: Record<string, [string, string]> = { pendiente: ["En cola", "Queued"], generando: ["Generando…", "Generating…"], listo: ["Informe listo", "Report ready"], error: ["Error", "Error"] };
 
-type Row = { id: string; external_ref: string | null; title: string | null; address: string | null; ref_catastral: string | null; floor: string | null; door: string | null; operation: string | null; price: number | null; report_status: string; alert_level: string; alerts: Alert[]; updated_at: string } & Pick<PortalAsset, "property_type" | "bedrooms" | "bathrooms" | "market_status" | "publish_portals" | "listing">;
+type Row = { id: string; external_ref: string | null; title: string | null; address: string | null; ref_catastral: string | null; floor: string | null; door: string | null; operation: string | null; price: number | null; report_status: string; alert_level: string; alerts: Alert[]; updated_at: string } & Pick<PortalAsset, "property_type" | "bedrooms" | "bathrooms" | "market_status" | "publish_portals" | "listing" | "portals">;
 
 export default async function PanelPage({ searchParams }: { searchParams: Promise<{ q?: string; nivel?: string; op?: string; portales?: string }> }) {
   const m = await requireMembership("/panel");
@@ -31,7 +32,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   const lang = await getLang();
   const t = makeT(lang);
   const db = createAdminClient();
-  let q = db.from("agency_assets").select("id, external_ref, title, address, ref_catastral, floor, door, operation, price, report_status, alert_level, alerts, updated_at, property_type, bedrooms, bathrooms, market_status, publish_portals, listing").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(500);
+  let q = db.from("agency_assets").select("id, external_ref, title, address, ref_catastral, floor, door, operation, price, report_status, alert_level, alerts, updated_at, property_type, bedrooms, bathrooms, market_status, publish_portals, portals, listing").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(500);
   if (sp.nivel && ["red", "amber", "green", "unknown"].includes(sp.nivel)) q = q.eq("alert_level", sp.nivel);
   if (sp.op && OP[sp.op]) q = q.eq("operation", sp.op);
   if (sp.portales === "1") q = q.eq("publish_portals", true);
@@ -44,6 +45,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   const list = (rows ?? []) as unknown as Row[];
   // Fotos por inmueble (para saber si ya se puede publicar).
   const { data: photoRows } = list.length ? await db.from("agency_files").select("asset_id").eq("agency_id", m.agency.id).eq("category", "foto").neq("status", "pendiente").in("asset_id", list.map((a) => a.id)) : { data: [] as { asset_id: string }[] };
+  const connected = list.some((a) => a.publish_portals) ? await connectedPortals(m.agency.id) : [];
   const photos = new Map<string, number>();
   for (const f of photoRows ?? []) photos.set(f.asset_id as string, (photos.get(f.asset_id as string) ?? 0) + 1);
   const stats = all ?? [];
@@ -90,7 +92,9 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
                           <input type="hidden" name="id" value={a.id} />
                           <input type="hidden" name="on" value={a.publish_portals ? "0" : "1"} />
                           {a.publish_portals
-                            ? <>{off ? <span className="chip"><i />{t("Fuera", "Off")}</span> : missing.length ? <Link className="chip warn" href={`/panel/inmuebles/${a.id}#portales`} title={missing.map((x) => tr(x, lang)).join(" · ")}><i />{t("Faltan datos", "Missing data")}</Link> : <span className="chip ok"><i />{t("Publicado", "Published")}</span>}
+                            ? <>{off ? <span className="chip"><i />{t("Fuera", "Off")}</span> : missing.length ? <Link className="chip warn" href={`/panel/inmuebles/${a.id}#portales`} title={missing.map((x) => tr(x, lang)).join(" · ")}><i />{t("Faltan datos", "Missing data")}</Link> : (() => { const on = assetPortals(a.portals, connected); return on.length
+                                  ? <span className="pt-tags" title={on.map((p) => PORTALS[p].name).join(" · ")}>{on.map((p) => <i key={p}>{PORTALS[p].short}</i>)}</span>
+                                  : <Link className="chip warn" href="/panel/ajustes/portales"><i />{t("Sin portales", "No portals")}</Link>; })()}
                                 <button className="as-link t-13" type="submit">{t("Quitar", "Remove")}</button></>
                             : <button className="btn ghost sm" type="submit" title={missing.length ? `${t("Falta", "Missing")}: ${missing.map((x) => tr(x, lang)).join(" · ")}` : undefined}>{t("Publicar", "Publish")}</button>}
                         </form>

@@ -769,3 +769,9 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
 .set-meta { display: flex; flex-wrap: wrap; gap: 6px; }
 .set-meta i { font-style: normal; font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--soft); color: var(--ink); }
 .set-card > svg { color: var(--muted); align-self: center; }
+.pt-portals { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; display: grid; gap: 6px; font-size: 14px; }
+.pt-portals legend { font-size: 13px; color: var(--muted); padding: 0 4px; }
+.pt-portals label { display: flex; gap: 8px; align-items: center; }
+.pt-portals label.off span { color: var(--muted); }
+.pt-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.pt-tags i { font-style: normal; font-size: 12px; padding: 2px 7px; border-radius: 999px; background: var(--soft); color: var(--ink); white-space: nowrap; }

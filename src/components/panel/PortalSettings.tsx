@@ -28,16 +28,16 @@ function Steps({ portal }: { portal: PortalId }) {
       <li>{t("Pide a Yaencontre la clave de API para publicar desde software externo y pégala aquí.", "Ask Yaencontre for the API key to publish from external software and paste it here.")}</li>
     </ol>;
     case "kyero": return <ol>
-      <li>{t("Copia la URL del feed de la agencia (arriba).", "Copy the agency feed URL (above).")}</li>
+      <li>{t("Copia la URL de Kyero (abajo).", "Copy the Kyero URL (below).")}</li>
       <li>{t("Envíala al soporte de Kyero desde tu cuenta y pide que la asocien a ella (formato Kyero V3). La leen a diario.", "Send it to Kyero support from your account and ask them to link it (Kyero V3 format). They read it daily.")}</li>
     </ol>;
     case "thinkspain": return <ol>
-      <li>{t("Envía la URL del feed al soporte de thinkSPAIN indicando que es formato Kyero V3.", "Send the feed URL to thinkSPAIN support, saying it is Kyero V3 format.")}</li>
+      <li>{t("Envía la URL de thinkSPAIN (abajo) a su soporte indicando que es formato Kyero V3.", "Send the thinkSPAIN URL (below) to their support, saying it is Kyero V3 format.")}</li>
     </ol>;
   }
 }
 
-function PortalCard({ c, admin }: { c: Conn; admin: boolean }) {
+function PortalCard({ c, admin, feedBase }: { c: Conn; admin: boolean; feedBase: string | null }) {
   const t = useT();
   const lang = useLang();
   const [s, action] = useActionState(portalConnectionAction, {});
@@ -53,6 +53,7 @@ function PortalCard({ c, admin }: { c: Conn; admin: boolean }) {
         <span className={`chip ${cls}`}><i />{t(es, en)}</span>
       </header>
       <Steps portal={c.portal} />
+      {p.how === "feed" && (feedBase ? <CopyField value={`${feedBase}/${c.portal}.xml`} /> : <p className="muted t-13" style={{ margin: 0 }}>{t("Crea el feed de la agencia (arriba) para obtener esta URL.", "Create the agency feed (above) to get this URL.")}</p>)}
       {admin ? (
         <form action={action} className="stack" style={{ gap: 8 }}>
           <input type="hidden" name="portal" value={c.portal} />
@@ -93,7 +94,7 @@ function PortalCard({ c, admin }: { c: Conn; admin: boolean }) {
 }
 
 /** Ajustes · Portales: conexión con cada portal (claves de API o feed) y lo que se publica. */
-export function PortalSettings({ feedUrl, admin, inFeed, incomplete, connections }: { feedUrl: string | null; admin: boolean; inFeed: number; incomplete: Incomplete[]; connections: Conn[] }) {
+export function PortalSettings({ feedBase, admin, inFeed, incomplete, connections }: { feedBase: string | null; admin: boolean; inFeed: number; incomplete: Incomplete[]; connections: Conn[] }) {
   const t = useT();
   const [s, action] = useActionState(feedTokenAction, {});
   const api = connections.filter((c) => PORTALS[c.portal].how === "api");
@@ -111,22 +112,22 @@ export function PortalSettings({ feedUrl, admin, inFeed, incomplete, connections
       )}
 
       <h2 className="pr-h">{t("Portales con clave de API", "Portals with an API key")}</h2>
-      <ul className="pr-list">{api.map((c) => <PortalCard key={c.portal} c={c} admin={admin} />)}</ul>
+      <ul className="pr-list">{api.map((c) => <PortalCard key={c.portal} c={c} admin={admin} feedBase={feedBase} />)}</ul>
 
       <h2 className="pr-h">{t("Portales con feed", "Feed portals")}</h2>
       <section className="card pr-feed" style={{ padding: 18 }}>
         <div className="eyebrow">{t("Feed de la agencia · formato Kyero V3", "Agency feed · Kyero V3 format")}</div>
-        {feedUrl ? <CopyField value={feedUrl} /> : <p className="muted" style={{ margin: 0 }}>{t("Aún no hay feed. Créalo para conectar Kyero, thinkSPAIN y otros portales que aceptan este formato.", "No feed yet. Create it to connect Kyero, thinkSPAIN and other portals that accept this format.")}</p>}
+        <p className="muted t-13" style={{ margin: 0 }}>{feedBase ? t("Cada portal tiene su URL (en su tarjeta) con los inmuebles elegidos para él.", "Each portal has its own URL (on its card) with the properties chosen for it.") : t("Aún no hay feed. Créalo para conectar Kyero, thinkSPAIN y otros portales que aceptan este formato.", "No feed yet. Create it to connect Kyero, thinkSPAIN and other portals that accept this format.")}</p>
         {admin && (
           <form action={action} className="auto-actions">
-            {feedUrl && <input type="hidden" name="regenerate" value="1" />}
-            <Submit pending={t("Creando…", "Creating…")}>{feedUrl ? t("Cambiar el enlace", "Change the link") : t("Crear el feed", "Create the feed")}</Submit>
-            {feedUrl && <span className="muted t-12">{t("Si lo cambias, el enlace anterior deja de funcionar y tendrás que darlo de nuevo a los portales.", "If you change it, the old link stops working and you'll need to give the new one to the portals.")}</span>}
+            {feedBase && <input type="hidden" name="regenerate" value="1" />}
+            <Submit pending={t("Creando…", "Creating…")}>{feedBase ? t("Cambiar los enlaces", "Change the links") : t("Crear el feed", "Create the feed")}</Submit>
+            {feedBase && <span className="muted t-12">{t("Si lo cambias, el enlace anterior deja de funcionar y tendrás que darlo de nuevo a los portales.", "If you change it, the old link stops working and you'll need to give the new one to the portals.")}</span>}
           </form>
         )}
         <Msg s={s} />
       </section>
-      <ul className="pr-list">{feed.map((c) => <PortalCard key={c.portal} c={c} admin={admin} />)}</ul>
+      <ul className="pr-list">{feed.map((c) => <PortalCard key={c.portal} c={c} admin={admin} feedBase={feedBase} />)}</ul>
     </div>
   );
 }

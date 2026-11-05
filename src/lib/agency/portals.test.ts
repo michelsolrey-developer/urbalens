@@ -63,3 +63,21 @@ describe("claves de los portales", () => {
     expect(maskSecret("sk_live_1234567890")).toBe("sk_l…7890");
   });
 });
+
+describe("portales de cada inmueble", () => {
+  it("conectado según el tipo de portal", async () => {
+    const { isConnected } = await import("./portals-core");
+    expect(isConnected({ portal: "fotocasa", status: "pendiente", hasCredentials: true }, false)).toBe(true);
+    expect(isConnected({ portal: "fotocasa", status: "pendiente", hasCredentials: false }, true)).toBe(false);
+    expect(isConnected({ portal: "kyero", status: "pendiente", hasCredentials: false }, true)).toBe(true);
+    expect(isConnected({ portal: "kyero", status: "pausado", hasCredentials: false }, true)).toBe(false);
+  });
+  it("sin elección, todos los conectados; con elección, solo los elegidos que estén conectados", async () => {
+    const { assetPortals, normalizeChoice } = await import("./portals-core");
+    expect(assetPortals(null, ["fotocasa", "kyero"])).toEqual(["fotocasa", "kyero"]);
+    expect(assetPortals(["kyero", "pisoscom"], ["fotocasa", "kyero"])).toEqual(["kyero"]);
+    expect(normalizeChoice(["kyero", "fotocasa"], ["fotocasa", "kyero"])).toBeNull();
+    expect(normalizeChoice(["kyero"], ["fotocasa", "kyero"])).toEqual(["kyero"]);
+    expect(normalizeChoice([], [])).toEqual([]);
+  });
+});

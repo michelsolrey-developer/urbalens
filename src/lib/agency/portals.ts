@@ -16,7 +16,7 @@ export async function portalCredentials(agencyId: string, portal: PortalId): Pro
   const { data } = await createAdminClient().from("agency_portals").select("credentials").eq("agency_id", agencyId).eq("portal", portal).maybeSingle();
   return data?.credentials ? open<Partial<Record<CredField, string>>>(data.credentials, PURPOSE) : null;
 }
-import { CRED_FIELDS, FEATURES, MARKET_STATUS, maskSecret, OFF_MARKET, PORTALS, PROPERTY_TYPES, portalMissing, postcodeFrom, suggestType, type CredField, type PortalAsset, type PortalId, type PortalPhoto, type PortalPlace } from "./portals-core";
+import { assetPortals, CRED_FIELDS, FEATURES, isConnected, normalizeChoice, MARKET_STATUS, maskSecret, OFF_MARKET, PORTALS, PROPERTY_TYPES, portalMissing, postcodeFrom, suggestType, type CredField, type PortalAsset, type PortalId, type PortalPhoto, type PortalPlace } from "./portals-core";
 
 /* ------------------------------ Datos del anuncio ------------------------------ */
 
@@ -28,13 +28,17 @@ export const PortalData = z.object({
   features: z.array(z.enum(Object.keys(FEATURES) as [keyof typeof FEATURES, ...(keyof typeof FEATURES)[]])).max(20),
   market_status: z.enum(Object.keys(MARKET_STATUS) as [keyof typeof MARKET_STATUS, ...(keyof typeof MARKET_STATUS)[]]),
   publish_portals: z.boolean(),
+  // Portales elegidos; null = todos los conectados.
+  portals: z.array(z.enum(["fotocasa", "pisoscom", "yaencontre", "kyero", "thinkspain"])).max(10).nullable().optional(),
 });
 
 export async function savePortalData(m: Membership, assetId: string, input: z.infer<typeof PortalData>) {
   assertWritable(m.agency);
   const db = createAdminClient();
   const now = new Date().toISOString();
-  const { error } = await db.from("agency_assets").update({ ...input, portals_updated_at: now, updated_at: now }).eq("id", assetId).eq("agency_id", m.agency.id);
+  const { portals: chosen, ...rest } = input;
+  const portals = chosen === undefined ? undefined : chosen === null ? null : normalizeChoice(chosen, await connectedPortals(m.agency.id));
+  const { error } = await db.from("agency_assets").update({ ...rest, ...(portals !== undefined ? { portals } : {}), portals_updated_at: now, updated_at: now }).eq("id", assetId).eq("agency_id", m.agency.id);
   if (error) throw new Error("No se pudo guardar.");
   if (input.publish_portals || OFF_MARKET.includes(input.market_status)) {
     await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "persona", section: "anuncio", body: input.publish_portals && !OFF_MARKET.includes(input.market_status) ? "Marcado para publicar en portales." : `Estado comercial: ${MARKET_STATUS[input.market_status].es.toLowerCase()}; sale de los portales.`, done_at: now, created_by: m.userId });
@@ -77,7 +81,7 @@ export async function ensureFeedToken(m: Membership, regenerate = false): Promis
   return token;
 }
 
-const ASSET_COLS = "id, external_ref, title, address, operation, price, m2, floor, property_type, bedrooms, bathrooms, postcode, features, market_status, publish_portals, updated_at, portals_updated_at, listing, property_id, report_id";
+const ASSET_COLS = "id, external_ref, title, address, operation, price, m2, floor, property_type, bedrooms, bathrooms, postcode, features, market_status, publish_portals, portals, updated_at, portals_updated_at, listing, property_id, report_id";
 
 type Row = PortalAsset & { portals_updated_at: string | null; property_id: string | null; report_id: string | null };
 
@@ -179,4 +183,20 @@ export async function portalSummary(agencyId: string) {
   ]);
   const connected = (conns ?? []).filter((c) => c.status === "activo" || (c.credentials && Object.keys(c.credentials as object).length)).length;
   return { feed: !!ag?.feed_token, connected, total: Object.keys(PORTALS).length, published: count ?? 0 };
+}
+
+/** Portales conectados de la agencia (los que pueden recibir inmuebles). */
+export async function connectedPortals(agencyId: string): Promise<PortalId[]> {
+  const [{ data: ag }, conns] = await Promise.all([
+    createAdminClient().from("agencies").select("feed_token").eq("id", agencyId).single(),
+    portalConnections(agencyId),
+  ]);
+  return conns.filter((c) => isConnected(c, !!ag?.feed_token)).map((c) => c.portal);
+}
+
+/** Inmuebles listos para el feed de un portal concreto (elegido para ese portal y completo). */
+export async function feedItems(agencyId: string, portal: PortalId) {
+  const connected = await connectedPortals(agencyId);
+  if (!connected.includes(portal)) return [];
+  return (await portalAssets(agencyId)).filter((x) => !x.missing.length && assetPortals(x.a.portals, connected).includes(portal));
 }

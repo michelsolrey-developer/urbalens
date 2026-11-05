@@ -4,9 +4,9 @@ import Link from "@/i18n/Link";
 import { useLRouter as useRouter, useLang, useT } from "@/i18n/client";
 import { tr } from "@/i18n/dict";
 import { savePortalDataAction } from "@/app/panel/portal-actions";
-import { FEATURES, MARKET_STATUS, OFF_MARKET, PROPERTY_TYPES, portalMissing, type Feature, type MarketStatus, type PortalAsset, type PropertyType } from "@/lib/agency/portals-core";
+import { FEATURES, MARKET_STATUS, OFF_MARKET, PORTALS, PROPERTY_TYPES, portalMissing, type PortalId, type Feature, type MarketStatus, type PortalAsset, type PropertyType } from "@/lib/agency/portals-core";
 
-export type PortalFields = { property_type: PropertyType | null; bedrooms: number | null; bathrooms: number | null; postcode: string | null; features: string[]; market_status: MarketStatus; publish_portals: boolean };
+export type PortalFields = { property_type: PropertyType | null; bedrooms: number | null; bathrooms: number | null; postcode: string | null; features: string[]; market_status: MarketStatus; publish_portals: boolean; portals: PortalId[] | null };
 
 const MISSING_EN: Record<string, string> = { "Anuncio aprobado": "Approved listing", "Descripción del anuncio": "Listing description", Precio: "Price", "Tipo de inmueble": "Property type", Habitaciones: "Bedrooms", Baños: "Bathrooms", "Al menos una foto": "At least one photo" };
 const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.min(50, Math.round(Number(v)))));
@@ -15,7 +15,8 @@ const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Math.min(50, Ma
  * Datos que piden los portales y «Publicar en portales». Rellena con lo que ya sabemos (tipo por la
  * planta y el uso en Catastro, código postal por la dirección) y dice qué falta para salir publicado.
  */
-export function PortalPanel({ assetId, initial, suggested, asset, photos, feedReady }: {
+export function PortalPanel({ assetId, initial, suggested, asset, photos, feedReady, portals }: {
+  portals: { portal: PortalId; connected: boolean }[];
   assetId: string; initial: PortalFields; suggested: { property_type: PropertyType | null; postcode: string | null };
   asset: Pick<PortalAsset, "price" | "listing" | "operation">; photos: number; feedReady: boolean;
 }) {
@@ -72,9 +73,30 @@ export function PortalPanel({ assetId, initial, suggested, asset, photos, feedRe
         ))}
       </fieldset>
       <label className="crm-check pt-pub"><input type="checkbox" checked={f.publish_portals} onChange={(e) => set({ publish_portals: e.target.checked })} /> <b>{t("Publicar en portales", "Publish on portals")}</b></label>
+      {f.publish_portals && (
+        <fieldset className="pt-portals"><legend>{t("Dónde publicar", "Where to publish")}</legend>
+          {portals.map(({ portal: p, connected: on }) => {
+            // Sin elección guardada: todos los conectados.
+            const checked = on && (f.portals === null || f.portals.includes(p));
+            const all = portals.filter((x) => x.connected).map((x) => x.portal);
+            return (
+              <label key={p} className={on ? undefined : "off"}>
+                <input type="checkbox" disabled={!on} checked={checked}
+                  onChange={(e) => { const cur = f.portals ?? all; set({ portals: e.target.checked ? [...cur.filter((x) => x !== p), p] : cur.filter((x) => x !== p) }); }} />
+                <span>{PORTALS[p].name}</span>
+                {!on && <Link href="/panel/ajustes/portales" className="t-12">{t("Conectar", "Connect")}</Link>}
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
       {f.publish_portals && (missing.length
         ? <p className="pt-missing">{t("Para salir publicado falta:", "To be published it still needs:")} {missing.map((x) => (lang === "en" ? MISSING_EN[x] ?? tr(x, lang) : x)).join(" · ")}.</p>
-        : <p className="muted pt-ok">{feedReady ? t("Saldrá en el feed de la agencia en la próxima lectura de cada portal.", "It will appear in the agency feed the next time each portal reads it.") : <>{t("Listo. Activa el feed de la agencia en", "Ready. Turn on the agency feed in")} <Link href="/panel/ajustes/portales">{t("Ajustes · Portales", "Settings · Portals")}</Link>.</>}</p>)}
+        : portals.some((x) => x.connected) && f.portals !== null && !portals.some((x) => x.connected && f.portals!.includes(x.portal))
+          ? <p className="pt-missing">{t("Marca al menos un portal para publicarlo.", "Tick at least one portal to publish it.")}</p>
+        : !portals.some((x) => x.connected)
+          ? <p className="pt-missing">{t("Listo, pero aún no hay portales conectados.", "Ready, but no portals are connected yet.")} <Link href="/panel/ajustes/portales">{t("Conéctalos en Ajustes · Portales", "Connect them in Settings · Portals")}</Link>.</p>
+          : <p className="muted pt-ok">{t("Listo: saldrá en los portales marcados en su próxima actualización.", "Ready: it will appear on the ticked portals at their next update.")}</p>)}
       <div className="auto-actions">
         <button className="btn acc" type="button" disabled={busy || !dirty} onClick={save}>{busy ? t("Guardando…", "Saving…") : t("Guardar", "Save")}</button>
         {msg && <span className={msg.ok ? "ok-msg" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</span>}

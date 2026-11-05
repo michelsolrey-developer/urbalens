@@ -69,7 +69,7 @@ export function suggestType(floor: string | null | undefined, catastroUse: strin
 export type PortalAsset = {
   id: string; external_ref: string | null; title: string | null; address: string | null; operation: string | null;
   price: number | null; m2: number | null; floor: string | null; property_type: PropertyType | null; bedrooms: number | null; bathrooms: number | null;
-  postcode: string | null; features: string[]; market_status: MarketStatus; publish_portals: boolean; updated_at: string;
+  postcode: string | null; features: string[]; market_status: MarketStatus; publish_portals: boolean; updated_at: string; portals?: string[] | null;
   listing: { approved_at?: string | null; es?: { title?: string; description?: string }; ca?: { title?: string; description?: string }; en?: { title?: string; description?: string } } | null;
 };
 export type PortalPlace = { town: string | null; province: string | null; area: string | null; lat: number | null; lon: number | null; builtM2: number | null; energy: string | null };
@@ -145,11 +145,11 @@ export function kyeroFeed(items: { a: PortalAsset; place: PortalPlace; photos: P
 
 /** Portales y cómo se conectan hoy («feed»: la agencia da la URL; «api»: la agencia guarda sus claves). */
 export const PORTALS = {
-  fotocasa: { name: "Fotocasa · habitaclia · Milanuncios", how: "api", ready: false },
-  pisoscom: { name: "pisos.com", how: "api", ready: false },
-  yaencontre: { name: "Yaencontre", how: "api", ready: false },
-  kyero: { name: "Kyero", how: "feed", ready: true },
-  thinkspain: { name: "thinkSPAIN", how: "feed", ready: true },
+  fotocasa: { name: "Fotocasa · habitaclia · Milanuncios", short: "Fotocasa", how: "api", ready: false },
+  pisoscom: { name: "pisos.com", short: "pisos.com", how: "api", ready: false },
+  yaencontre: { name: "Yaencontre", short: "Yaencontre", how: "api", ready: false },
+  kyero: { name: "Kyero", short: "Kyero", how: "feed", ready: true },
+  thinkspain: { name: "thinkSPAIN", short: "thinkSPAIN", how: "feed", ready: true },
 } as const;
 export type PortalId = keyof typeof PORTALS;
 
@@ -185,3 +185,26 @@ export function parseCredentials(portal: PortalId, input: Record<string, unknown
 
 /** «abcd…wxyz»: lo justo para reconocer una clave guardada sin mostrarla. */
 export const maskSecret = (v: string) => (v.length <= 8 ? "••••" : `${v.slice(0, 4)}…${v.slice(-4)}`);
+
+/* ------------------------------ Portales de cada inmueble ------------------------------ */
+
+export const PORTAL_IDS = Object.keys(PORTALS) as PortalId[];
+
+/**
+ * ¿Está conectado el portal? Los de API, con claves guardadas o marcados como activos; los de feed,
+ * cuando la agencia tiene feed y el portal no está pausado.
+ */
+export function isConnected(c: { portal: PortalId; status: string; hasCredentials: boolean }, hasFeed: boolean): boolean {
+  if (c.status === "pausado") return false;
+  return PORTALS[c.portal].how === "feed" ? hasFeed : c.hasCredentials || c.status === "activo";
+}
+
+/** Portales en los que sale un inmueble: los elegidos (o todos los conectados si no se ha elegido). */
+export function assetPortals(chosen: string[] | null | undefined, connected: PortalId[]): PortalId[] {
+  if (!chosen) return connected;
+  return connected.filter((p) => chosen.includes(p));
+}
+
+/** Guarda «todos» como null para que un portal conectado más tarde también lo reciba. */
+export const normalizeChoice = (chosen: PortalId[], connected: PortalId[]): PortalId[] | null =>
+  connected.length > 0 && connected.every((p) => chosen.includes(p)) ? null : PORTAL_IDS.filter((p) => chosen.includes(p));

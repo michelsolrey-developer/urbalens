@@ -29,9 +29,9 @@ import { FileUploader } from "@/components/panel/AssetFiles";
 import { DocumentFiles } from "@/components/panel/FileGallery";
 import { MediaManager } from "@/components/panel/MediaManager";
 import { canDeleteFile, listFiles } from "@/lib/agency/files";
-import { portalContext } from "@/lib/agency/portals";
+import { connectedPortals, portalContext } from "@/lib/agency/portals";
 import { PortalPanel } from "@/components/panel/PortalPanel";
-import type { MarketStatus, PropertyType } from "@/lib/agency/portals-core";
+import { PORTAL_IDS, type MarketStatus, type PortalId, type PropertyType } from "@/lib/agency/portals-core";
 import { pendingReviews, type ActivityItem } from "@/lib/agency/activity";
 import { confirmDocumentAction, createUploadLinkAction } from "@/app/panel/crm-actions";
 import { getLang } from "@/i18n/server";
@@ -75,7 +75,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
       : Promise.resolve({ data: [] as { id: string; title: string | null; address: string | null; external_ref: string | null }[] }),
     listFiles(m.agency.id, id),
   ]);
-  const [portal, { data: feedAg }] = await Promise.all([portalContext(id), db.from("agencies").select("feed_token").eq("id", m.agency.id).single()]);
+  const [portal, { data: feedAg }, connected] = await Promise.all([portalContext(id), db.from("agencies").select("feed_token").eq("id", m.agency.id).single(), connectedPortals(m.agency.id)]);
   const withPerm = files.map((f) => ({ ...f, canDelete: canDeleteFile(m, f) }));
   const docFiles = withPerm.filter((f) => f.category === "documento");
   const mediaFiles = withPerm.filter((f) => f.category !== "documento");
@@ -207,9 +207,9 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           </section>
           <div id="anuncio" />
           <ListingPanel assetId={a.id} initial={(a.listing ?? null) as Listing | null} hasReport={!!a.report_id} />
-          <PortalPanel assetId={a.id} photos={portal.photos} feedReady={!!feedAg?.feed_token} suggested={portal.suggested}
+          <PortalPanel assetId={a.id} portals={PORTAL_IDS.map((p) => ({ portal: p, connected: connected.includes(p) }))} photos={portal.photos} feedReady={!!feedAg?.feed_token} suggested={portal.suggested}
             asset={{ price: a.price ? Number(a.price) : null, operation: a.operation, listing: (a.listing ?? null) as Listing | null }}
-            initial={{ property_type: (a.property_type ?? null) as PropertyType | null, bedrooms: a.bedrooms ?? null, bathrooms: a.bathrooms ?? null, postcode: a.postcode ?? null, features: (a.features ?? []) as string[], market_status: (a.market_status ?? "disponible") as MarketStatus, publish_portals: !!a.publish_portals }} />
+            initial={{ property_type: (a.property_type ?? null) as PropertyType | null, bedrooms: a.bedrooms ?? null, bathrooms: a.bathrooms ?? null, postcode: a.postcode ?? null, features: (a.features ?? []) as string[], market_status: (a.market_status ?? "disponible") as MarketStatus, publish_portals: !!a.publish_portals, portals: (a.portals ?? null) as PortalId[] | null }} />
           <DocRequestPanel assetId={a.id} requests={requests} createLink={createUploadLinkAction} />
           <ReplyPanel assetId={a.id} />
 
