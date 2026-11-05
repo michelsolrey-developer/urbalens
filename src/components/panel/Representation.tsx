@@ -20,7 +20,7 @@ export function RequestPowerForm({ assetId, owners, missingLegal }: { assetId: s
   const t = useT();
   const lang = useLang();
   const [s, action] = useActionState(requestPowerAction, {});
-  if (missingLegal) return <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Para pedir autorizaciones, completa la razón social y el NIF de la agencia en", "To request authorisations, fill in the agency's legal name and tax ID in")} <Link href="/panel/ajustes#legal">{t("Marca e integración", "Brand and integration")}</Link>.</p>;
+  if (missingLegal) return <p className="muted" style={{ margin: 0, fontSize: 14 }}>{t("Para pedir autorizaciones, completa la razón social y el NIF de la agencia en", "To request authorisations, fill in the agency's legal name and tax ID in")} <Link href="/panel/ajustes/marca#legal">{t("Marca e integración", "Brand and integration")}</Link>.</p>;
   return (
     <form action={action} className="stack" style={{ gap: 10 }}>
       <input type="hidden" name="asset_id" value={assetId} />

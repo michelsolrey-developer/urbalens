@@ -143,12 +143,45 @@ export function kyeroFeed(items: { a: PortalAsset; place: PortalPlace; photos: P
   return `<?xml version="1.0" encoding="UTF-8"?>\n<root><kyero><feed_version>3</feed_version></kyero>${props.join("\n")}</root>\n`;
 }
 
-/** Portales y cómo se conectan hoy. */
+/** Portales y cómo se conectan hoy («feed»: la agencia da la URL; «api»: la agencia guarda sus claves). */
 export const PORTALS = {
+  fotocasa: { name: "Fotocasa · habitaclia · Milanuncios", how: "api", ready: false },
+  pisoscom: { name: "pisos.com", how: "api", ready: false },
+  yaencontre: { name: "Yaencontre", how: "api", ready: false },
   kyero: { name: "Kyero", how: "feed", ready: true },
   thinkspain: { name: "thinkSPAIN", how: "feed", ready: true },
-  fotocasa: { name: "Fotocasa · habitaclia · Milanuncios", how: "api", ready: false },
-  pisoscom: { name: "pisos.com", how: "pasarela", ready: false },
-  yaencontre: { name: "Yaencontre", how: "pendiente", ready: false },
 } as const;
 export type PortalId = keyof typeof PORTALS;
+
+/** Campos de conexión que pide cada portal con API. «need»: lo mínimo para darla por conectada. */
+export const CRED_FIELDS = {
+  api_key: { es: "Clave de API", en: "API key", secret: true },
+  user: { es: "Usuario", en: "User", secret: false },
+  password: { es: "Contraseña", en: "Password", secret: true },
+  client_id: { es: "Código de cliente", en: "Client code", secret: false },
+  agency_id: { es: "ID de agencia", en: "Agency ID", secret: false },
+  agent_id: { es: "ID de agente", en: "Agent ID", secret: false },
+} as const;
+export type CredField = keyof typeof CRED_FIELDS;
+export const PORTAL_CREDS: Partial<Record<PortalId, { fields: CredField[]; need: CredField[][] }>> = {
+  fotocasa: { fields: ["api_key", "user", "password", "agency_id", "agent_id"], need: [["api_key"], ["user", "password"]] },
+  pisoscom: { fields: ["api_key", "user", "password", "client_id"], need: [["api_key"], ["user", "password"]] },
+  yaencontre: { fields: ["api_key", "client_id"], need: [["api_key"]] },
+};
+
+/** Limpia y valida las claves de un portal. Devuelve el motivo si no basta con lo que se ha pegado. */
+export function parseCredentials(portal: PortalId, input: Record<string, unknown>): { ok: true; credentials: Partial<Record<CredField, string>> } | { ok: false; error: string } {
+  const spec = PORTAL_CREDS[portal];
+  if (!spec) return { ok: false, error: "Este portal se conecta con la URL del feed, sin claves." };
+  const credentials: Partial<Record<CredField, string>> = {};
+  for (const f of spec.fields) {
+    const v = String(input[f] ?? "").trim();
+    if (v.length > 400) return { ok: false, error: "Alguno de los datos es demasiado largo." };
+    if (v) credentials[f] = v;
+  }
+  if (!spec.need.some((group) => group.every((f) => credentials[f]))) return { ok: false, error: "Pega la clave de API, o el usuario y la contraseña, que te ha dado el portal." };
+  return { ok: true, credentials };
+}
+
+/** «abcd…wxyz»: lo justo para reconocer una clave guardada sin mostrarla. */
+export const maskSecret = (v: string) => (v.length <= 8 ? "••••" : `${v.slice(0, 4)}…${v.slice(-4)}`);

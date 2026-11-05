@@ -131,7 +131,9 @@ export const API_EXACT: Record<string, string> = {
   "El código postal tiene 5 cifras.": "The postcode has 5 digits.", "Enlace del feed creado.": "Feed link created.", "Enlace cambiado: actualízalo en los portales.": "Link changed: update it on the portals.",
   "Solo los administradores pueden crear o cambiar el enlace del feed.": "Only admins can create or change the feed link.", "Solo los administradores pueden conectar portales.": "Only admins can connect portals.",
   "Pega la clave de API o el usuario y la clave que te ha dado Fotocasa.": "Paste the API key or the user and password Fotocasa gave you.", "Portal no válido.": "Invalid portal.",
-  "Marcado para publicar en portales.": "Marked to publish on portals.",
+  "Marcado para publicar en portales.": "Marked to publish on portals.", "Quitado de los portales.": "Removed from portals.",
+  "Claves guardadas.": "Keys saved.", "Claves borradas.": "Keys deleted.", "Este portal se conecta con la URL del feed, sin claves.": "This portal connects with the feed URL, without keys.",
+  "Alguno de los datos es demasiado largo.": "One of the values is too long.", "Pega la clave de API, o el usuario y la contraseña, que te ha dado el portal.": "Paste the API key, or the user and password, the portal gave you.",
   "No se pudo guardar el orden.": "Couldn't save the order.", "No se pudo borrar el archivo.": "Couldn't delete the file.", "No se ha podido borrar el archivo. Vuelve a intentarlo.": "Couldn't delete the file. Please try again.",
   "Valida primero la referencia catastral de la vivienda.": "Validate the home's cadastral reference first.",
 };

@@ -52,3 +52,14 @@ describe("feed Kyero V3", () => {
     expect(r).toContain("<town>Barcelona</town>");
   });
 });
+
+describe("claves de los portales", () => {
+  it("valida lo mínimo de cada portal y descarta lo vacío", async () => {
+    const { parseCredentials, maskSecret } = await import("./portals-core");
+    expect(parseCredentials("fotocasa", { api_key: "  abc123  ", user: "" })).toEqual({ ok: true, credentials: { api_key: "abc123" } });
+    expect(parseCredentials("pisoscom", { user: "agencia", password: "x" }).ok).toBe(true);
+    expect(parseCredentials("pisoscom", { user: "agencia" }).ok).toBe(false);
+    expect(parseCredentials("kyero", { api_key: "x" }).ok).toBe(false);
+    expect(maskSecret("sk_live_1234567890")).toBe("sk_l…7890");
+  });
+});

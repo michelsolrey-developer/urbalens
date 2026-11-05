@@ -7,7 +7,16 @@ import { ceeLetterFrom } from "./automations";
 import type { AgencyDoc } from "./alerts";
 import type { ReportSections } from "@/lib/report/types";
 import { BUCKET } from "./files-core";
-import { FEATURES, MARKET_STATUS, OFF_MARKET, PORTALS, PROPERTY_TYPES, portalMissing, postcodeFrom, suggestType, type PortalAsset, type PortalId, type PortalPhoto, type PortalPlace } from "./portals-core";
+import { open, seal } from "@/lib/secret-box";
+
+const PURPOSE = "portal-credentials";
+
+/** Claves de un portal para usarlas en el servidor (al publicar). Nunca se envían al navegador. */
+export async function portalCredentials(agencyId: string, portal: PortalId): Promise<Partial<Record<CredField, string>> | null> {
+  const { data } = await createAdminClient().from("agency_portals").select("credentials").eq("agency_id", agencyId).eq("portal", portal).maybeSingle();
+  return data?.credentials ? open<Partial<Record<CredField, string>>>(data.credentials, PURPOSE) : null;
+}
+import { CRED_FIELDS, FEATURES, MARKET_STATUS, maskSecret, OFF_MARKET, PORTALS, PROPERTY_TYPES, portalMissing, postcodeFrom, suggestType, type CredField, type PortalAsset, type PortalId, type PortalPhoto, type PortalPlace } from "./portals-core";
 
 /* ------------------------------ Datos del anuncio ------------------------------ */
 
@@ -123,25 +132,19 @@ export async function feedPhotoUrl(agencyId: string, fileId: string): Promise<st
 
 /* ------------------------------ Conexión con cada portal ------------------------------ */
 
-export type PortalConnection = { portal: PortalId; status: "pendiente" | "solicitado" | "activo" | "pausado"; hasCredentials: boolean; updated_at: string | null; notes: string | null };
+export type PortalConnection = { portal: PortalId; status: "pendiente" | "solicitado" | "activo" | "pausado"; hasCredentials: boolean; saved: Partial<Record<CredField, string>>; updated_at: string | null; notes: string | null };
 
 export async function portalConnections(agencyId: string): Promise<PortalConnection[]> {
   const { data } = await createAdminClient().from("agency_portals").select("portal, status, credentials, notes, updated_at").eq("agency_id", agencyId);
   const by = new Map((data ?? []).map((r) => [r.portal as PortalId, r]));
   return (Object.keys(PORTALS) as PortalId[]).map((p) => {
     const r = by.get(p);
-    // Las claves nunca salen del servidor: solo si están guardadas.
-    return { portal: p, status: (r?.status ?? "pendiente") as PortalConnection["status"], hasCredentials: !!r?.credentials && Object.keys(r.credentials as object).length > 0, updated_at: (r?.updated_at as string | null) ?? null, notes: (r?.notes as string | null) ?? null };
+    // Las claves nunca salen del servidor: solo qué campos hay y, enmascarado, lo justo para reconocerlos.
+    const creds = (r?.credentials ? open<Partial<Record<CredField, string>>>(r.credentials, PURPOSE) ?? {} : {}) as Partial<Record<CredField, string>>;
+    const saved = Object.fromEntries(Object.entries(creds).filter(([, v]) => v).map(([k, v]) => [k, CRED_FIELDS[k as CredField]?.secret ? maskSecret(String(v)) : String(v)])) as Partial<Record<CredField, string>>;
+    return { portal: p, status: (r?.status ?? "pendiente") as PortalConnection["status"], hasCredentials: Object.keys(saved).length > 0, saved, updated_at: (r?.updated_at as string | null) ?? null, notes: (r?.notes as string | null) ?? null };
   });
 }
-
-export const FotocasaCredentials = z.object({
-  api_key: z.string().trim().max(400).optional().default(""),
-  user: z.string().trim().max(200).optional().default(""),
-  password: z.string().trim().max(200).optional().default(""),
-  agency_id: z.string().trim().max(60).optional().default(""),
-  agent_id: z.string().trim().max(60).optional().default(""),
-}).refine((x) => !!x.api_key || (!!x.user && !!x.password), "Pega la clave de API o el usuario y la clave que te ha dado Fotocasa.");
 
 export async function savePortalConnection(m: Membership, portal: PortalId, patch: { status?: PortalConnection["status"]; credentials?: Record<string, string> | null; notes?: string | null }) {
   if (!canManage(m)) throw new Error("Solo los administradores pueden conectar portales.");
@@ -149,8 +152,31 @@ export async function savePortalConnection(m: Membership, portal: PortalId, patc
   const db = createAdminClient();
   const row: Record<string, unknown> = { agency_id: m.agency.id, portal, updated_at: new Date().toISOString(), updated_by: m.userId };
   if (patch.status) row.status = patch.status;
-  if (patch.credentials !== undefined) row.credentials = patch.credentials;
+  // Las claves se guardan cifradas (solo el servidor puede leerlas).
+  if (patch.credentials !== undefined) row.credentials = patch.credentials ? seal(patch.credentials, PURPOSE) : null;
   if (patch.notes !== undefined) row.notes = patch.notes;
   const { error } = await db.from("agency_portals").upsert(row, { onConflict: "agency_id,portal" });
   if (error) throw new Error("No se pudo guardar.");
+}
+
+/** Publicar o quitar un inmueble de los portales desde la lista (un clic). */
+export async function setPublish(m: Membership, assetId: string, on: boolean) {
+  assertWritable(m.agency);
+  const now = new Date().toISOString();
+  const db = createAdminClient();
+  const { data, error } = await db.from("agency_assets").update({ publish_portals: on, portals_updated_at: now, updated_at: now }).eq("id", assetId).eq("agency_id", m.agency.id).select("id").maybeSingle();
+  if (error || !data) throw new Error("No se pudo guardar.");
+  await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "persona", section: "anuncio", body: on ? "Marcado para publicar en portales." : "Quitado de los portales.", done_at: now, created_by: m.userId });
+}
+
+/** Resumen para Ajustes: portales conectados, inmuebles en portales y si hay feed. */
+export async function portalSummary(agencyId: string) {
+  const db = createAdminClient();
+  const [{ data: ag }, { data: conns }, { count }] = await Promise.all([
+    db.from("agencies").select("feed_token").eq("id", agencyId).single(),
+    db.from("agency_portals").select("portal, status, credentials").eq("agency_id", agencyId),
+    db.from("agency_assets").select("id", { count: "exact", head: true }).eq("agency_id", agencyId).eq("publish_portals", true),
+  ]);
+  const connected = (conns ?? []).filter((c) => c.status === "activo" || (c.credentials && Object.keys(c.credentials as object).length)).length;
+  return { feed: !!ag?.feed_token, connected, total: Object.keys(PORTALS).length, published: count ?? 0 };
 }

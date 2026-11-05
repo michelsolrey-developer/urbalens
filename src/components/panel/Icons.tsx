@@ -12,6 +12,7 @@ export const IcShare = P(<><circle cx="18" cy="5.5" r="2.5" /><circle cx="6" cy=
 export const IcUsers = P(<><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 19.5c.8-3.3 3.4-5 6.5-5s5.7 1.7 6.5 5" /><path d="M16 5.2a3.3 3.3 0 0 1 0 6.6M18 14.6c1.8.7 3 2.4 3.5 4.9" /></>);
 export const IcBrush = P(<><path d="M14.5 4.5 19.5 9.5 11 18l-5-5Z" /><path d="M6 13c-2 0-3 1.5-3 3.5V19h2.5C7.5 19 9 18 9 16" /></>);
 export const IcGlobe = P(<><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5S9.5 6.1 12 3.5Z" /></>);
+export const IcSettings = P(<><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2" /><circle cx="12" cy="12" r="6.2" /></>);
 export const IcLogout = P(<><path d="M14.5 4.5h-9v15h9" /><path d="M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5" /></>);
 export const IcSearch = P(<><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></>);
 export const IcMenu = P(<><path d="M4 7h16M4 12h16M4 17h16" /></>);

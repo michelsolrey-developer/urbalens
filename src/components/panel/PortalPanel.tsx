@@ -74,7 +74,7 @@ export function PortalPanel({ assetId, initial, suggested, asset, photos, feedRe
       <label className="crm-check pt-pub"><input type="checkbox" checked={f.publish_portals} onChange={(e) => set({ publish_portals: e.target.checked })} /> <b>{t("Publicar en portales", "Publish on portals")}</b></label>
       {f.publish_portals && (missing.length
         ? <p className="pt-missing">{t("Para salir publicado falta:", "To be published it still needs:")} {missing.map((x) => (lang === "en" ? MISSING_EN[x] ?? tr(x, lang) : x)).join(" · ")}.</p>
-        : <p className="muted pt-ok">{feedReady ? t("Saldrá en el feed de la agencia en la próxima lectura de cada portal.", "It will appear in the agency feed the next time each portal reads it.") : <>{t("Listo. Activa el feed de la agencia en", "Ready. Turn on the agency feed in")} <Link href="/panel/ajustes#portales">{t("Ajustes · Portales", "Settings · Portals")}</Link>.</>}</p>)}
+        : <p className="muted pt-ok">{feedReady ? t("Saldrá en el feed de la agencia en la próxima lectura de cada portal.", "It will appear in the agency feed the next time each portal reads it.") : <>{t("Listo. Activa el feed de la agencia en", "Ready. Turn on the agency feed in")} <Link href="/panel/ajustes/portales">{t("Ajustes · Portales", "Settings · Portals")}</Link>.</>}</p>)}
       <div className="auto-actions">
         <button className="btn acc" type="button" disabled={busy || !dirty} onClick={save}>{busy ? t("Guardando…", "Saving…") : t("Guardar", "Save")}</button>
         {msg && <span className={msg.ok ? "ok-msg" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</span>}

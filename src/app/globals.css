@@ -752,3 +752,20 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
 .pr-feed { display: grid; gap: 8px; }
 .pr-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
 .pr-creds { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.pr-cell form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
+.pr-cell .chip { text-decoration: none; }
+.pr-filter { white-space: nowrap; font-size: 14px; }
+.pr-h { margin: 18px 0 0; font-size: 20px; }
+.pr-saved { display: grid; gap: 4px; }
+.pr-saved-actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; max-width: 1000px; }
+.set-card { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; padding: 18px; color: var(--ink); text-decoration: none; transition: border-color .15s, transform .15s; }
+.set-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.set-card.main { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.set-ic { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.set-body { display: grid; gap: 6px; }
+.set-body b { font-size: 16px; }
+.set-body > span { color: var(--muted); font-size: 14px; line-height: 1.45; }
+.set-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.set-meta i { font-style: normal; font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--soft); color: var(--ink); }
+.set-card > svg { color: var(--muted); align-self: center; }

@@ -212,7 +212,7 @@ export async function createApiKeyAction(_: ActionState, fd: FormData): Promise<
   const m = await requireMembership("/panel/ajustes");
   if (!canManage(m)) return { error: "Solo los administradores pueden crear claves." };
   const key = await createApiKey(m, str(fd, "name") || "CRM");
-  revalidatePath("/panel/ajustes");
+  revalidatePath("/panel/ajustes", "layout");
   return { ok: true, data: { key } };
 }
 
@@ -220,5 +220,5 @@ export async function revokeApiKeyAction(fd: FormData) {
   const m = await requireMembership("/panel/ajustes");
   if (!canManage(m)) return;
   await createAdminClient().from("agency_api_keys").update({ revoked_at: new Date().toISOString() }).eq("id", str(fd, "id")).eq("agency_id", m.agency.id);
-  revalidatePath("/panel/ajustes");
+  revalidatePath("/panel/ajustes", "layout");
 }

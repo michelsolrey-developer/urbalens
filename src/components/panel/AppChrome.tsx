@@ -6,7 +6,7 @@ import { usePath, useT } from "@/i18n/client";
 import { LangSwitch } from "@/components/LangSwitch";
 import { useEffect, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
-import { IcAlert, IcBrush, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcShare, IcUpload, IcUsers } from "./Icons";
+import { IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcUpload, IcUsers } from "./Icons";
 
 type Props = {
   agency: { name: string; logo_url: string | null; brand_color: string; plan: string };
@@ -43,7 +43,7 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
   ];
   const second: [string, string, React.FC<{ size?: number }>, boolean][] = [
     ["/panel/equipo", t("Equipo", "Team"), IcUsers, path === "/panel/equipo"],
-    ["/panel/ajustes", t("Marca e integración", "Brand and integration"), IcBrush, path === "/panel/ajustes"],
+    ["/panel/ajustes", t("Ajustes", "Settings"), IcSettings, path.startsWith("/panel/ajustes")],
     ["/", t("Ver la web", "View website"), IcGlobe, false],
   ];
   const initial = (user.email ?? "?").slice(0, 1).toUpperCase();
