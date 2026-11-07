@@ -1,15 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backofficeEmails, fingerprint, ignorableClientError, isBackofficeEmail, normalizeMessage, sectionOf } from "./core";
-
-describe("backoffice · acceso", () => {
-  it("lee la lista de correos y compara sin mayúsculas", () => {
-    expect(backofficeEmails(" Yo@Ejemplo.com, otro@x.es ;nada ")).toEqual(["yo@ejemplo.com", "otro@x.es"]);
-    expect(isBackofficeEmail("YO@ejemplo.com", "yo@ejemplo.com")).toBe(true);
-    expect(isBackofficeEmail("otro@ejemplo.com", "yo@ejemplo.com")).toBe(false);
-    expect(isBackofficeEmail("yo@ejemplo.com", undefined)).toBe(false);
-    expect(isBackofficeEmail(null, "yo@ejemplo.com")).toBe(false);
-  });
-});
+import { fingerprint, ignorableClientError, normalizeMessage, sectionOf } from "./core";
 
 describe("backoffice · secciones", () => {
   it("quita idioma, parámetros e identificadores", () => {

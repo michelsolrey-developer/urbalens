@@ -1,20 +1,30 @@
 import "server-only";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { currentUser, getMembership } from "@/lib/agency/service";
 import { lredirect } from "@/i18n/server";
-import { fingerprint, isBackofficeEmail, sectionOf } from "./core";
-
-const allowed = (email: string | null | undefined) => isBackofficeEmail(email, process.env.BACKOFFICE_EMAILS);
+import { fingerprint, sectionOf } from "./core";
 
 /**
- * Solo para quien está en BACKOFFICE_EMAILS. Sin sesión → iniciar sesión; con otra cuenta → 404
+ * ¿Tiene esta persona el rol «superadmin» de la plataforma? Se lee de platform_roles, que solo
+ * puede escribir el servidor (nadie puede dárselo a sí mismo). Una consulta por petición.
+ */
+export const isSuperadmin = cache(async function isSuperadmin(userId: string | null | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const { data, error } = await createAdminClient().from("platform_roles").select("role").eq("user_id", userId).maybeSingle();
+  if (error) { console.error("backoffice: no se pudo leer el rol", error.message); return false; }
+  return data?.role === "superadmin";
+});
+
+/**
+ * Solo para superadmins. Sin sesión → iniciar sesión; con cualquier otra cuenta → 404
  * (el backoffice no se anuncia).
  */
 export async function requireBackoffice(next = "/backoffice") {
   const user = await currentUser();
   if (!user) return lredirect(`/login?tipo=agencia&next=${encodeURIComponent(next)}`);
-  if (!allowed(user.email)) notFound();
+  if (!(await isSuperadmin(user.id))) notFound();
   return user;
 }
 
@@ -68,14 +78,14 @@ export async function who(): Promise<{ userId: string; email: string | null; age
 }
 
 /**
- * Apunta una página vista del panel. No cuenta las visitas de quien tiene acceso al backoffice
- * (para no mezclar tu uso con el de las agencias).
+ * Apunta una página vista del panel. No cuenta las visitas de los superadmins
+ * (para no mezclar el uso interno con el de las agencias).
  */
 export async function trackView(path: string): Promise<void> {
   const section = sectionOf(path);
   if (!section) return;
   const w = await who();
-  if (!w || allowed(w.email)) return;
+  if (!w || (await isSuperadmin(w.userId))) return;
   const db = createAdminClient();
   const { error } = await db.from("app_events").insert({ user_id: w.userId, agency_id: w.agencyId, section });
   if (error) console.error("backoffice: no se pudo apuntar la visita", error.message);

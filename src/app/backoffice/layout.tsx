@@ -6,7 +6,7 @@ import { BoNav } from "@/components/backoffice/BoNav";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: { default: "Backoffice", template: "%s · Backoffice" }, robots: { index: false, follow: false } };
 
-/** Backoffice de Urbalens: solo para los correos de BACKOFFICE_EMAILS. */
+/** Backoffice de Urbalens: solo para usuarios con el rol «superadmin» (tabla platform_roles). */
 export default async function BackofficeLayout({ children }: { children: React.ReactNode }) {
   const user = await requireBackoffice();
   return (

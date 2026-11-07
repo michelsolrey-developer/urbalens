@@ -1,13 +1,6 @@
 /* Backoffice: reglas puras (tienen tests). */
 import { createHash } from "node:crypto";
 
-/** Correos con acceso al backoffice, de la variable BACKOFFICE_EMAILS (separados por comas). */
-export function backofficeEmails(raw: string | undefined): string[] {
-  return (raw ?? "").split(/[,\s;]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.includes("@"));
-}
-export const isBackofficeEmail = (email: string | null | undefined, raw: string | undefined) =>
-  !!email && backofficeEmails(raw).includes(email.trim().toLowerCase());
-
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 /**

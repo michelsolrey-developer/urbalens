@@ -4,6 +4,7 @@ import { requireMembership } from "@/lib/agency/service";
 import { AppChrome } from "@/components/panel/AppChrome";
 import { agencyAccess } from "@/lib/accounts-core";
 import { getT } from "@/i18n/server";
+import { isSuperadmin } from "@/lib/backoffice/server";
 
 export const dynamic = "force-dynamic";
 
@@ -13,10 +14,11 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const db = createAdminClient();
   const count = async (f?: (q: ReturnType<typeof base>) => ReturnType<typeof base>) => (await (f ? f(base()) : base())).count ?? 0;
   const base = () => db.from("agency_assets").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id);
-  const [assets, red, pending] = await Promise.all([
+  const [assets, red, pending, superadmin] = await Promise.all([
     count(),
     count((q) => q.eq("alert_level", "red")),
     count((q) => q.in("report_status", ["pendiente", "generando"])),
+    isSuperadmin(m.userId),
   ]);
   // Aviso de la prueba gratuita: días que quedan y activos usados, o solo lectura si ha terminado.
   const access = agencyAccess(m.agency);
@@ -26,7 +28,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     : { level: "info" as const, text: t(`Prueba gratuita: ${access.daysLeft === 1 ? "queda 1 día" : `quedan ${access.daysLeft} días`} · ${assets} de ${access.assetLimit} inmuebles activos.`, `Free trial: ${access.daysLeft === 1 ? "1 day left" : `${access.daysLeft} days left`} · ${assets} of ${access.assetLimit} active properties.`) };
   return (
     <Suspense>
-      <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending }} notice={notice}>{children}</AppChrome>
+      <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending }} notice={notice} superadmin={superadmin}>{children}</AppChrome>
     </Suspense>
   );
 }

@@ -7,19 +7,21 @@ import { LangSwitch } from "@/components/LangSwitch";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
 import { UsageBeacon } from "./UsageBeacon";
-import { IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcUpload, IcUsers } from "./Icons";
+import { IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers } from "./Icons";
 
 type Props = {
   agency: { name: string; logo_url: string | null; brand_color: string; plan: string };
   user: { email: string | null; role: string };
   counts: { assets: number; red: number; pending: number };
   notice?: { level: "info" | "red"; text: string } | null;
+  /** Solo los superadmins de Urbalens ven el enlace al backoffice. */
+  superadmin?: boolean;
   children: React.ReactNode;
 };
 
 
 /** Armazón del panel: barra lateral fija (desplegable en móvil) y barra superior con buscador. */
-export function AppChrome({ agency, user, counts, notice, children }: Props) {
+export function AppChrome({ agency, user, counts, notice, superadmin = false, children }: Props) {
   const t = useT();
   const ROLE: Record<string, string> = { owner: t("Propietario", "Owner"), admin: t("Administrador", "Admin"), agent: t("Agente", "Agent") };
   const path = usePath();
@@ -66,6 +68,7 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
     ["/panel/equipo", t("Equipo", "Team"), IcUsers, path === "/panel/equipo"],
     ["/panel/ajustes", t("Ajustes", "Settings"), IcSettings, path.startsWith("/panel/ajustes")],
     ["/", t("Ver la web", "View website"), IcGlobe, false],
+    ...(superadmin ? [["/backoffice", "Backoffice", IcShield, false] as [string, string, React.FC<{ size?: number }>, boolean]] : []),
   ];
   const initial = (user.email ?? "?").slice(0, 1).toUpperCase();
 
