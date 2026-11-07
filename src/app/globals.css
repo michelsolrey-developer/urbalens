@@ -943,3 +943,43 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
   .tbl tbody tr:hover td:first-child { background: color-mix(in srgb, var(--soft) 60%, var(--surface)); }
   .toolbar > select.input { flex: 1 1 140px !important; }
 }
+
+/* ============================== Backoffice ============================== */
+.bo { min-height: 100dvh; background: var(--app-bg); }
+.bo-top { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--app-bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.bo-top-in { max-width: 1360px; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); flex-wrap: wrap; }
+.bo-brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+.bo-brand .mark { font-size: 22px; }
+.bo-nav { display: flex; gap: 2px; flex-wrap: wrap; }
+.bo-nav a { padding: 8px 12px; border-radius: var(--r-sm); color: var(--muted); text-decoration: none; font-size: 14px; font-weight: 500; transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std); }
+.bo-nav a:hover { background: var(--soft); color: var(--ink); }
+.bo-nav a.on { background: var(--accent-soft); color: var(--accent); }
+.bo-who { margin-left: auto; }
+.bo-main { margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); }
+.bo-tab { display: inline-flex; align-items: center; border: 0; background: transparent; padding: 6px 12px; border-radius: var(--r-xs); font-size: 13px; color: var(--muted); text-decoration: none; transition: color var(--dur-2) var(--ease-std), background-color var(--dur-2) var(--ease-std); }
+.bo-tab:hover { color: var(--ink); }
+.bo-tab[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--sh-1); }
+.set-ic.bo-warn { background: var(--warn-soft); color: var(--warn); }
+.set-ic.bo-ok { background: var(--ok-soft); color: var(--ok); }
+.bo-ok-t { color: var(--ok); } .bo-warn-t { color: var(--warn); } .bo-no-t { color: var(--no); }
+.bo-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.bo-errors { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bo-errors > li { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--sh-1); transition: border-color var(--dur-1) var(--ease-std); }
+.bo-errors > li:hover { border-color: var(--line-strong); }
+.bo-errors > li.resolved { opacity: .7; }
+.bo-errors summary { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; list-style: none; }
+.bo-errors summary::-webkit-details-marker { display: none; }
+.bo-err-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.bo-err-main b { font-weight: 500; font-size: 14px; overflow-wrap: anywhere; }
+.bo-count { font-weight: 600; font-size: 15px; color: var(--ink); flex: none; }
+.bo-err-body { padding: 0 16px 16px; display: grid; gap: 12px; animation: crm-fade var(--dur-2) var(--ease-std) both; }
+.bo-dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; font-size: 14px; }
+.bo-dl dt { color: var(--muted); }
+.bo-dl dd { margin: 0; overflow-wrap: anywhere; }
+.mono { font-family: var(--f-mono); }
+.bo-stack { margin: 0; padding: 12px; border-radius: var(--r-md); background: var(--soft); border: 1px solid var(--line); font-family: var(--f-mono); font-size: 12px; line-height: 1.5; overflow-x: auto; max-height: 320px; white-space: pre; }
+.bo-compact { min-width: 0; }
+.tbl th.n, .tbl td.n { text-align: right; }
+.bo-features { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.bo-features .kpi b, .kpis .kpi b { font-family: var(--f-body); font-weight: 600; font-size: 28px; }
+@media (max-width: 640px) { .bo-who { display: none; } .bo-errors summary { flex-wrap: wrap; } }

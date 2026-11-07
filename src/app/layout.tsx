@@ -3,6 +3,7 @@ import "./globals.css";
 import "./landing.css";
 import { SiteChrome } from "@/components/SiteChrome";
 import { UiEffects } from "@/components/UiEffects";
+import { ErrorReporter } from "@/components/ErrorReporter";
 import { LangProvider } from "@/i18n/client";
 import { getLang } from "@/i18n/server";
 import { fontVars } from "./fonts";
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <LangProvider lang={lang}>
           <SiteChrome>{children}</SiteChrome>
           <UiEffects />
+          <ErrorReporter />
         </LangProvider>
       </body>
     </html>

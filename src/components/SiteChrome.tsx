@@ -28,7 +28,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
   }, [path]);
   useEffect(() => setOpen(false), [path]);
   // El panel y los informes con la marca de una agencia llevan su propio armazón.
-  if ((path.startsWith("/panel") && !path.startsWith("/panel/alta") && !path.startsWith("/panel/unirse")) || path.startsWith("/r/") || path.startsWith("/subir/") || path.startsWith("/poder/")) return <>{children}</>;
+  if ((path.startsWith("/panel") && !path.startsWith("/panel/alta") && !path.startsWith("/panel/unirse")) || path.startsWith("/backoffice") || path.startsWith("/r/") || path.startsWith("/subir/") || path.startsWith("/poder/")) return <>{children}</>;
 
   return (
     <>

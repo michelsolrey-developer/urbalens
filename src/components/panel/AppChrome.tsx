@@ -6,6 +6,7 @@ import { usePath, useT } from "@/i18n/client";
 import { LangSwitch } from "@/components/LangSwitch";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
+import { UsageBeacon } from "./UsageBeacon";
 import { IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcUpload, IcUsers } from "./Icons";
 
 type Props = {
@@ -110,6 +111,7 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
         </header>
         {notice && <div className={`app-notice ${notice.level}`} role="status"><span>{notice.text}</span><Link href="/precios#agencias">{t("Ver planes", "See plans")}</Link></div>}
         <main className="app-content">{children}</main>
+        <UsageBeacon />
       </div>
     </div>
   );
