@@ -75,8 +75,8 @@
   background: linear-gradient(135deg, color-mix(in srgb, var(--s1) 45%, transparent), transparent 35%, transparent 65%, color-mix(in srgb, var(--s3) 35%, transparent));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 0; transition: opacity var(--dur-2) var(--ease-std); }
 .dcard.glow:hover::before { opacity: 1; }
-.rise { animation: rise .6s var(--ease-out) both; animation-delay: calc(var(--d, 0) * 80ms); }
-@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise var(--dur-3) var(--ease-out) backwards; animation-delay: calc(var(--rise-base, 0ms) + var(--d, 0) * 90ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(20px); } }
 
 .dc-meta { margin: -4px 0 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .dc-big { font-family: var(--f-body); font-weight: 600; font-size: 40px; line-height: 1.1; letter-spacing: normal; font-variant-numeric: tabular-nums; background: linear-gradient(120deg, var(--s1), var(--s3)); -webkit-background-clip: text; background-clip: text; color: transparent; }

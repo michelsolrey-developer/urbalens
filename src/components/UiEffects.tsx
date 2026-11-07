@@ -19,23 +19,67 @@ function placeSegment(g: HTMLElement) {
   }
 }
 
+/** Elementos de lista que aparecen al hacer scroll (solo los que empiezan fuera de la pantalla). */
+const REVEAL = [".tbl tbody > tr", ".doclist > li", ".ld-list > li", ".sb-list > li", ".pr-list > li", ".set-grid > *", ".dc-recent > li", ".fg-item"].map((x) => `.app-content ${x}`).join(", ");
+
+function revealer() {
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || typeof IntersectionObserver === "undefined") return { scan() {}, stop() {} };
+  let batch = 0, frame = 0;
+  const io = new IntersectionObserver((entries) => {
+    // Los que entran a la vez, en cascada (60 ms entre cada uno, como mucho 6 escalones).
+    const now = performance.now();
+    if (now - frame > 120) batch = 0;
+    frame = now;
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const el = e.target as HTMLElement;
+      el.style.setProperty("--rv-d", `${Math.min(batch++, 6) * 60}ms`);
+      el.classList.add("rv-in");
+      io.unobserve(el);
+    }
+  }, { threshold: 0.15, rootMargin: "0px 0px -5% 0px" });
+  return {
+    scan() {
+      const fold = window.innerHeight;
+      document.querySelectorAll<HTMLElement>(REVEAL).forEach((el) => {
+        if (el.dataset.rv) return;
+        el.dataset.rv = "1";
+        if (el.getBoundingClientRect().top < fold) return;
+        el.classList.add("rv");
+        io.observe(el);
+      });
+    },
+    stop() { io.disconnect(); },
+  };
+}
+
 /**
  * Mejoras de interfaz que no dependen de ninguna página. Todo es progresivo: sin JavaScript,
- * la opción elegida se marca igual con su propio fondo.
+ * la opción elegida se marca igual con su propio fondo y las listas se ven completas.
  */
 export function UiEffects() {
   useEffect(() => {
     let raf = 0;
+    const rv = revealer();
     const scan = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(SEGMENTS).forEach(placeSegment));
+      raf = requestAnimationFrame(() => { document.querySelectorAll<HTMLElement>(SEGMENTS).forEach(placeSegment); rv.scan(); });
     };
-    scan();
     const mo = new MutationObserver(scan);
-    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected", "aria-checked", "class"] });
-    window.addEventListener("resize", scan);
-    document.fonts?.ready.then(scan).catch(() => {});
-    return () => { mo.disconnect(); window.removeEventListener("resize", scan); cancelAnimationFrame(raf); };
+    // Se empieza cuando el navegador queda libre: así React ya ha hidratado la página y no
+    // encuentra atributos que no puso él.
+    const start = () => {
+      scan();
+      mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected", "aria-checked", "class"] });
+      window.addEventListener("resize", scan);
+      document.fonts?.ready.then(scan).catch(() => {});
+    };
+    const idle = "requestIdleCallback" in window ? window.requestIdleCallback(start, { timeout: 800 }) : window.setTimeout(start, 300);
+    return () => {
+      if ("cancelIdleCallback" in window) window.cancelIdleCallback(idle); else window.clearTimeout(idle);
+      rv.stop(); mo.disconnect(); window.removeEventListener("resize", scan); cancelAnimationFrame(raf);
+    };
   }, []);
   return null;
 }

@@ -838,3 +838,23 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
 .pt-feats input[type="checkbox"], .crm-roles input[type="checkbox"] { width: 16px; height: 16px; border-radius: 50%; }
 .pt-feats input[type="checkbox"]::before, .crm-roles input[type="checkbox"]::before { width: 9px; height: 9px; }
 .crm-roles { gap: 8px; }
+
+/* ============================== Sistema de diseño · entrada y aparición ============================== */
+/* Cada página entra por bloques (cabecera, cifras, tarjetas): 20 px y opacidad, 80 ms entre bloques,
+   todo en su sitio antes de 1 s. «backwards» no deja nada aplicado al terminar. */
+@keyframes ui-rise { from { opacity: 0; transform: translateY(20px); } }
+.app-content > *, .app-content > .dash > * { animation: ui-rise var(--dur-3) var(--ease-out) backwards; }
+.app-content > :nth-child(2), .app-content > .dash > :nth-child(2) { animation-delay: 80ms; }
+.app-content > :nth-child(3), .app-content > .dash > :nth-child(3) { animation-delay: 160ms; }
+.app-content > :nth-child(4), .app-content > .dash > :nth-child(4) { animation-delay: 240ms; }
+.app-content > :nth-child(5), .app-content > .dash > :nth-child(5) { animation-delay: 320ms; }
+.app-content > :nth-child(n+6), .app-content > .dash > :nth-child(n+6) { animation-delay: 400ms; }
+/* Los contenedores de tarjetas no se mueven: entran sus tarjetas, una tras otra. */
+.app-content > .dash, .app-content > .dash > .dgrid, .app-content > .dash > .dash-ana { animation: none; }
+.dash > .dgrid { --rise-base: 240ms; }
+
+/* Listas largas: lo que queda por debajo de la pantalla aparece al llegar (UiEffects).
+   Solo se oculta con JavaScript activo; si algo falla, todo se ve. */
+.rv { opacity: 0; transform: translateY(24px); }
+.rv.rv-in { opacity: 1; transform: none; transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out); transition-delay: var(--rv-d, 0ms); }
+@media print { .rv { opacity: 1 !important; transform: none !important; } .app-content > * { animation: none !important; } }
