@@ -934,3 +934,12 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
 .dk:active { transform: scale(.98); }
 .tbl tbody tr { transition: background-color var(--dur-1) var(--ease-std); }
 .tbl tbody tr:hover { background: color-mix(in srgb, var(--soft) 60%, transparent); }
+
+/* Tablas en móvil: la primera columna se queda fija al deslizar, los importes no se parten
+   y la barra de filtros cabe en dos líneas. */
+.tbl td.num { white-space: nowrap; }
+@media (max-width: 640px) {
+  .tbl th:first-child, .tbl td:first-child { position: sticky; left: 0; z-index: 1; min-width: 170px; max-width: 200px; background: var(--surface); box-shadow: 1px 0 0 var(--line); }
+  .tbl tbody tr:hover td:first-child { background: color-mix(in srgb, var(--soft) 60%, var(--surface)); }
+  .toolbar > select.input { flex: 1 1 140px !important; }
+}
