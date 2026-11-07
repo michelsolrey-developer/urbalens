@@ -75,9 +75,10 @@ export function UiEffects() {
       window.addEventListener("resize", scan);
       document.fonts?.ready.then(scan).catch(() => {});
     };
-    const idle = "requestIdleCallback" in window ? window.requestIdleCallback(start, { timeout: 800 }) : window.setTimeout(start, 300);
+    const ric = typeof window.requestIdleCallback === "function";
+    const idle = ric ? window.requestIdleCallback(start, { timeout: 800 }) : setTimeout(start, 300);
     return () => {
-      if ("cancelIdleCallback" in window) window.cancelIdleCallback(idle); else window.clearTimeout(idle);
+      if (ric) window.cancelIdleCallback(idle as number); else clearTimeout(idle);
       rv.stop(); mo.disconnect(); window.removeEventListener("resize", scan); cancelAnimationFrame(raf);
     };
   }, []);
