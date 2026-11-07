@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { usePath, useT } from "@/i18n/client";
 import { LangSwitch } from "@/components/LangSwitch";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
 import { IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcUpload, IcUsers } from "./Icons";
 
@@ -25,6 +25,26 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
   const sp = useSearchParams();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path, sp]);
+  const navRef = useRef<HTMLElement>(null);
+  // Indicador de la sección activa: se desliza de una a otra al navegar (sin JavaScript, cada enlace marca su fondo).
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const place = () => {
+      const on = nav.querySelector<HTMLElement>("a.on");
+      if (!on) { nav.classList.remove("nav-ind"); return; }
+      const top = on.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+      nav.style.setProperty("--nav-y", `${top}px`);
+      nav.style.setProperty("--nav-h", `${on.offsetHeight}px`);
+      if (!nav.classList.contains("nav-ind")) {
+        nav.classList.add("nav-ind", "nav-init");
+        requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.remove("nav-init")));
+      }
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [path, sp]);
 
   const nivel = sp.get("nivel");
   const main: [string, string, React.FC<{ size?: number }>, boolean, React.ReactNode?][] = [
@@ -56,7 +76,7 @@ export function AppChrome({ agency, user, counts, notice, children }: Props) {
           {agency.logo_url ? <img src={agency.logo_url} alt="" /> : <span className="sw" style={{ background: agency.brand_color }} aria-hidden="true">{agency.name.slice(0, 1)}</span>}
           <span>{agency.name}</span>
         </Link>
-        <nav className="app-nav">
+        <nav className="app-nav" ref={navRef}>
           {main.map(([href, label, Icon, on, badge]) => (
             <Link key={href} href={href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span>{badge}</Link>
           ))}
