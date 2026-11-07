@@ -791,3 +791,50 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
 .pt-portals label.off span { color: var(--muted); }
 .pt-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .pt-tags i { font-style: normal; font-size: 12px; padding: 2px 7px; border-radius: 999px; background: var(--soft); color: var(--ink); white-space: nowrap; }
+
+/* ============================== Sistema de diseño · interacción ============================== */
+::selection { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+
+/* Botones: responden al pasar (más intensos y algo elevados) y al pulsar (se hunden). */
+.btn { transition: background-color var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std), box-shadow var(--dur-2) var(--ease-std), transform var(--dur-1) var(--ease-std); -webkit-tap-highlight-color: transparent; }
+.btn:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 86%, var(--muted)); border-color: color-mix(in srgb, var(--ink) 86%, var(--muted)); box-shadow: var(--sh-2); }
+.btn.acc:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--ink)); border-color: color-mix(in srgb, var(--accent) 86%, var(--ink)); }
+.btn.ghost:hover:not(:disabled) { background: var(--soft); border-color: var(--line-strong); box-shadow: none; }
+.btn:active:not(:disabled) { transform: scale(.97); box-shadow: none; transition-duration: 80ms; }
+.toggle, .mm-bar button, .ag-clip, .app-icbtn, .app-burger, .ld-stages button, .dc-month a, .af-picker li button, .as-chips button, .app-search button {
+  transition: background-color var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std), transform var(--dur-1) var(--ease-std);
+}
+.toggle:active, .mm-bar button:active:not(:disabled), .ag-clip:active:not(:disabled), .app-icbtn:active, .app-burger:active, .ld-stages button:active:not(:disabled), .dc-month a:active, .af-picker li button:active, .as-chips button:active { transform: scale(.96); }
+
+/* Pestañas y selectores segmentados: un indicador se desliza hasta la opción elegida (UiEffects). */
+.auto-tabs, .login-tabs, .sf-kind { position: relative; isolation: isolate; }
+.auto-tabs button, .login-tabs button, .sf-kind button { transition: color var(--dur-2) var(--ease-std), background-color var(--dur-2) var(--ease-std); }
+.auto-tabs button:hover, .login-tabs button:hover, .sf-kind button:hover:not(.on) { color: var(--ink); }
+.seg-on::before { content: ""; position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; width: var(--seg-w); height: var(--seg-h); transform: translate(var(--seg-x), var(--seg-y)); border-radius: var(--r-xs); background: var(--surface); box-shadow: var(--sh-1);
+  transition: transform var(--dur-2) var(--ease-out), width var(--dur-2) var(--ease-out), height var(--dur-2) var(--ease-out); }
+.login-tabs.seg-on::before { border-radius: var(--r-sm); }
+.sf-kind.seg-on::before { background: var(--accent); box-shadow: none; }
+.seg-init::before { transition: none; }
+.seg-on > [aria-selected="true"], .seg-on > .on { background: transparent !important; box-shadow: none !important; }
+
+/* Casillas del panel: propias, con la marca que aparece con un pequeño rebote. */
+.app input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 18px; height: 18px; margin: 0; flex: none; display: inline-grid; place-content: center; vertical-align: -4px; border: 1.5px solid var(--line-strong); border-radius: 5px; background: var(--surface); cursor: pointer;
+  transition: background-color var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std), transform var(--dur-1) var(--ease-std); }
+.app input[type="checkbox"]::before { content: ""; width: 10px; height: 10px; background: var(--on-accent); clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%); transform: scale(0); transition: transform var(--dur-2) var(--ease-spring); }
+.app input[type="checkbox"]:hover:not(:disabled) { border-color: var(--ink); }
+.app input[type="checkbox"]:active:not(:disabled) { transform: scale(.9); }
+.app input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+.app input[type="checkbox"]:checked::before { transform: scale(1); }
+.app input[type="checkbox"]:disabled { opacity: .45; cursor: default; }
+.crm-check input { margin-top: 2px; }
+
+/* Grupos de opciones como chips seleccionables (características, roles). */
+.pt-feats { gap: 8px; }
+.pt-feats label, .crm-roles label:not(.field) { display: inline-flex; gap: 8px; align-items: center; padding: 6px 12px 6px 8px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); cursor: pointer; font-size: 13px;
+  transition: background-color var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std), transform var(--dur-1) var(--ease-std); }
+.pt-feats label:hover, .crm-roles label:not(.field):hover { border-color: var(--line-strong); }
+.pt-feats label:active, .crm-roles label:not(.field):active { transform: scale(.97); }
+.pt-feats label:has(input:checked), .crm-roles label:not(.field):has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.pt-feats input[type="checkbox"], .crm-roles input[type="checkbox"] { width: 16px; height: 16px; border-radius: 50%; }
+.pt-feats input[type="checkbox"]::before, .crm-roles input[type="checkbox"]::before { width: 9px; height: 9px; }
+.crm-roles { gap: 8px; }

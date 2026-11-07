@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "./landing.css";
 import { SiteChrome } from "@/components/SiteChrome";
+import { UiEffects } from "@/components/UiEffects";
 import { LangProvider } from "@/i18n/client";
 import { getLang } from "@/i18n/server";
 import { fontVars } from "./fonts";
@@ -25,6 +26,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <LangProvider lang={lang}>
           <SiteChrome>{children}</SiteChrome>
+          <UiEffects />
         </LangProvider>
       </body>
     </html>
