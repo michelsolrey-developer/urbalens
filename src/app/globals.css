@@ -978,7 +978,7 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
 .bo-dl dd { margin: 0; overflow-wrap: anywhere; }
 .mono { font-family: var(--f-mono); }
 .bo-stack { margin: 0; padding: 12px; border-radius: var(--r-md); background: var(--soft); border: 1px solid var(--line); font-family: var(--f-mono); font-size: 12px; line-height: 1.5; overflow-x: auto; max-height: 320px; white-space: pre; }
-.bo-compact { min-width: 0; }
+table.tbl.bo-compact { min-width: 0; }
 .tbl th.n, .tbl td.n { text-align: right; }
 .bo-features { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
 .bo-features .kpi b, .kpis .kpi b { font-family: var(--f-body); font-weight: 600; font-size: 28px; }
