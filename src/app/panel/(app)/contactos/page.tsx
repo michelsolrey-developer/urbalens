@@ -4,6 +4,8 @@ import { requireMembership } from "@/lib/agency/service";
 import { searchContactIds } from "@/lib/agency/search";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PanelShell } from "@/components/panel/PanelShell";
+import { EmptyState } from "@/components/panel/States";
+import { IcContacts, IcSearch } from "@/components/panel/Icons";
 import { ContactForm } from "@/components/panel/CrmForms";
 import { ROLE_LABEL, type ContactRole } from "@/lib/agency/crm";
 import { getLang } from "@/i18n/server";
@@ -50,7 +52,9 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
             ))}</tbody>
           </table>
         </div>
-      ) : <div className="card" style={{ padding: 22 }}><p style={{ margin: 0 }}>{sp.q || sp.rol ? t("Ningún contacto coincide.", "No contact matches.") : t("Aún no hay contactos.", "No contacts yet.")} <Link href="?nuevo=1">{t("Crea uno", "Create one")}</Link> {t("o", "or")} <Link href="/panel/importar">{t("impórtalos de tu CRM", "import them from your CRM")}</Link>.</p></div>}
+      ) : sp.q || sp.rol
+        ? <EmptyState icon={<IcSearch size={24} />} title={t("Ningún contacto coincide", "No contact matches")} text={t("Prueba con otro nombre, teléfono o papel.", "Try another name, phone or role.")} actions={[[t("Quitar filtros", "Clear filters"), "/panel/contactos"]]} />
+        : <EmptyState icon={<IcContacts size={24} />} title={t("Aún no hay contactos", "No contacts yet")} text={t("Propietarios, compradores e inquilinos con sus datos, consentimientos y oportunidades, sin duplicados.", "Owners, buyers and tenants with their details, consents and opportunities, without duplicates.")} actions={[[t("Crear contacto", "Create contact"), "/panel/contactos?nuevo=1"], [t("Importar del CRM", "Import from CRM"), "/panel/importar"]]} />}
     </PanelShell>
   );
 }

@@ -6,6 +6,8 @@ import { requireMembership } from "@/lib/agency/service";
 import type { Alert } from "@/lib/agency/alerts";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
+import { EmptyState } from "@/components/panel/States";
+import { IcHome, IcSearch } from "@/components/panel/Icons";
 import { refreshAlertsAction } from "@/app/panel/actions";
 import { eur } from "@/lib/format";
 import { getLang } from "@/i18n/server";
@@ -55,11 +57,8 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
     <PanelShell m={m} current="/panel/inmuebles">
       <ProcessQueue pending={pending} />
       {stats.length === 0 ? (
-        <div className="card" style={{ padding: 24 }}>
-          <h2 style={{ marginTop: 0 }}>{t("Empieza por tu cartera", "Start with your portfolio")}</h2>
-          <p>{t("Importa la exportación de tu CRM o añade un inmueble. Generamos el informe de cada uno y te avisamos de lo que falta o caduca.", "Import your CRM export or add a property. We generate a report for each one and alert you to anything missing or expiring.")}</p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Link className="btn acc" href="/panel/importar">{t("Importar del CRM", "Import from CRM")}</Link><Link className="btn ghost" href="/panel/inmuebles/nuevo">{t("Añadir un inmueble", "Add a property")}</Link></div>
-        </div>
+        <EmptyState icon={<IcHome size={24} />} title={t("Empieza por tu cartera", "Start with your portfolio")} text={t("Importa la exportación de tu CRM o añade un inmueble. Generamos el informe de cada uno y te avisamos de lo que falta o caduca.", "Import your CRM export or add a property. We generate a report for each one and alert you to anything missing or expiring.")}
+          actions={[[t("Importar del CRM", "Import from CRM"), "/panel/importar"], [t("Añadir un inmueble", "Add a property"), "/panel/inmuebles/nuevo"]]} />
       ) : (
         <>
           <form className="toolbar" action={localize("/panel/inmuebles", lang)}>
@@ -69,7 +68,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
             <label className="crm-check pr-filter"><input type="checkbox" name="portales" value="1" defaultChecked={sp.portales === "1"} /> {t("En portales", "On portals")}</label>
             <button className="btn ghost" type="submit">{t("Filtrar", "Filter")}</button>
           </form>
-          <div className="tbl-wrap">
+          {list.length ? <div className="tbl-wrap">
             <table className="tbl">
               <thead><tr><th>{t("Inmueble", "Property")}</th><th>{t("Operación", "Transaction")}</th><th>{t("Precio", "Price")}</th><th>{t("Estado", "Status")}</th><th>{t("Lo más urgente", "Most urgent")}</th><th>{t("Portales", "Portals")}</th></tr></thead>
               <tbody>{list.map((a) => {
@@ -104,8 +103,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
                 );
               })}</tbody>
             </table>
-          </div>
-          {!list.length && <p className="muted">{t("Ningún inmueble coincide con el filtro.", "No property matches the filter.")}</p>}
+          </div> : <EmptyState icon={<IcSearch size={24} />} title={t("Ningún inmueble coincide con el filtro", "No property matches the filter")} text={t("Prueba con otra dirección, referencia o estado.", "Try another address, reference or status.")} actions={[[t("Quitar filtros", "Clear filters"), "/panel/inmuebles"]]} />}
           <form action={refreshAlertsAction} style={{ marginTop: 12 }}><button className="btn ghost" type="submit">{t("Recalcular alertas", "Recalculate alerts")}</button> <span className="muted t-13">{t("Las caducidades se recalculan cada vez que cambias un expediente.", "Expiry dates are recalculated whenever you change a file.")}</span></form>
         </>
       )}

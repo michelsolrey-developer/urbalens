@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "@/i18n/Link";
 import { useLang, useT } from "@/i18n/client";
@@ -16,10 +16,21 @@ export function Submit({ children, pending: label }: { children: React.ReactNode
   return <button className="btn acc" type="submit" disabled={pending}>{pending ? label : children}</button>;
 }
 
+/**
+ * Resultado de una acción. Los errores y los mensajes con información se quedan; las confirmaciones
+ * breves («Guardado.») se van solas a los 4 s.
+ */
 export function Msg({ s }: { s: ActionState }) {
   const lang = useLang();
+  const [leaving, setLeaving] = useState<ActionState | null>(null);
+  const [gone, setGone] = useState<ActionState | null>(null);
+  useEffect(() => {
+    if (!s.message || s.error || s.data || s.message.length > 32 || s.message.includes(":")) return;
+    const a = setTimeout(() => setLeaving(s), 4000), b = setTimeout(() => setGone(s), 4300);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, [s]);
   if (s.error) return <p className="error" role="alert">{tr(s.error, lang)}</p>;
-  if (s.message) return <p className="ok-msg" role="status">{tr(s.message, lang)}</p>;
+  if (s.message && gone !== s) return <p className={leaving === s ? "ok-msg leaving" : "ok-msg"} role="status">{tr(s.message, lang)}</p>;
   return null;
 }
 

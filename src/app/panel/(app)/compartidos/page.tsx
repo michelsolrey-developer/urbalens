@@ -3,6 +3,8 @@ import Link from "@/i18n/Link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireMembership } from "@/lib/agency/service";
 import { PageTitle } from "@/components/panel/AppChrome";
+import { EmptyState } from "@/components/panel/States";
+import { IcShare } from "@/components/panel/Icons";
 import { CopyField } from "@/components/panel/CopyField";
 import { revokeShareAction } from "@/app/panel/actions";
 import { headers } from "next/headers";
@@ -34,7 +36,7 @@ export default async function SharesPage({ searchParams }: { searchParams: Promi
     <>
       <PageTitle title={t("Informes compartidos", "Shared reports")} sub={t("Enlaces con tu marca que has enviado a compradores e inquilinos, y cuántas veces se han abierto.", "Branded links you have sent to buyers and tenants, and how many times they have been opened.")} actions={<Link className="btn ghost" href={showRevoked ? "/panel/compartidos" : "/panel/compartidos?ver=todos"}>{showRevoked ? t("Solo activos", "Active only") : t("Ver también los revocados", "Also show revoked")}</Link>} />
       {rows.length === 0 ? (
-        <div className="dcard dc-ok"><p>{t("Todavía no has compartido ningún informe. Desde la ficha de un inmueble puedes crear un enlace con tu marca para enviarlo.", "You haven't shared any report yet. From a property file you can create a branded link to send.")}</p><Link className="btn acc" href="/panel/inmuebles">{t("Ir a la cartera", "Go to portfolio")}</Link></div>
+        <EmptyState icon={<IcShare size={24} />} title={t("Aún no has compartido ningún informe", "You haven't shared any report yet")} text={t("Desde la ficha de un inmueble puedes crear un enlace con tu marca para enviarlo a compradores e inquilinos. Aquí verás cuántas veces lo abren.", "From a property file you can create a branded link to send to buyers and tenants. You'll see here how often it's opened.")} actions={[[t("Ir a la cartera", "Go to portfolio"), "/panel/inmuebles"]]} />
       ) : (
         <>
           <p className="muted" style={{ margin: "0 0 12px" }}>{t(`${rows.filter((r) => !r.revoked_at).length} enlaces activos · ${views} visitas en total`, `${rows.filter((r) => !r.revoked_at).length} active links · ${views} views in total`)}</p>
