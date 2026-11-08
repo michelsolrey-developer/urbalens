@@ -15,6 +15,7 @@ export const LIMITS = {
   feed: { limit: 240, window: 3600 },            // lecturas del feed de portales, por agencia
   clientError: { limit: 60, window: 3600 },      // errores enviados por el navegador, por IP
   usage: { limit: 900, window: 3600 },           // páginas vistas apuntadas, por persona
+  notifications: { limit: 300, window: 3600 },   // marcar avisos y activar dispositivos, por persona
 } as const;
 
 export const RATE_LIMITED = "Has hecho muchas peticiones seguidas. Espera unos minutos y vuelve a intentarlo.";

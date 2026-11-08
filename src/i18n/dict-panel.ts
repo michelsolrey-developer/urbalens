@@ -67,6 +67,11 @@ export const ACTION_EXACT: Record<string, string> = {
   "Solo los administradores pueden cambiar los datos legales.": "Only admins can change the legal details.",
   "Datos guardados. Ya puedes pedir al agente que redacte el contrato.": "Details saved. You can now ask the agent to draft the contract.",
   "Texto guardado. Vuelve a marcar la revisión para validar.": "Text saved. Tick the review again to validate.",
+  // Avisos
+  "Ajustes de avisos guardados.": "Alert settings saved.",
+  "No se han podido guardar los ajustes. Inténtalo de nuevo.": "The settings couldn't be saved. Please try again.",
+  "Así te llegarán los avisos de tu cartera.": "This is how your portfolio alerts will reach you.",
+  "Documento rechazado": "Document rejected", "Visita de hoy": "Today's viewing", "Tarea de hoy": "Today's task",
 };
 
 export const ACTION_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
@@ -93,6 +98,7 @@ export const PANEL_MORE: Record<string, string> = {
 };
 const pl = (n: string, w: string) => `${n} ${w}${n === "1" ? "" : "s"}`;
 export const PANEL_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^(Visita|Tarea) a las (\d{2}:\d{2})(?: · (.+))?$/s, (m) => `${m[1] === "Visita" ? "Viewing" : "Task"} at ${m[2]}${m[3] ? ` · ${m[3]}` : ""}`],
   [/^Documentación recopilada: (\d+) documentos? leídos?$/, (m) => `Documents collected: ${pl(m[1], "document")} read`],
   [/^Multimedia: (\d+) archivos? borrados?$/, (m) => `Media: ${pl(m[1], "file")} deleted`],
   [/^Documentación(?: recopilada)?: (.+)$/, (m) => `Documents${/leíd/.test(m[1]) ? " collected" : ""}: ${m[1].replace(/(\d+) documentos? leídos?/, (_, n) => `${pl(n, "document")} read`).replace(/(\d+) rechazados?/, (_, n) => `${n} rejected`).replace(/(\d+) archivos? borrados?/, (_, n) => `${pl(n, "file")} deleted`)}`],

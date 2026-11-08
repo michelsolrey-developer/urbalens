@@ -27,3 +27,4 @@ export const IcContacts = P(<><rect x="4" y="3.5" width="16" height="17" rx="2" 
 export const IcFunnel = P(<><path d="M3.5 5h17l-6.5 7.5V19l-4 1.5v-8Z" /></>);
 export const IcChart = P(<><path d="M4 20.5h16" /><rect x="5.5" y="12" width="3" height="6" rx="1" /><rect x="10.5" y="7" width="3" height="11" rx="1" /><rect x="15.5" y="4" width="3" height="14" rx="1" /></>);
 export const IcShield = P(<><path d="M12 3.5 4.5 6.5v5.2c0 4.3 3.1 7.6 7.5 8.8 4.4-1.2 7.5-4.5 7.5-8.8V6.5Z" /><path d="m9 12 2.2 2.2L15.5 10" /></>);
+export const IcBell = P(<><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></>);

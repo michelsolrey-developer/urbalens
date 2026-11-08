@@ -7,6 +7,7 @@ import { LangSwitch } from "@/components/LangSwitch";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
 import { UsageBeacon } from "./UsageBeacon";
+import { NotificationBell } from "./NotificationBell";
 import { IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers } from "./Icons";
 
 type Props = {
@@ -16,12 +17,14 @@ type Props = {
   notice?: { level: "info" | "red"; text: string } | null;
   /** Solo los superadmins de Urbalens ven el enlace al backoffice. */
   superadmin?: boolean;
+  /** Avisos sin leer de esta persona (la campana se actualiza sola después). */
+  unread?: number;
   children: React.ReactNode;
 };
 
 
 /** Armazón del panel: barra lateral fija (desplegable en móvil) y barra superior con buscador. */
-export function AppChrome({ agency, user, counts, notice, superadmin = false, children }: Props) {
+export function AppChrome({ agency, user, counts, notice, superadmin = false, unread = 0, children }: Props) {
   const t = useT();
   const ROLE: Record<string, string> = { owner: t("Propietario", "Owner"), admin: t("Administrador", "Admin"), agent: t("Agente", "Agent") };
   const path = usePath();
@@ -109,7 +112,8 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, ch
           <GlobalSearch />
           <Link href="/" className="app-link">{t("Ver web", "Website")}</Link>
           <Link href="/panel/inmuebles/nuevo" className="app-icbtn" aria-label={t("Añadir inmueble", "Add property")} title={t("Añadir inmueble", "Add property")}><IcPlus size={18} /></Link>
-          <Link href="/panel/inmuebles?nivel=red" className="app-icbtn" aria-label={t(`${counts.red} inmuebles con alertas`, `${counts.red} properties with alerts`)} title={t("Alertas", "Alerts")}><IcAlert size={18} />{counts.red > 0 && <i>{counts.red > 99 ? "99+" : counts.red}</i>}</Link>
+          <NotificationBell initial={unread} />
+          <Link href="/panel/inmuebles?nivel=red" className="app-icbtn app-alerts" aria-label={t(`${counts.red} inmuebles con alertas`, `${counts.red} properties with alerts`)} title={t("Alertas", "Alerts")}><IcAlert size={18} />{counts.red > 0 && <i>{counts.red > 99 ? "99+" : counts.red}</i>}</Link>
           <span className="app-hello">{t("Hola,", "Hi,")} {(user.email ?? "").split("@")[0]}<span className="av" aria-hidden="true">{initial}</span></span>
         </header>
         {notice && <div className={`app-notice ${notice.level}`} role="status"><span>{notice.text}</span><Link href="/precios#agencias">{t("Ver planes", "See plans")}</Link></div>}

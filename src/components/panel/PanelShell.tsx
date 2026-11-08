@@ -13,6 +13,8 @@ export async function PanelShell({ current, title, sub, actions, back, children 
     "/panel/equipo": [tt("Equipo", "Team"), tt("Agentes con acceso a la cartera de la agencia.", "Agents with access to the agency's portfolio.")],
     "/panel/ajustes": [tt("Ajustes", "Settings"), tt("Portales, marca, integración con tu CRM y equipo.", "Portals, branding, CRM integration and team.")],
     "/panel/ajustes/marca": [tt("Marca e integración", "Brand and integration"), tt("Cómo se ve tu agencia en los informes y cómo se conecta tu CRM.", "How your agency looks in reports and how your CRM connects.")],
+    "/panel/avisos": [tt("Avisos", "Alerts"), tt("Lo que necesita tu atención en la cartera, por días.", "What needs your attention in the portfolio, by day.")],
+    "/panel/ajustes/avisos": [tt("Ajustes de avisos", "Alert settings"), tt("Qué avisos recibes, de qué inmuebles y en qué dispositivos.", "Which alerts you get, for which properties and on which devices.")],
     "/panel/ajustes/portales": [tt("Portales", "Portals"), tt("Conecta cada portal una vez y publica tus inmuebles desde «Inmuebles».", "Connect each portal once and publish your properties from «Properties».")],
   };
   const [t, s] = TITLES[current] ?? ["", ""];
