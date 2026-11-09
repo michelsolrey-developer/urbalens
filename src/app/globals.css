@@ -8,7 +8,7 @@
   --on-no: #FFFFFF;
   --ok: #1D7A4A; --ok-soft: #E3F2E9; --warn: #9A6200; --warn-soft: #FBF0DA; --no: #A33A2C; --no-soft: #F8E4E0;
   --c1: #0F5B57; --c2: #6E8F3A; --c3: #C08A2E; --c4: #5B6F9E; --c5: #A3523F;
-  --info: #3D5A99; --info-soft: #E6ECF8; --side: #FFFFFF; --app-bg: #F4F5F2;
+  --info: #3D5A99; --info-soft: #E6ECF8; --side: #F7F7F6; --app-bg: #FFFFFF;
   --f-display: var(--font-display), "Iowan Old Style", Georgia, serif;
   --f-body: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
