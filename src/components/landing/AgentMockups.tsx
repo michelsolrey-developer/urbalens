@@ -13,7 +13,7 @@ export function AgentConsole() {
     [t("Documentos", "Documents"), t("Nota simple leída: sin cargas · titular verificado", "Land registry extract read: no charges · owner verified"), "ok"],
     [t("Documentos", "Documents"), t("Falta la cédula de habitabilidad", "Habitability certificate missing"), "warn"],
     [t("Anuncio", "Listing"), t("Descripción en castellano, catalán e inglés", "Description in Spanish, Catalan and English"), "ok"],
-    [t("Portales", "Portals"), t("Ficha preparada para Idealista y Fotocasa", "Listing ready for Idealista and Fotocasa"), "ok"],
+    [t("Portales", "Portals"), t("Ficha preparada para los portales", "Listing ready for the portals"), "ok"],
     [t("Seguimiento", "Follow-up"), t("Aviso: el certificado de deudas caduca en 30 días", "Alert: the service charge certificate expires in 30 days"), "warn"],
   ] as const;
   return (
@@ -22,7 +22,7 @@ export function AgentConsole() {
       <div className="mk-body">
         <div className="ag-console-head">
           <div className="mk-addr"><b>Carrer de Verdi 34, 3º 1ª</b><span>{t("Venta · 390.000 €", "For sale · €390,000")} · Ref. A-1024</span></div>
-          <span className="ag-live"><i />{t("5 agentes trabajando", "5 agents at work")}</span>
+          <span className="ag-live"><i />{t("Agentes trabajando", "Agents at work")}</span>
         </div>
         <ul className="ag-log">
           {RUN.map(([a, x, s], i) => (

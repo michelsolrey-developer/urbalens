@@ -33,12 +33,16 @@ const content = (t: T) => ({
     [t("Publicar", "Publish"), t("La misma ficha copiada en cada portal y cada cambio, otra vez", "The same listing copied to every portal, and every change, all over again")],
     [t("Hacer seguimiento", "Follow up"), t("Hojas de cálculo y recordatorios para que nada caduque", "Spreadsheets and reminders so nothing expires")],
   ],
-  AGENTS: [
-    ["01", t("Agente de captación", "Sourcing agent"), "ok", t("Con la dirección o la referencia catastral reúne el inmueble: superficie, año, plantas, certificado energético, urbanismo, pisos turísticos y lo que hay en la planta baja. Cruza más de 20 fuentes oficiales.", "From the address or the cadastral reference it assembles the property: floor area, year, storeys, energy certificate, zoning, tourist flats and what is on the ground floor. It cross-checks more than 20 official sources.")],
-    ["02", t("Agente documental", "Documents agent"), "ok", t("Lee la nota simple, la cédula, la ITE, el IBI, el certificado de deudas y las actas. Extrae fechas e importes, los cruza con Catastro y no guarda nombres ni DNI.", "It reads the land registry extract, the habitability certificate, the building inspection, property tax, the service charge certificate and meeting minutes. It extracts dates and amounts, checks them against the Cadastre and never stores names or ID numbers.")],
-    ["03", t("Agente de anuncios", "Listings agent"), "soon", t("Redacta la descripción en castellano, catalán e inglés a partir de datos verificados, sin inventar metros ni prometer lo que no consta. Tú la revisas y la apruebas.", "It writes the description in Spanish, Catalan and English from verified data, without inventing square metres or promising what is not on record. You review and approve it.")],
-    ["04", t("Agente de publicación", "Publishing agent"), "soon", t("Prepara una sola ficha para Idealista, Fotocasa, Habitaclia y otros portales, y mantiene precio, fotos y estado iguales en todos.", "It prepares a single listing for Idealista, Fotocasa, Habitaclia and other portals, and keeps price, photos and status in sync across all of them.")],
-    ["05", t("Agente de seguimiento", "Follow-up agent"), "ok", t("Vigila cada expediente: avisa antes de que caduque un documento, señala lo que bloquea la firma y te dice quién ha abierto el informe que enviaste.", "It watches every file: it warns you before a document expires, flags what is blocking the signing and tells you who opened the report you sent.")],
+  /** Lo que hace el ecosistema de agentes, por momento del trabajo (sin número ni nombres fijos de agentes). */
+  ECOSYSTEM: [
+    [t("Captar", "Source"), t("Lo que te cuentan por teléfono o en la oficina, escrito o dictado, se convierte en contacto, inmueble y visita. Con la dirección reúne superficie, año, certificado energético, urbanismo y riesgos de más de 20 fuentes oficiales.", "What you're told on the phone or at the office, typed or dictated, becomes a contact, a property and a viewing. From the address it gathers floor area, year, energy certificate, zoning and risks from more than 20 official sources.")],
+    [t("Documentar", "Document"), t("Lee la nota simple, la cédula, la ITE, el IBI o las actas, comprueba que son del inmueble y extrae fechas e importes. Pide lo que falta al propietario o al administrador con un enlace de subida.", "It reads the land registry extract, habitability certificate, building inspection, property tax or minutes, checks they belong to the property and extracts dates and amounts. It requests what's missing from the owner or the property manager with an upload link.")],
+    [t("Tramitar", "Handle procedures"), t("Pide al propietario la autorización para representarle y te guía en los trámites ante el Ajuntament, la Generalitat y el Catastro: IBI, cédula de habitabilidad y certificación catastral.", "It asks the owner for authorisation to represent them and guides you through procedures with the City Council, the Generalitat and the Cadastre: property tax, habitability certificate and cadastral certificate.")],
+    [t("Visitar", "View"), t("Prepara la visita con lo que hay que confirmar y los documentos que pedir. En la visita, haces las fotos y dictas lo que ves; el expediente se completa solo.", "It prepares the viewing with what to check and which documents to request. At the viewing you take photos and dictate what you see; the file completes itself.")],
+    [t("Anunciar", "List"), t("Redacta el anuncio en castellano, catalán e inglés con datos verificados, sin inventar metros, y prepara la ficha para los portales. Tú lo revisas y lo apruebas.", "It writes the listing in Spanish, Catalan and English from verified data, without inventing square metres, and prepares it for the portals. You review and approve it.")],
+    [t("Atender", "Respond"), t("Redacta la respuesta a cada interesado con los datos del expediente y del anuncio.", "It drafts the reply to each enquiry with the file and listing data.")],
+    [t("Cerrar", "Close"), t("Redacta contratos de alquiler y de arras con los datos del expediente para que los valides.", "It drafts tenancy and deposit contracts from the file data for you to validate.")],
+    [t("Vigilar", "Monitor"), t("Avisa antes de que caduque un documento, de los plazos legales y de lo que bloquea la firma, en el panel y en el móvil.", "It warns you before a document expires, about legal deadlines and about what is blocking the signing, in the dashboard and on your phone.")],
   ] as const,
   PRINCIPLES: [
     [t("Fuente en cada dato", "A source for every figure"), t("Los agentes no inventan: cada cifra enlaza a Catastro, al Ajuntament, a la Generalitat o al documento del que sale.", "The agents do not make things up: every figure links to the Cadastre, the City Council, the Generalitat or the document it comes from.")],
@@ -59,7 +63,7 @@ const content = (t: T) => ({
 
 export default async function Home() {
   const t = await getT();
-  const { TASKS, BEFORE, AGENTS, PRINCIPLES, CRMS, PORTALS, FAQ } = content(t);
+  const { TASKS, BEFORE, ECOSYSTEM, PRINCIPLES, CRMS, PORTALS, FAQ } = content(t);
   return (
     <>
       <RevealObserver />
@@ -129,16 +133,16 @@ export default async function Home() {
         <section className="lp-sec" id="agentes">
           <div className="lp-sec-head" data-reveal>
             <div className="eyebrow">{t("Los agentes", "The agents")}</div>
-            <h2>{t("Cinco agentes,", "Five agents,")} <em>{t("un expediente siempre al día.", "one file always up to date.")}</em></h2>
-            <p>{t("Cada agente se ocupa de una parte del trabajo y le pasa el resultado al siguiente. Tú ves todo en el panel.", "Each agent handles part of the work and hands the result to the next. You see everything in the dashboard.")}</p>
+            <h2>{t("Un ecosistema de agentes,", "An ecosystem of agents,")} <em>{t("un expediente siempre al día.", "one file always up to date.")}</em></h2>
+            <p>{t("Agentes especializados se reparten el trabajo y se pasan el resultado entre ellos. Tú ves todo en el panel y apruebas lo importante.", "Specialised agents share the work and pass results to one another. You see everything in the dashboard and approve what matters.")}</p>
           </div>
           <AgentScenes />
-          <div className="ag-roster">
-            {AGENTS.map(([n, name, st], i) => (
-              <div key={n} className="card ag-agent" data-reveal style={d(i * 0.06)}>
-                <span className="ag-av" aria-hidden="true">{n}</span>
-                <b>{name}</b>
-                <span className={`chip ${st === "ok" ? "ok" : ""}`}><i />{st === "ok" ? t("Disponible", "Available") : t("Próximamente", "Coming soon")}</span>
+          <div className="ag-eco">
+            {ECOSYSTEM.map(([stage, what], i) => (
+              <div key={stage} className="card ag-eco-item" data-reveal style={d((i % 4) * 0.06)}>
+                <span className="ag-eco-dot" aria-hidden="true" />
+                <b>{stage}</b>
+                <p>{what}</p>
               </div>
             ))}
           </div>
@@ -156,7 +160,7 @@ export default async function Home() {
             <div className="ag-core">
               <div className="ag-core-ring" aria-hidden="true" />
               <b>Urbalens<span>.</span></b>
-              <small>{t("5 agentes · 20+ fuentes oficiales", "5 agents · 20+ official sources")}</small>
+              <small>{t("Agentes de IA · 20+ fuentes oficiales", "AI agents · 20+ official sources")}</small>
             </div>
             <div className="ag-wire" aria-hidden="true"><i /><i /><i /></div>
             <div className="ag-col">{PORTALS.map((c) => <span key={c}>{c}</span>)}</div>
