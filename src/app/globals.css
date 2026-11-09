@@ -277,13 +277,16 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
 
 /* Vista general */
 .dks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
-.dk { display: flex; gap: 14px; align-items: center; padding: 18px; border-radius: var(--r-lg); text-decoration: none; color: var(--ink); background: var(--tone-soft); border: 1px solid transparent; transition: transform var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std); min-width: 0; }
-.dk:hover { transform: translateY(-2px); border-color: var(--tone); }
-.dk-ic { width: 48px; height: 48px; border-radius: var(--r-lg); display: grid; place-items: center; background: var(--surface); color: var(--tone); flex: none; }
-.dk > span:last-child { display: grid; min-width: 0; }
-.dk-l { font-size: 13px; color: var(--muted); line-height: 1.3; }
-.dk b { font-family: var(--f-display); font-size: 36px; font-weight: 400; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.dk b small { font-family: var(--f-body); font-size: 13px; color: var(--muted); }
+/* Cifras clave: tarjeta blanca; se reconocen por el icono y la línea fina en su color. */
+.dk { position: relative; overflow: hidden; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 10px 8px; align-items: center; padding: 16px 18px 16px 20px; border-radius: var(--r-lg); text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--sh-1); min-width: 0; }
+.dk::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--tone); }
+.dk:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+.dk-ic { color: var(--tone); display: grid; place-items: center; flex: none; }
+.dk-ic svg { width: 18px; height: 18px; }
+.dk > span:last-child { display: contents; }
+.dk-l { font-size: 14px; color: var(--muted); line-height: 1.3; min-width: 0; }
+.dk b { grid-column: 1 / -1; font-family: var(--f-body); font-size: 34px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.dk b small { font-family: var(--f-body); font-weight: 400; font-size: 14px; letter-spacing: 0; color: var(--muted); margin-left: 4px; }
 .dk-blue { --tone: var(--info); --tone-soft: var(--info-soft); }
 .dk-red { --tone: var(--no); --tone-soft: var(--no-soft); }
 .dk-amber { --tone: var(--warn); --tone-soft: var(--warn-soft); }
@@ -592,7 +595,7 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
    se reserva para el encabezado de página). */
 .app .dc-h h2, .app .dc-cal-head h2 { font-family: var(--f-body); font-weight: 600; font-size: 18px; line-height: 1.3; letter-spacing: normal; }
 .app .dc-h p { font-size: 14px; line-height: 1.45; margin-top: 4px; }
-.app .dk b { font-family: var(--f-body); font-weight: 600; font-size: 32px; letter-spacing: normal; }
+.app .dk b { font-family: var(--f-body); font-weight: 600; font-size: 34px; letter-spacing: -.02em; }
 .app .dk-l { font-size: 14px; }
 .app-content h2, .app .auto-head h2, .app .ct-h { font-family: var(--f-body); font-weight: 600; font-size: 20px; line-height: 1.3; letter-spacing: normal; }
 .app-content h3 { font-family: var(--f-body); font-weight: 600; font-size: 16px; line-height: 1.35; letter-spacing: normal; }

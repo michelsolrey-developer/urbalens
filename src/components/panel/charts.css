@@ -88,7 +88,7 @@
 .dash-ana { margin-top: 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .dash-ana-h { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
 .dash-ana-h h2 { font-family: var(--f-body); font-weight: 600; font-size: 24px; margin: 0; line-height: 1.25; letter-spacing: normal; }
-.dash-ana-h h2 em { font-style: normal; background: linear-gradient(110deg, var(--s1) 10%, var(--s3) 60%, var(--s1) 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 6s linear 1; }
+.dash-ana-h h2 em { font-style: normal; color: var(--muted); }
 @keyframes shine { to { background-position: -200% 0; } }
 
 /* Página de Analítica */

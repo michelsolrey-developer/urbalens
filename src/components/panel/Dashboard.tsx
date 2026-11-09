@@ -174,7 +174,7 @@ export function Dashboard({ d, name, lang = "es" }: { d: DashboardData; name: st
 
       <div className="dgrid">
         <section className="dcard glow rise">
-          <div className="dc-h"><h2>{tx("Pendiente hoy", "To do today")}</h2><p>{tx("Lo más urgente de tu cartera, primero lo bloqueante.", "The most urgent items in your portfolio, blocking ones first.")}</p></div>
+          <div className="dc-h"><h2>{tx("Lo urgente de tu cartera", "Urgent in your portfolio")}</h2><p>{tx("Lo más urgente de tu cartera, primero lo bloqueante.", "The most urgent items in your portfolio, blocking ones first.")}</p></div>
           {d.tasks.length ? (
             <ul className="dc-tasks">{d.tasks.map((x, i) => {
               const Ic = TASK_IC[x.kind];
