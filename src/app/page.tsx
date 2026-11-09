@@ -4,6 +4,7 @@ import Link from "@/i18n/Link";
 import { RevealObserver } from "@/components/landing/Motion";
 import { AgencyShowcase } from "@/components/landing/Mockups";
 import { AgentConsole } from "@/components/landing/AgentMockups";
+import { Ecosystem } from "@/components/landing/Ecosystem";
 import { AgentScenes } from "@/components/landing/AgentScenes";
 import { getLang, getT } from "@/i18n/server";
 import type { T } from "@/i18n/core";
@@ -33,17 +34,6 @@ const content = (t: T) => ({
     [t("Publicar", "Publish"), t("La misma ficha copiada en cada portal y cada cambio, otra vez", "The same listing copied to every portal, and every change, all over again")],
     [t("Hacer seguimiento", "Follow up"), t("Hojas de cálculo y recordatorios para que nada caduque", "Spreadsheets and reminders so nothing expires")],
   ],
-  /** Lo que hace el ecosistema de agentes, por momento del trabajo (sin número ni nombres fijos de agentes). */
-  ECOSYSTEM: [
-    [t("Captar", "Source"), t("Lo que te cuentan por teléfono o en la oficina, escrito o dictado, se convierte en contacto, inmueble y visita. Con la dirección reúne superficie, año, certificado energético, urbanismo y riesgos de más de 20 fuentes oficiales.", "What you're told on the phone or at the office, typed or dictated, becomes a contact, a property and a viewing. From the address it gathers floor area, year, energy certificate, zoning and risks from more than 20 official sources.")],
-    [t("Documentar", "Document"), t("Lee la nota simple, la cédula, la ITE, el IBI o las actas, comprueba que son del inmueble y extrae fechas e importes. Pide lo que falta al propietario o al administrador con un enlace de subida.", "It reads the land registry extract, habitability certificate, building inspection, property tax or minutes, checks they belong to the property and extracts dates and amounts. It requests what's missing from the owner or the property manager with an upload link.")],
-    [t("Tramitar", "Handle procedures"), t("Pide al propietario la autorización para representarle y te guía en los trámites ante el Ajuntament, la Generalitat y el Catastro: IBI, cédula de habitabilidad y certificación catastral.", "It asks the owner for authorisation to represent them and guides you through procedures with the City Council, the Generalitat and the Cadastre: property tax, habitability certificate and cadastral certificate.")],
-    [t("Visitar", "View"), t("Prepara la visita con lo que hay que confirmar y los documentos que pedir. En la visita, haces las fotos y dictas lo que ves; el expediente se completa solo.", "It prepares the viewing with what to check and which documents to request. At the viewing you take photos and dictate what you see; the file completes itself.")],
-    [t("Anunciar", "List"), t("Redacta el anuncio en castellano, catalán e inglés con datos verificados, sin inventar metros, y prepara la ficha para los portales. Tú lo revisas y lo apruebas.", "It writes the listing in Spanish, Catalan and English from verified data, without inventing square metres, and prepares it for the portals. You review and approve it.")],
-    [t("Atender", "Respond"), t("Redacta la respuesta a cada interesado con los datos del expediente y del anuncio.", "It drafts the reply to each enquiry with the file and listing data.")],
-    [t("Cerrar", "Close"), t("Redacta contratos de alquiler y de arras con los datos del expediente para que los valides.", "It drafts tenancy and deposit contracts from the file data for you to validate.")],
-    [t("Vigilar", "Monitor"), t("Avisa antes de que caduque un documento, de los plazos legales y de lo que bloquea la firma, en el panel y en el móvil.", "It warns you before a document expires, about legal deadlines and about what is blocking the signing, in the dashboard and on your phone.")],
-  ] as const,
   PRINCIPLES: [
     [t("Fuente en cada dato", "A source for every figure"), t("Los agentes no inventan: cada cifra enlaza a Catastro, al Ajuntament, a la Generalitat o al documento del que sale.", "The agents do not make things up: every figure links to the Cadastre, the City Council, the Generalitat or the document it comes from.")],
     [t("Tú decides", "You decide"), t("Nada se publica ni se envía sin tu aprobación. Los agentes preparan; tú firmas.", "Nothing is published or sent without your approval. The agents prepare; you sign.")],
@@ -63,7 +53,7 @@ const content = (t: T) => ({
 
 export default async function Home() {
   const t = await getT();
-  const { TASKS, BEFORE, ECOSYSTEM, PRINCIPLES, CRMS, PORTALS, FAQ } = content(t);
+  const { TASKS, BEFORE, PRINCIPLES, CRMS, PORTALS, FAQ } = content(t);
   return (
     <>
       <RevealObserver />
@@ -131,21 +121,13 @@ export default async function Home() {
 
         {/* Los agentes */}
         <section className="lp-sec" id="agentes">
-          <div className="lp-sec-head" data-reveal>
+          <div className="eco-statement" data-reveal>
+            <i className="eco-x tl" aria-hidden="true" /><i className="eco-x tr" aria-hidden="true" /><i className="eco-x bl" aria-hidden="true" /><i className="eco-x br" aria-hidden="true" />
             <div className="eyebrow">{t("Los agentes", "The agents")}</div>
-            <h2>{t("Un ecosistema de agentes,", "An ecosystem of agents,")} <em>{t("un expediente siempre al día.", "one file always up to date.")}</em></h2>
-            <p>{t("Agentes especializados se reparten el trabajo y se pasan el resultado entre ellos. Tú ves todo en el panel y apruebas lo importante.", "Specialised agents share the work and pass results to one another. You see everything in the dashboard and approve what matters.")}</p>
+            <h2>{t("Urbalens reúne un ecosistema de agentes, los datos oficiales y el expediente de cada inmueble, para que tu equipo dedique su tiempo a captar, enseñar y cerrar.", "Urbalens brings together an ecosystem of agents, official data and each property's file, so your team spends its time sourcing, showing and closing.")}</h2>
           </div>
           <AgentScenes />
-          <div className="ag-eco">
-            {ECOSYSTEM.map(([stage, what], i) => (
-              <div key={stage} className="card ag-eco-item" data-reveal style={d((i % 4) * 0.06)}>
-                <span className="ag-eco-dot" aria-hidden="true" />
-                <b>{stage}</b>
-                <p>{what}</p>
-              </div>
-            ))}
-          </div>
+          <Ecosystem />
         </section>
 
         {/* Conexiones */}
