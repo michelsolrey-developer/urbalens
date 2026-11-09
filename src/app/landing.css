@@ -423,8 +423,13 @@ main { overflow-x: clip; }
 .ag-cover .lp-cover-img { object-position: center 38%; }
 #plataforma { scroll-margin-top: 72px; }
 @media (max-width: 860px) { .ag-cover .lp-cover-img { object-position: center 45%; } }
-/* En pantallas grandes la portada y su cabecera usan más ancho (alineadas entre sí). */
-.lp-cover .wrap, .bar.on-cover .wrap { max-width: 1360px; }
+/* La portada, su cabecera y el contenido de la web usan el mismo ancho, alineados entre sí;
+   el margen lateral crece con la pantalla. Las páginas de lectura mantienen su ancho. */
+.wrap.wide, .lp-cover .wrap, .bar.on-cover .wrap {
+  max-width: 1440px;
+  padding-left: max(clamp(16px, 3.2vw, 48px), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(16px, 3.2vw, 48px), env(safe-area-inset-right, 0px));
+}
 
 /* Maqueta del panel de agencias (actualizada) */
 .mk-side em { font-style: normal; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 8px 8px 2px; font-weight: 600; }

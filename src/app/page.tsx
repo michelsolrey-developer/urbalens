@@ -61,7 +61,7 @@ export default async function Home() {
       <section className="lp-cover ag-cover" aria-labelledby="ag-cover-h">
         <Image src="/landing/fachada.jpg" alt="" fill priority sizes="100vw" className="lp-cover-img" />
         <div className="lp-cover-shade" aria-hidden="true" />
-        <div className="wrap lp-cover-in">
+        <div className="wrap wide lp-cover-in">
           <h1 id="ag-cover-h" className="lp-cover-h"><span>{t("El sistema operativo", "The operating system")}</span><span>{t("de tu inmobiliaria.", "for your real estate agency.")}</span></h1>
           <div className="lp-cover-side">
             <p>{t("Agentes de IA que preparan cada operación con datos oficiales: documentación, anuncios, trámites y seguimiento de clientes. Tú solo revisas y firmas.", "AI agents that prepare every deal with official data: documents, listings, paperwork and client follow-up. You just review and sign.")}</p>
@@ -75,7 +75,7 @@ export default async function Home() {
         <a href="#plataforma" className="lp-cover-down" aria-label={t("Seguir leyendo", "Keep reading")}><span aria-hidden="true" /></a>
       </section>
 
-      <div className="wrap">
+      <div className="wrap wide">
         {/* Lo que antes estaba en la portada */}
         <section className="lp-hero ag-hero" id="plataforma">
           <div>
@@ -99,7 +99,7 @@ export default async function Home() {
         </div>
       </div>
 
-      <div className="wrap">
+      <div className="wrap wide">
         {/* El problema */}
         <section className="lp-sec">
           <div className="lp-sec-head" data-reveal>

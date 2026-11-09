@@ -49,7 +49,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       </header>
       <main>{children}</main>
       <footer className="site">
-        <div className="wrap foot">
+        <div className={`wrap foot${COVER.has(path) ? " wide" : ""}`}>
           <div className="foot-brand">
             <Link className="mark" href="/">Urbalens<span>.</span></Link>
             <p>{t("Información pública oficial sobre barrios, edificios y pisos de Barcelona, con la fuente de cada dato. Es información, no asesoramiento jurídico.", "Official public information on Barcelona neighbourhoods, buildings and flats, with the source of every figure. It is information, not legal advice.")}</p>
@@ -59,7 +59,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           <div><b>{t("Agencias", "Agencies")}</b><Link href="/">{t("Plataforma", "Platform")}</Link><Link href="/panel/alta">{t("Crear cuenta", "Create an account")}</Link><Link href="/panel/ajustes/marca#api">{t("API para el CRM", "CRM API")}</Link></div>
           <div><b>{t("Transparencia", "Transparency")}</b><Link href="/fuentes">{t("Fuentes de datos", "Data sources")}</Link><Link href="/#preguntas">{t("Preguntas frecuentes", "FAQ")}</Link><Link href="/particulares#preguntas">{t("Preguntas de particulares", "FAQ for individuals")}</Link><Link href="/privacidad">{t("Privacidad", "Privacy")}</Link><Link href="/encargo-tratamiento">{t("Encargo de tratamiento", "Data processing agreement")}</Link></div>
         </div>
-        <div className="wrap foot-legal">© {new Date().getFullYear()} Urbalens · Barcelona · {t("Datos con licencia abierta de sus organismos (CC BY 4.0, ODbL y equivalentes).", "Data under the open licences of their publishers (CC BY 4.0, ODbL and equivalent).")}</div>
+        <div className={`wrap foot-legal${COVER.has(path) ? " wide" : ""}`}>© {new Date().getFullYear()} Urbalens · Barcelona · {t("Datos con licencia abierta de sus organismos (CC BY 4.0, ODbL y equivalentes).", "Data under the open licences of their publishers (CC BY 4.0, ODbL and equivalent).")}</div>
       </footer>
     </>
   );

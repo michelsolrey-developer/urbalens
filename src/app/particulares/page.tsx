@@ -77,7 +77,7 @@ export default async function ParticularesPage() {
       <section className="lp-cover" aria-labelledby="lp-cover-h">
         <Image src="/landing/casa.jpg" alt="" fill priority sizes="100vw" className="lp-cover-img" />
         <div className="lp-cover-shade" aria-hidden="true" />
-        <div className="wrap lp-cover-in">
+        <div className="wrap wide lp-cover-in">
           <h1 id="lp-cover-h" className="lp-cover-h"><span>{t("Conoce dónde vas a vivir.", "Know where you'll live.")}</span><span>{t("Encuentra tu lugar ideal.", "Find your ideal place.")}</span></h1>
           <div className="lp-cover-side">
             <p>{t("Escribe una dirección de Barcelona y cruzamos más de 20 fuentes oficiales: el edificio, el barrio y lo que va a cambiar alrededor. Con la fuente de cada dato.", "Enter a Barcelona address and we cross-check more than 20 official sources: the building, the neighbourhood and what is going to change around it. With the source of every figure.")}</p>
@@ -91,7 +91,7 @@ export default async function ParticularesPage() {
         <a href="#informe" className="lp-cover-down" aria-label={t("Ir al buscador", "Go to the search box")}><span aria-hidden="true" /></a>
       </section>
 
-      <div className="wrap">
+      <div className="wrap wide">
         {/* Buscador */}
         <section className="lp-hero" id="informe">
           <div>
@@ -112,7 +112,7 @@ export default async function ParticularesPage() {
         </div>
       </div>
 
-      <div className="wrap">
+      <div className="wrap wide">
         {/* Cómo funciona */}
         <section className="lp-sec" id="como-funciona">
           <div className="lp-sec-head" data-reveal>
