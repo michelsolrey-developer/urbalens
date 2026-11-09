@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/i18n/Link";
-import { RevealObserver, StickySteps } from "@/components/landing/Motion";
+import { RevealObserver } from "@/components/landing/Motion";
 import { AgencyShowcase } from "@/components/landing/Mockups";
-import { AgentConsole, CollectMockup, FollowMockup, ListingMockup, PublishMockup } from "@/components/landing/AgentMockups";
+import { AgentConsole } from "@/components/landing/AgentMockups";
+import { AgentScenes } from "@/components/landing/AgentScenes";
 import { getLang, getT } from "@/i18n/server";
 import type { T } from "@/i18n/core";
 
@@ -131,15 +132,7 @@ export default async function Home() {
             <h2>{t("Cinco agentes,", "Five agents,")} <em>{t("un expediente siempre al día.", "one file always up to date.")}</em></h2>
             <p>{t("Cada agente se ocupa de una parte del trabajo y le pasa el resultado al siguiente. Tú ves todo en el panel.", "Each agent handles part of the work and hands the result to the next. You see everything in the dashboard.")}</p>
           </div>
-          <StickySteps
-            steps={[
-              { n: t("01 · Captación y documentos", "01 · Sourcing and documents"), title: t("Recopila la información", "Gathers the information"), text: `${AGENTS[0][3]} ${AGENTS[1][3]}` },
-              { n: t("02 · Anuncios", "02 · Listings"), title: t("Crea el listing", "Creates the listing"), text: AGENTS[2][3] },
-              { n: t("03 · Publicación", "03 · Publishing"), title: t("Publica en los portales", "Publishes on the portals"), text: AGENTS[3][3] },
-              { n: t("04 · Seguimiento", "04 · Follow-up"), title: t("Hace el seguimiento", "Follows up"), text: AGENTS[4][3] },
-            ]}
-            panels={[<CollectMockup key="a" />, <ListingMockup key="b" />, <PublishMockup key="c" />, <FollowMockup key="d" />]}
-          />
+          <AgentScenes />
           <div className="ag-roster">
             {AGENTS.map(([n, name, st], i) => (
               <div key={n} className="card ag-agent" data-reveal style={d(i * 0.06)}>
