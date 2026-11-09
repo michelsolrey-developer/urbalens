@@ -31,13 +31,15 @@ import { MediaManager } from "@/components/panel/MediaManager";
 import { canDeleteFile, listFiles } from "@/lib/agency/files";
 import { connectedPortals, portalContext } from "@/lib/agency/portals";
 import { PortalPanel } from "@/components/panel/PortalPanel";
-import { PORTAL_IDS, type MarketStatus, type PortalId, type PropertyType } from "@/lib/agency/portals-core";
+import { FEATURES, PORTAL_IDS, PROPERTY_TYPES, portalMissing, type MarketStatus, type PortalAsset, type PortalId, type PropertyType } from "@/lib/agency/portals-core";
 import { pendingReviews, type ActivityItem } from "@/lib/agency/activity";
-import { confirmDocumentAction, createUploadLinkAction } from "@/app/panel/crm-actions";
+import { completeTaskAction, confirmDocumentAction, createUploadLinkAction } from "@/app/panel/crm-actions";
 import { getLang } from "@/i18n/server";
 import { locale, makeT } from "@/i18n/core";
 import { tr } from "@/i18n/dict";
-import { VisitPrep } from "@/components/panel/VisitPrep";
+import { VisitPrep, VisitSummary } from "@/components/panel/VisitPrep";
+import { VisitComplete } from "@/components/panel/VisitComplete";
+import { currentFeatures } from "@/lib/agency/features";
 import { contactLinks, nextVisit, prepFacts, prepQuestions } from "@/lib/agency/visit-core";
 
 export const dynamic = "force-dynamic";
@@ -114,6 +116,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const pending = a.report_status === "pendiente" || a.report_status === "generando";
   // Preparar la visita: la próxima visita de la agenda, el propietario y los datos oficiales.
   const prep = sp.vista === "preparar";
+  const onSite = sp.vista === "visita";
   const visit = nextVisit((acts ?? []) as ActivityItem[]);
 
   return (
@@ -151,10 +154,32 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         <div className="card ct-banner" role="status">{t("Posible duplicado: el mismo inmueble está también en", "Possible duplicate: the same property is also in")} {twins.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/panel/inmuebles/${x.id}`}>{x.title || x.address || x.external_ref || t("otro expediente", "another file")}</Link></span>)}. {t("Revisa si debes unificarlos.", "Check whether you should merge them.")}</div>
       )}
       <div className="auto-tabs vp-tabs" role="tablist" aria-label={t("Vista de la ficha", "File view")}>
-        <Link href={`/panel/inmuebles/${a.id}`} role="tab" aria-selected={!prep} className="bo-tab">{t("Expediente", "File")}</Link>
+        <Link href={`/panel/inmuebles/${a.id}`} role="tab" aria-selected={!prep && !onSite} className="bo-tab">{t("Expediente", "File")}</Link>
         <Link href={`/panel/inmuebles/${a.id}?vista=preparar`} role="tab" aria-selected={prep} className="bo-tab">{t("Preparar la visita", "Prepare the viewing")}</Link>
+        <Link href={`/panel/inmuebles/${a.id}?vista=visita`} role="tab" aria-selected={onSite} className="bo-tab">{t("En la visita", "At the viewing")}</Link>
       </div>
-      {prep ? (
+      {onSite ? (() => {
+        const feats = currentFeatures(a);
+        const labels = [
+          feats.property_type && PROPERTY_TYPES[feats.property_type][lang],
+          feats.bedrooms != null && t(`${feats.bedrooms} hab.`, `${feats.bedrooms} bed.`),
+          feats.bathrooms != null && t(`${feats.bathrooms} ${feats.bathrooms === 1 ? "baño" : "baños"}`, `${feats.bathrooms} bath.`),
+          ...feats.features.map((k) => FEATURES[k][lang]),
+        ].filter((x): x is string => !!x);
+        const holders = Object.fromEntries([...reqs.propietario.map((x) => [x.kind, "propietario"]), ...reqs.administrador.map((x) => [x.kind, "administrador"])]) as Record<string, "propietario" | "administrador">;
+        return (
+          <div className="vp">
+            <VisitComplete assetId={a.id} photos={portal.photos} current={{ ...feats, labels }} />
+            <VisitSummary lang={lang} photos={portal.photos} features={labels} holders={holders}
+              docsOk={list.filter((d) => d.status === "vigente" || d.status === "registro").length}
+              portalMissing={portalMissing({ ...a, features: feats.features, market_status: a.market_status ?? "disponible" } as PortalAsset, portal.photos)}
+              pending={list.filter((d) => d.status === "falta" || d.status === "caducado").map((d) => ({ kind: d.kind, label: d.label }))}
+              listingHref={`/panel/inmuebles/${a.id}#anuncio`}
+              visit={visit ? { id: visit.id, back: `/panel/inmuebles/${a.id}` } : null} done={completeTaskAction}
+              requestPanel={<DocRequestPanel assetId={a.id} requests={requests.filter((r) => r.items > 0)} createLink={createUploadLinkAction} />} />
+          </div>
+        );
+      })() : prep ? (
         <VisitPrep lang={lang} address={prop?.address || a.address || null}
           visit={visit?.due_at ? { when: new Date(visit.due_at).toLocaleString(loc, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }), body: L(visit.body) } : null}
           contact={owner ? { name: owner.full_name, phone: owner.phone ?? null, email: owner.email ?? null, links: contactLinks(owner.phone, prop?.address || a.address) } : null}
@@ -162,7 +187,8 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           questions={prepQuestions({ sections, advertisedM2: a.m2 ? Number(a.m2) : null, builtM2: prop?.built_m2 ?? null })}
           docs={list} reportPending={pending}
           holders={Object.fromEntries([...reqs.propietario.map((x) => [x.kind, "propietario"]), ...reqs.administrador.map((x) => [x.kind, "administrador"])])}
-          requestPanel={<DocRequestPanel assetId={a.id} requests={requests.filter((r) => r.items > 0)} createLink={createUploadLinkAction} />} />
+          requestPanel={<DocRequestPanel assetId={a.id} requests={requests.filter((r) => r.items > 0)} createLink={createUploadLinkAction} />}
+          startHref={`/panel/inmuebles/${a.id}?vista=visita`} />
       ) : (
       <div className="two">
         <div className="stack">

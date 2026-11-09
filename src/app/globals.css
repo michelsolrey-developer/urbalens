@@ -1136,3 +1136,49 @@ table.tbl.bo-compact { min-width: 0; }
 .vp-docs small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .vp-note { margin: 0; }
 @media (max-width: 640px) { .vp-meet { grid-template-columns: 1fr; } .vp-actions { justify-content: flex-start; } .vp-actions .btn { flex: 1 1 auto; } .vp-card { padding: 16px; } }
+
+/* ------------------------------ En la visita ------------------------------ */
+.vc { display: grid; gap: 14px; }
+.vc-n { width: 24px; height: 24px; border-radius: 999px; display: inline-grid; place-items: center; background: var(--ink); color: var(--surface); font-size: 13px; font-weight: 600; flex: none; }
+.vc-p { margin: 0; line-height: 1.45; }
+.vc-capture { display: flex; gap: 8px; flex-wrap: wrap; }
+.vc-capture .btn { display: inline-flex; align-items: center; gap: 8px; }
+.vc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.vc-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); font-size: 14px; }
+.vc-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.vc-list small { color: var(--muted); font-size: 13px; text-align: right; }
+.vc-st { width: 8px; height: 8px; border-radius: 999px; background: var(--line-strong, var(--line)); }
+.vc-list .subiendo .vc-st, .vc-list .leyendo .vc-st { background: var(--warn); animation: vc-pulse 1s var(--ease-std) infinite alternate; }
+.vc-list .ok .vc-st { background: var(--ok); }
+.vc-list .error .vc-st { background: var(--no); }
+.vc-list .error small { color: var(--no); }
+@keyframes vc-pulse { to { opacity: .35; } }
+.vc-review { display: grid; gap: 12px; }
+.vc-changes { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.vc-changes li { background: var(--surface); display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; font-size: 14px; }
+.vc-changes b { font-weight: 500; }
+.vc-changes s { color: var(--muted); }
+.vc-changes ins { text-decoration: none; color: var(--ok); background: var(--ok-soft); padding: 1px 6px; border-radius: var(--r-xs, 4px); font-weight: 600; }
+.vc-note { background: var(--soft); border-radius: var(--r-md); padding: 10px 12px; }
+.vc-note p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; }
+.vc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.vc-cols p { margin: 6px 0 0; }
+.vc-ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.vc-ul li { display: flex; align-items: baseline; gap: 8px; }
+.vc-ul li::before { content: ""; width: 7px; height: 7px; border-radius: 999px; flex: none; transform: translateY(-1px); background: var(--ok); }
+.vc-ul.warn li::before { background: var(--warn); }
+.vc-ul.no li::before { background: var(--no); }
+.vc-ul small { color: var(--muted); font-size: 12px; margin-left: auto; }
+.vc-next { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 12px; border-top: 1px solid var(--line); }
+.vc-next form { margin-left: auto; }
+.vc-nov { margin-left: auto; }
+.vc-send[open] { flex-basis: 100%; order: 10; }
+.vc-send > summary { list-style: none; }
+.vc-send > summary::-webkit-details-marker { display: none; }
+.vc-send[open] > summary { background: var(--soft); }
+.vc-send-body { margin-top: 10px; }
+@media (max-width: 640px) {
+  .vc-next { flex-direction: column; align-items: stretch; }
+  .vc-next form, .vc-nov { margin-left: 0; }
+  .vc-next .btn, .vc-next form .btn { width: 100%; justify-content: center; text-align: center; }
+}

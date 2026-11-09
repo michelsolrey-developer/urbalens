@@ -1,3 +1,4 @@
+import Link from "@/i18n/Link";
 import { makeT, type Lang } from "@/i18n/core";
 import { tr } from "@/i18n/dict";
 import type { PrepFact, PrepQuestion } from "@/lib/agency/visit-core";
@@ -14,8 +15,8 @@ const STATUS: Record<Doc["status"], [string, string, string]> = {
  * Preparar la visita: la ficha que el agente lee de camino. Datos oficiales con su fuente, lo que
  * hay que confirmar, qué documentos pedir y el contacto. Información, nunca asesoramiento jurídico.
  */
-export function VisitPrep({ lang, address, visit, contact, facts, questions, docs, holders, reportPending, requestPanel }: {
-  lang: Lang; address: string | null;
+export function VisitPrep({ lang, address, visit, contact, facts, questions, docs, holders, reportPending, requestPanel, startHref }: {
+  lang: Lang; address: string | null; startHref: string;
   visit: { when: string; body: string } | null;
   contact: Contact; facts: PrepFact[]; questions: PrepQuestion[]; docs: Doc[];
   /** A quién se piden los documentos que faltan (propietario o administrador de fincas). */
@@ -35,6 +36,7 @@ export function VisitPrep({ lang, address, visit, contact, facts, questions, doc
           <p className="muted t-14" style={{ margin: 0 }}>{[visit?.body, contact?.name && !visit?.body?.includes(contact.name) ? contact.name : null].filter(Boolean).join(" · ") || t("Añade al propietario como contacto del inmueble para tenerlo a mano.", "Add the owner as a contact of the property to have them at hand.")}</p>
         </div>
         <div className="vp-actions">
+          <Link className="btn acc" href={startHref}>{t("Empezar visita", "Start viewing")}</Link>
           {contact?.links.tel && <a className="btn ghost" href={contact.links.tel}>{t("Llamar", "Call")}</a>}
           {contact?.links.whatsapp && <a className="btn ghost" href={contact.links.whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
           {address && <a className="btn ghost" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer">{t("Cómo llegar", "Directions")}</a>}
@@ -79,5 +81,44 @@ export function VisitPrep({ lang, address, visit, contact, facts, questions, doc
 
       <p className="muted t-12 vp-note">{t("Datos de fuentes oficiales para preparar la visita. Es información, no asesoramiento jurídico.", "Data from official sources to prepare the viewing. It's information, not legal advice.")}</p>
     </div>
+  );
+}
+
+/**
+ * Al terminar la visita: qué tiene ya el expediente, qué falta para publicar en portales y qué
+ * documentos quedan, con las tres acciones siguientes.
+ */
+export function VisitSummary({ lang, photos, features, docsOk, portalMissing, pending, holders, listingHref, visit, done, requestPanel }: {
+  lang: Lang; photos: number; features: string[]; docsOk: number; portalMissing: string[];
+  pending: { kind: string; label: string }[]; holders: Record<string, "propietario" | "administrador">;
+  listingHref: string; visit: { id: string; back: string } | null; done: (fd: FormData) => Promise<void>; requestPanel: React.ReactNode;
+}) {
+  const t = makeT(lang);
+  const L = (x: string) => tr(x, lang);
+  const have = [
+    photos ? t(`${photos} ${photos === 1 ? "foto" : "fotos"}`, `${photos} ${photos === 1 ? "photo" : "photos"}`) : null,
+    ...features,
+    docsOk ? t(`${docsOk} ${docsOk === 1 ? "documento al día" : "documentos al día"}`, `${docsOk} up-to-date ${docsOk === 1 ? "document" : "documents"}`) : null,
+  ].filter((x): x is string => !!x);
+  const toOwner = pending.some((d) => holders[d.kind] !== "administrador");
+  return (
+    <section className="card vp-card vc-sum" aria-labelledby="vc-s">
+      <div className="vp-h"><h2 id="vc-s">{t("Resumen de la visita", "Viewing summary")}</h2></div>
+      <div className="vc-cols">
+        <div><span className="eyebrow">{t("Ya está", "Done")}</span>
+          {have.length ? <ul className="vc-ul ok">{have.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="muted t-14">{t("Todavía nada de la visita.", "Nothing from the viewing yet.")}</p>}</div>
+        <div><span className="eyebrow">{t("Falta para los portales", "Missing for portals")}</span>
+          {portalMissing.length ? <ul className="vc-ul warn">{portalMissing.map((x) => <li key={x}>{L(x)}</li>)}</ul> : <p className="ok-msg">{t("Listo para publicar.", "Ready to publish.")}</p>}</div>
+        <div><span className="eyebrow">{t("Documentos pendientes", "Pending documents")}</span>
+          {pending.length ? <ul className="vc-ul no">{pending.map((d) => <li key={d.kind}>{L(d.label)}<small>{holders[d.kind] === "administrador" ? t("administrador", "property manager") : t("propietario", "owner")}</small></li>)}</ul> : <p className="ok-msg">{t("No falta ninguno.", "None missing.")}</p>}</div>
+      </div>
+      <div className="vc-next">
+        {toOwner && <details className="vc-send"><summary className="btn ghost">{t("Enviar enlace al propietario", "Send link to the owner")}</summary><div className="vc-send-body">{requestPanel}</div></details>}
+        <Link className="btn ghost" href={listingHref}>{t("Preparar el anuncio", "Prepare the listing")}</Link>
+        {visit
+          ? <form action={done}><input type="hidden" name="id" value={visit.id} /><input type="hidden" name="back" value={visit.back} /><button className="btn acc" type="submit">{t("Marcar visita como hecha", "Mark viewing as done")}</button></form>
+          : <span className="muted t-14 vc-nov">{t("No hay visita pendiente en la agenda.", "No pending viewing in the agenda.")}</span>}
+      </div>
+    </section>
   );
 }
