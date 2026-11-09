@@ -1,9 +1,10 @@
 "use client";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLang, useLRouter, useT } from "@/i18n/client";
 import { tr, trUnit, trUse } from "@/i18n/dict";
 import { assetOperation, bringsProperty, leadKind, visitBody, type Intake, type IntakeRole } from "@/lib/agency/intake-core";
 import type { ContactMatch } from "@/lib/agency/intake";
+import type { ContactHit } from "@/lib/agency/search";
 import { useDictation } from "./useDictation";
 
 type Unit = { ref: string; label: string; use: string | null; builtM2: number | null; yearBuilt: number | null };
@@ -17,6 +18,8 @@ type Form = {
 
 const EMPTY: Intake = { rol: null, operacion: null, nombre: null, telefono: null, email: null, direccion: null, planta: null, puerta: null, precio: null, presupuesto: null, zona: null, cita_fecha: null, cita_hora: null, nota: null };
 const fmtRc = (rc: string) => (rc.length === 20 ? `${rc.slice(0, 7)} ${rc.slice(7, 14)} ${rc.slice(14, 18)} ${rc.slice(18)}` : rc);
+/** «a», «a y b», «a, b y c» (o con «and» en inglés). */
+const joinList = (xs: string[], en: boolean) => xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${en ? "and" : "y"} ${xs[xs.length - 1]}`;
 const num = (s: string) => { const n = Number(s.replace(/[^\d]/g, "")); return n > 0 ? n : null; };
 
 function toForm(d: Intake, match: ContactMatch | null): Form {
@@ -40,7 +43,8 @@ export function QuickIntake() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [match, setMatch] = useState<ContactMatch | null>(null);
+  const [picked, setPicked] = useState<ContactMatch | null>(null);
+  const [suggest, setSuggest] = useState<ContactHit[]>([]);
   const [f, setF] = useState<Form>(toForm(EMPTY, null));
   const [found, setFound] = useState<Found | null>(null);
   const [locating, setLocating] = useState(false);
@@ -57,7 +61,7 @@ export function QuickIntake() {
       const j = await r.json();
       if (!r.ok) throw new Error(tr(j.error, lang));
       const form = toForm(j.draft, j.contact);
-      setMatch(j.contact); setF(form); setFound(null); setStep("confirmar");
+      setPicked(j.contact); setSuggest([]); setF(form); setFound(null); setStep("confirmar");
       // Con una dirección, se busca en el Catastro sin que el agente tenga que pedirlo.
       if (form.withAsset && form.address) void locate(form);
     } catch (e) { setError(e instanceof Error ? e.message : t("No se ha podido entender el texto.", "The text couldn't be understood.")); }
@@ -74,6 +78,27 @@ export function QuickIntake() {
     } catch { setFound({ address: form.address, candidates: [], suggestedRef: null }); }
     finally { setLocating(false); }
   }, []);
+
+  // Mientras escribe nombre, teléfono o email, se buscan contactos parecidos para no duplicarlos.
+  const query = f.contactId ? "" : f.phone.replace(/\D/g, "").length >= 6 ? f.phone : f.email.includes("@") ? f.email : f.name.trim().length >= 3 ? f.name.trim() : "";
+  useEffect(() => {
+    if (step !== "confirmar" || !query) return;
+    const id = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/panel/buscar?q=${encodeURIComponent(query)}`, { cache: "no-store" });
+        const j = r.ok ? await r.json() : null;
+        setSuggest((j?.contacts?.items ?? []).slice(0, 4));
+      } catch { setSuggest([]); }
+    }, 300);
+    return () => clearTimeout(id);
+  }, [query, step]);
+  const pickPerson = (c: ContactMatch & { roles?: string[] }) => {
+    setPicked(c);
+    // Si aún no se sabe su papel, se usa el que ya tiene en los contactos.
+    const known = (c.roles ?? []).find((r): r is IntakeRole => r === "propietario" || r === "comprador" || r === "inquilino");
+    set({ contactId: c.id, name: c.full_name, phone: c.phone ?? "", email: c.email ?? "", ...(f.role === "otro" && known ? { role: known } : {}) });
+  };
+  const showSuggest = !f.contactId && query ? suggest : [];
 
   async function create() {
     setBusy(true); setError(null);
@@ -115,32 +140,50 @@ export function QuickIntake() {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="qi-actions">
         <button type="button" className="btn acc" disabled={busy || text.trim().length < 8} onClick={understand}>{busy ? t("Entendiendo…", "Understanding…") : t("Continuar", "Continue")}</button>
-        <button type="button" className="as-link t-13" onClick={() => { setMatch(null); setF({ ...toForm(EMPTY, null), role: role ?? "otro", withAsset: role === "propietario", withLead: !!role, leadKind: role === "inquilino" ? "inquilino" : role === "comprador" ? "comprador" : "propietario" }); setStep("confirmar"); }}>{t("Rellenar a mano", "Fill in manually")}</button>
+        <button type="button" className="as-link t-13" onClick={() => { setPicked(null); setSuggest([]); setF({ ...toForm(EMPTY, null), role: role ?? "otro", withAsset: role === "propietario", withLead: !!role, leadKind: role === "inquilino" ? "inquilino" : role === "comprador" ? "comprador" : "propietario" }); setStep("confirmar"); }}>{t("Rellenar a mano", "Fill in manually")}</button>
       </div>
       <p className="muted t-12" style={{ margin: 0 }}>{t("En el siguiente paso revisas todo antes de crear nada.", "In the next step you review everything before anything is created.")}</p>
     </section>
   );
 
+  const en = lang === "en";
+  const extras = [f.withAsset && t("inmueble", "property"), f.withLead && t("oportunidad", "opportunity"), f.withVisit && f.day && t("visita", "visit")].filter((x): x is string => !!x);
+  const createLabel = f.contactId
+    ? extras.length ? `${t("Usar contacto y crear", "Use contact and create")} ${joinList(extras, en)}` : t("Usar contacto", "Use contact")
+    : `${t("Crear", "Create")} ${joinList([t("contacto", "contact"), ...extras], en)}`;
+
   return (
     <div className="qi-confirm">
       <section className="card qi-card">
         <div className="qi-card-h"><span className="eyebrow">{t("Contacto", "Contact")}</span></div>
-        {match && (
+        {f.contactId && picked ? (
           <div className="qi-match">
-            <label><input type="radio" checked={f.contactId === match.id} onChange={() => set({ contactId: match.id, name: match.full_name })} /> <span>{t("Ya está en tus contactos:", "Already in your contacts:")} <b>{match.full_name}</b>{match.phone ? ` · ${match.phone}` : ""}</span></label>
-            <label><input type="radio" checked={f.contactId === null} onChange={() => set({ contactId: null })} /> <span>{t("Es otra persona: crear un contacto nuevo", "It's someone else: create a new contact")}</span></label>
+            <span>{t("Se usará el contacto que ya tienes:", "This existing contact will be used:")} <b>{picked.full_name}</b>{picked.phone ? ` · ${picked.phone}` : ""}{picked.email ? ` · ${picked.email}` : ""}</span>
+            <button type="button" className="as-link t-13" onClick={() => set({ contactId: null })}>{t("Es otra persona", "It's someone else")}</button>
           </div>
-        )}
+        ) : null}
         <div className="form-grid">
-          <label className="field">{t("Nombre", "Name")}<input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} disabled={!!f.contactId} /></label>
-          <label className="field">{t("Teléfono", "Phone")}<input className="input" inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} disabled={!!f.contactId} /></label>
-          <label className="field">Email<input className="input" type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} disabled={!!f.contactId} /></label>
+          {!f.contactId && <>
+            <label className="field">{t("Nombre", "Name")}<input className="input" value={f.name} onChange={(e) => set({ name: e.target.value })} /></label>
+            <label className="field">{t("Teléfono", "Phone")}<input className="input" inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
+            <label className="field">Email<input className="input" type="email" value={f.email} onChange={(e) => set({ email: e.target.value })} /></label>
+          </>}
           <label className="field">{t("Papel", "Role")}
             <select className="input" value={f.role} onChange={(e) => set({ role: e.target.value as IntakeRole })}>
               <option value="propietario">{t("Propietario", "Owner")}</option><option value="comprador">{t("Comprador", "Buyer")}</option><option value="inquilino">{t("Inquilino", "Tenant")}</option><option value="otro">{t("Otro", "Other")}</option>
             </select>
           </label>
         </div>
+        {!f.contactId && showSuggest.length > 0 && (
+          <div className="qi-suggest" role="group" aria-label={t("Contactos parecidos", "Similar contacts")}>
+            <span className="t-13">{t("¿Es alguno de estos?", "Is it one of these?")}</span>
+            {showSuggest.map((c) => (
+              <button key={c.id} type="button" className="qi-pick" onClick={() => pickPerson(c)}>
+                <b>{c.full_name}</b><span className="muted t-13">{[c.phone, c.email, c.roles.map((r) => tr(r[0].toUpperCase() + r.slice(1), lang)).join(", ")].filter(Boolean).join(" · ")}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className={`card qi-card${f.withAsset ? "" : " off"}`}>
@@ -204,9 +247,8 @@ export function QuickIntake() {
 
       {error && <p className="error" role="alert">{error}</p>}
       <div className="qi-actions qi-sticky">
-        <button type="button" className="btn acc" disabled={busy || f.name.trim().length < 2 || (f.withAsset && f.address.trim().length < 5) || (f.withVisit && !f.day)} onClick={create}>{busy ? t("Creando…", "Creating…") : t("Crear", "Create")}</button>
+        <button type="button" className="btn acc" disabled={busy || f.name.trim().length < 2 || (f.withAsset && f.address.trim().length < 5) || (f.withVisit && !f.day)} onClick={create}>{busy ? t("Creando…", "Creating…") : createLabel}</button>
         <button type="button" className="btn ghost" disabled={busy} onClick={() => { setStep("escribir"); setError(null); }}>{t("Volver", "Back")}</button>
-        <span className="muted t-13">{[f.contactId ? t("Contacto existente", "Existing contact") : t("Contacto nuevo", "New contact"), f.withAsset && t("inmueble", "property"), f.withLead && t("oportunidad", "opportunity"), f.withVisit && f.day && t("visita", "visit")].filter(Boolean).join(" · ")}</span>
       </div>
     </div>
   );

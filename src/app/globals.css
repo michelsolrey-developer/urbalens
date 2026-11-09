@@ -1053,3 +1053,8 @@ table.tbl.bo-compact { min-width: 0; }
 .qi-sticky { position: sticky; bottom: 0; z-index: 5; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--app-bg) 70%, transparent); }
 @media (max-width: 640px) { .qi { padding: 16px; } .qi-card { padding: 14px; } }
 @media (prefers-reduced-motion: reduce) { .qi-live i { animation: none; } }
+.qi-match { display: flex; justify-content: space-between; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.qi-suggest { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--r-md); background: var(--soft); border: 1px solid var(--line); }
+.qi-pick { display: grid; gap: 1px; text-align: left; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; transition: border-color var(--dur-1) var(--ease-std), transform var(--dur-1) var(--ease-std); }
+.qi-pick:hover { border-color: var(--line-strong); }
+.qi-pick:active { transform: scale(.98); }
