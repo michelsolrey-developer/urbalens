@@ -90,7 +90,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     const slot = (days[dayN] ??= { count: 0, items: [] });
     slot.count++;
     const where = t.asset_id && byId.has(t.asset_id) ? ` · ${name(byId.get(t.asset_id)!)}` : "";
-    slot.items.push({ href: t.asset_id ? `/panel/inmuebles/${t.asset_id}` : t.contact_id ? `/panel/contactos/${t.contact_id}` : "/panel", kind: "agenda", label: `${t.kind === "visita" ? (en ? "Viewing" : "Visita") : (en ? "Task" : "Tarea")} ${local.slice(11, 16)} · ${t.body.slice(0, 60)}${where}` });
+    slot.items.push({ href: t.asset_id ? `/panel/inmuebles/${t.asset_id}${t.kind === "visita" ? "?vista=preparar" : ""}` : t.contact_id ? `/panel/contactos/${t.contact_id}` : "/panel", kind: "agenda", label: `${t.kind === "visita" ? (en ? "Viewing" : "Visita") : (en ? "Task" : "Tarea")} ${local.slice(11, 16)} · ${t.body.slice(0, 60)}${where}` });
   }
 
   // Lo que han preparado los agentes de IA y espera revisión, resumido por inmueble.

@@ -113,7 +113,7 @@ export function QuickIntake() {
       const r = await fetch("/api/panel/nuevo/crear", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const j = await r.json();
       if (!r.ok) throw new Error(tr(j.error, lang));
-      router.push(j.assetId ? `/panel/inmuebles/${j.assetId}${j.created.asset ? "?generar=1" : ""}` : `/panel/contactos/${j.contactId}`);
+      router.push(j.assetId ? `/panel/inmuebles/${j.assetId}?vista=preparar${j.created.asset ? "&generar=1" : ""}` : `/panel/contactos/${j.contactId}`);
     } catch (e) { setError(e instanceof Error ? e.message : t("No se ha podido crear.", "It couldn't be created.")); setBusy(false); }
   }
 

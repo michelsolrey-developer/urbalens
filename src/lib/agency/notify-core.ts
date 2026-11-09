@@ -84,7 +84,7 @@ export function candidates(s: NotifyState): Candidate[] {
   for (const g of s.agenda) {
     const a = g.asset_id ? byId.get(g.asset_id) : undefined;
     const what = g.kind === "visita" ? "Visita" : "Tarea";
-    out.push({ key: `agenda:${g.id}`, kind: "agenda", level: "info", title: a?.label ?? `${what} de hoy`, body: `${what} a las ${g.time}${g.body ? ` · ${g.body}` : ""}`, href: a ? href(a.id) : "/panel", assetId: a?.id ?? null, agentId: g.created_by });
+    out.push({ key: `agenda:${g.id}`, kind: "agenda", level: "info", title: a?.label ?? `${what} de hoy`, body: `${what} a las ${g.time}${g.body ? ` · ${g.body}` : ""}`, href: a ? href(a.id, g.kind === "visita" ? "?vista=preparar" : "") : "/panel", assetId: a?.id ?? null, agentId: g.created_by });
   }
   return out;
 }

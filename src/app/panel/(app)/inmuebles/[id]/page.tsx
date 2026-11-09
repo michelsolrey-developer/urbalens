@@ -37,6 +37,8 @@ import { confirmDocumentAction, createUploadLinkAction } from "@/app/panel/crm-a
 import { getLang } from "@/i18n/server";
 import { locale, makeT } from "@/i18n/core";
 import { tr } from "@/i18n/dict";
+import { VisitPrep } from "@/components/panel/VisitPrep";
+import { contactLinks, nextVisit, prepFacts, prepQuestions } from "@/lib/agency/visit-core";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -47,7 +49,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const OP: Record<string, [string, string]> = { venta: ["Venta", "Sale"], alquiler: ["Alquiler", "Rental"], alquiler_temporada: ["Alquiler de temporada", "Seasonal rental"] };
 const ST: Record<string, [string, string, string]> = { falta: ["no", "Falta", "Missing"], caducado: ["no", "Caducado", "Expired"], caduca: ["warn", "Caduca pronto", "Expiring soon"], vigente: ["ok", "Vigente", "Valid"], registro: ["ok", "Verificado en registro", "Verified in registry"], no_aplica: ["", "No obligatoria", "Not required"] };
 
-export default async function AssetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ generar?: string; doc?: string }> }) {
+export default async function AssetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ generar?: string; doc?: string; vista?: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const m = await requireMembership(`/panel/inmuebles/${id}`);
@@ -110,6 +112,9 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const list = checklist(a.operation as Operation, (docs ?? []) as AgencyDoc[], new Date(), sections);
   const sum = report?.summary as ReportSummary | undefined;
   const pending = a.report_status === "pendiente" || a.report_status === "generando";
+  // Preparar la visita: la próxima visita de la agenda, el propietario y los datos oficiales.
+  const prep = sp.vista === "preparar";
+  const visit = nextVisit((acts ?? []) as ActivityItem[]);
 
   return (
     <PanelShell m={m} current="">
@@ -145,6 +150,20 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
       {!!twins?.length && (
         <div className="card ct-banner" role="status">{t("Posible duplicado: el mismo inmueble está también en", "Possible duplicate: the same property is also in")} {twins.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/panel/inmuebles/${x.id}`}>{x.title || x.address || x.external_ref || t("otro expediente", "another file")}</Link></span>)}. {t("Revisa si debes unificarlos.", "Check whether you should merge them.")}</div>
       )}
+      <div className="auto-tabs vp-tabs" role="tablist" aria-label={t("Vista de la ficha", "File view")}>
+        <Link href={`/panel/inmuebles/${a.id}`} role="tab" aria-selected={!prep} className="bo-tab">{t("Expediente", "File")}</Link>
+        <Link href={`/panel/inmuebles/${a.id}?vista=preparar`} role="tab" aria-selected={prep} className="bo-tab">{t("Preparar la visita", "Prepare the viewing")}</Link>
+      </div>
+      {prep ? (
+        <VisitPrep lang={lang} address={prop?.address || a.address || null}
+          visit={visit?.due_at ? { when: new Date(visit.due_at).toLocaleString(loc, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }), body: L(visit.body) } : null}
+          contact={owner ? { name: owner.full_name, phone: owner.phone ?? null, email: owner.email ?? null, links: contactLinks(owner.phone, prop?.address || a.address) } : null}
+          facts={prepFacts({ builtM2: prop?.built_m2 ?? null, yearBuilt: prop?.year_built ?? null, ref: prop?.ref_catastral ?? a.ref_catastral, floor: a.floor, door: a.door, sections })}
+          questions={prepQuestions({ sections, advertisedM2: a.m2 ? Number(a.m2) : null, builtM2: prop?.built_m2 ?? null })}
+          docs={list} reportPending={pending}
+          holders={Object.fromEntries([...reqs.propietario.map((x) => [x.kind, "propietario"]), ...reqs.administrador.map((x) => [x.kind, "administrador"])])}
+          requestPanel={<DocRequestPanel assetId={a.id} requests={requests.filter((r) => r.items > 0)} createLink={createUploadLinkAction} />} />
+      ) : (
       <div className="two">
         <div className="stack">
           <section className="card" style={{ padding: 18 }}>
@@ -287,6 +306,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
           )}
         </div>
       </div>
+      )}
     </PanelShell>
   );
 }
