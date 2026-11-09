@@ -1022,3 +1022,34 @@ table.tbl.bo-compact { min-width: 0; }
 .nf-scope { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
 .nf-scope label { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
 .app input[type="radio"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 3px 0 0; flex: none; }
+
+/* ============================== Alta rápida («Nuevo») ============================== */
+.app-top .app-new { gap: 6px; padding: 8px 14px 8px 11px; min-height: 40px; flex: none; }
+@media (max-width: 640px) { .app-top .app-new { padding: 0; width: 44px; min-width: 44px; justify-content: center; } .app-top .app-new span { display: none; } }
+.qi-wrap { max-width: 760px; }
+.qi { padding: 20px; display: grid; gap: 14px; }
+.qi-h { margin: 0; }
+.qi-roles { display: flex; gap: 8px; flex-wrap: wrap; }
+.qi-input { position: relative; }
+.qi-input textarea { width: 100%; resize: vertical; min-height: 140px; padding-right: 60px; font-size: 16px; line-height: 1.5; }
+.qi-mic { position: absolute; right: 10px; bottom: 12px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std), transform var(--dur-1) var(--ease-std); }
+.qi-mic:hover { border-color: var(--line-strong); }
+.qi-mic:active { transform: scale(.94); }
+.qi-mic.on { background: var(--no); border-color: var(--no); color: var(--on-no); box-shadow: 0 0 0 6px color-mix(in srgb, var(--no) 18%, transparent); }
+.qi-live { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--no); }
+.qi-live i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: ag-pulse-dot 1.2s ease-in-out infinite; }
+.qi-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.qi-confirm { display: grid; gap: 12px; }
+.qi-card { padding: 16px 18px; display: grid; gap: 12px; }
+.qi-card.off { box-shadow: none; background: transparent; }
+.qi-card-h { display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer; }
+.qi-card-h .eyebrow { color: var(--ink); }
+.qi-card.off .qi-card-h .eyebrow { color: var(--muted); }
+.qi-wide { grid-column: 1 / -1; }
+.qi-match { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); background: var(--accent-soft); font-size: 14px; }
+.qi-match label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.qi-cat { display: grid; gap: 8px; }
+.qi-units { max-height: 280px; overflow-y: auto; display: grid; gap: 6px; }
+.qi-sticky { position: sticky; bottom: 0; z-index: 5; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, var(--app-bg) 70%, transparent); }
+@media (max-width: 640px) { .qi { padding: 16px; } .qi-card { padding: 14px; } }
+@media (prefers-reduced-motion: reduce) { .qi-live i { animation: none; } }
