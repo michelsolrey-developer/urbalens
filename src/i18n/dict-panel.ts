@@ -72,6 +72,18 @@ export const ACTION_EXACT: Record<string, string> = {
   "No se han podido guardar los ajustes. Inténtalo de nuevo.": "The settings couldn't be saved. Please try again.",
   "Así te llegarán los avisos de tu cartera.": "This is how your portfolio alerts will reach you.",
   "Documento rechazado": "Document rejected", "Visita de hoy": "Today's viewing", "Tarea de hoy": "Today's task",
+  // Vista general · agentes
+  "Anuncio listo para revisar": "Listing ready for review",
+  "Redactado en castellano, catalán e inglés con los datos del expediente.": "Written in Spanish, Catalan and English from the property file.",
+  "Agente de anuncios": "Listing agent", "Agente de contratos": "Contracts agent", "Agente de documentos": "Documents agent",
+  "Contrato de arras redactado": "Deposit contract drafted", "Contrato de alquiler redactado": "Lease drafted",
+  "Revisa el texto y las comprobaciones antes de validarlo.": "Review the text and the checks before validating it.",
+  "Tiene datos personales: confirma lo que ha extraído la IA antes de usarlo.": "It contains personal data: confirm what the AI extracted before using it.",
+  "Revisar y validar": "Review and validate", "Confirmar datos": "Confirm data", "Pedir el correcto": "Request the right one",
+  "Agente trabajando…": "Agent working…", "Generando el informe…": "Generating the report…", "Informe en cola…": "Report queued…",
+  "Leyendo los documentos subidos y comprobándolos con el expediente": "Reading the uploaded documents and checking them against the file",
+  "Consultando el Catastro y las fuentes oficiales": "Querying the Cadastre and official sources",
+  "Empezará en cuanto termine el anterior": "It will start as soon as the previous one finishes",
 };
 
 export const ACTION_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
@@ -98,6 +110,8 @@ export const PANEL_MORE: Record<string, string> = {
 };
 const pl = (n: string, w: string) => `${n} ${w}${n === "1" ? "" : "s"}`;
 export const PANEL_PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^([^:,]+): datos por confirmar$/, (m) => `${DOC_EN[m[1]] ?? m[1]}: data to confirm`],
+  [/^([^:,]+) rechazado$/, (m) => `${DOC_EN[m[1]] ?? m[1]} rejected`],
   [/^(Visita|Tarea) a las (\d{2}:\d{2})(?: · (.+))?$/s, (m) => `${m[1] === "Visita" ? "Viewing" : "Task"} at ${m[2]}${m[3] ? ` · ${m[3]}` : ""}`],
   [/^Documentación recopilada: (\d+) documentos? leídos?$/, (m) => `Documents collected: ${pl(m[1], "document")} read`],
   [/^Multimedia: (\d+) archivos? borrados?$/, (m) => `Media: ${pl(m[1], "file")} deleted`],

@@ -3,7 +3,9 @@ import { IcAlert, IcCalendar, IcCheck, IcChevron, IcClock, IcDoc, IcEye, IcHome 
 import { ChartEmpty, ColumnChart, CountUp, SplitBar } from "./Charts";
 import { CLIENT_GROUPS, MIN_POINTS } from "@/lib/agency/analytics-core";
 import type { overviewAnalytics } from "@/lib/agency/analytics";
-import { makeT, type Lang } from "@/i18n/core";
+import { localize, makeT, type Lang } from "@/i18n/core";
+import type { Approval, Working } from "@/lib/agency/overview-core";
+import { approveListingAction } from "@/app/panel/review-actions";
 import { tr } from "@/i18n/dict";
 
 export type DashboardData = {
@@ -15,7 +17,86 @@ export type DashboardData = {
   levels: { red: number; amber: number; green: number; unknown: number };
   recent: { id: string; address: string; status: string; level: string; when: string }[];
   ana: Awaited<ReturnType<typeof overviewAnalytics>>;
+  /** Lo que espera a una persona (las primeras) y cuántas hay en total. */
+  approvals?: Approval[];
+  approvalsTotal?: number;
+  /** Lo que los agentes están haciendo ahora. */
+  working?: Working[];
 };
+
+function ago(iso: string, lang: Lang) {
+  const en = lang === "en";
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return en ? "just now" : "ahora";
+  if (m < 60) return en ? `${m} min ago` : `hace ${m} min`;
+  if (m < 1440) return en ? `${Math.round(m / 60)} h ago` : `hace ${Math.round(m / 60)} h`;
+  const d = Math.round(m / 1440);
+  return en ? (d === 1 ? "yesterday" : `${d} days ago`) : d === 1 ? "ayer" : `hace ${d} días`;
+}
+
+/** Pendiente de tu aprobación, agentes trabajando y pregunta a tu cartera. */
+function AgentsOverview({ d, lang }: { d: DashboardData; lang: Lang }) {
+  const t = makeT(lang);
+  const L = (x: string) => tr(x, lang);
+  const approvals = d.approvals ?? [], working = d.working ?? [], total = d.approvalsTotal ?? approvals.length;
+  const ASK = [t("¿Qué caduca esta semana?", "What expires this week?"), t("¿Qué inmuebles no se pueden publicar todavía?", "Which properties can't be listed yet?"), t("¿Qué tengo pendiente de revisar?", "What do I have left to review?")];
+  const ask = (q: string) => `/panel/asistente?pregunta=${encodeURIComponent(q)}`;
+  return (
+    <div className="ov-grid">
+      <section aria-labelledby="ov-ap">
+        <div className="ov-h"><h2 id="ov-ap">{t("Pendiente de tu aprobación", "Awaiting your approval")}</h2>{total > 0 && <span className="muted t-13">{total > approvals.length ? t(`${approvals.length} de ${total}`, `${approvals.length} of ${total}`) : t(`${total} de los agentes`, `${total} from the agents`)}</span>}</div>
+        {approvals.length ? (
+          <div className="ov-list">
+            {approvals.map((a) => (
+              <article key={a.key} className="ov-card">
+                <div className="ov-row"><span className={`ov-dot ${a.level}`} aria-hidden="true" /><b>{L(a.title)}</b><span className="ov-ref">{a.asset}</span></div>
+                <p className="ov-txt">{L(a.text)}</p>
+                <div className="ov-actions">
+                  <span className="muted t-13">{L(a.agent)} · {ago(a.at, lang)}</span>
+                  {a.review !== a.primary.href && <Link className="btn ghost sm" href={a.review}>{a.kind === "rechazo" ? t("Ver por qué", "See why") : t("Revisar", "Review")}</Link>}
+                  {a.canApprove
+                    ? <form action={approveListingAction}><input type="hidden" name="asset" value={a.assetId} /><button className="btn sm" type="submit">{t("Aprobar", "Approve")}</button></form>
+                    : a.primary.href && <Link className="btn sm" href={a.primary.href}>{L(a.primary.label)}</Link>}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="ov-card ov-empty"><IcCheck size={18} /><span>{t("Nada pendiente de aprobar. Cuando un agente prepare un anuncio, un contrato o rechace un documento, aparecerá aquí.", "Nothing awaiting approval. When an agent prepares a listing or a contract, or rejects a document, it will show up here.")}</span></div>
+        )}
+      </section>
+      <section aria-labelledby="ov-wk" className="ov-side">
+        <div className="ov-h"><h2 id="ov-wk">{t("Agentes trabajando", "Agents at work")}</h2><span className="muted t-13">{working.length ? t("Ahora", "Now") : ""}</span></div>
+        <div className="ov-list">
+          {working.length ? working.map((w) => (
+            <article key={w.key} className="ov-card" aria-live="polite">
+              <div className="ov-row"><span className="ov-av" aria-hidden="true">U</span><span className="ov-shimmer">{L(w.title)}</span><span className="ov-ref">{w.asset}</span></div>
+              <p className="ov-txt">{L(w.text)}</p>
+              {w.steps.length > 0 && (
+                <ul className="ov-steps">{w.steps.map((s, i) => <li key={i} className={s.state}><b aria-hidden="true">{s.state === "ok" ? "✓" : s.state === "error" ? "!" : ""}</b><span>{s.label}</span></li>)}</ul>
+              )}
+              <div className="ov-prog">
+                <span className={`ov-bar${w.total ? "" : " indeterminate"}`}><i style={w.total ? { width: `${Math.round(((w.done ?? 0) / w.total) * 100)}%` } : undefined} /></span>
+                {w.total ? <span>{t(`${w.done} de ${w.total} ${w.unit}`, `${w.done} of ${w.total} ${w.unit === "documentos" ? "documents" : w.unit}`)}</span> : null}
+              </div>
+            </article>
+          )) : (
+            <div className="ov-card ov-empty"><span className="ov-av" aria-hidden="true">U</span><span>{t("Ningún agente trabajando ahora. Cuando subas documentos o añadas un inmueble, verás aquí su progreso.", "No agent is working right now. When you upload documents or add a property, you'll see their progress here.")}</span></div>
+          )}
+          <article className="ov-card ov-ask">
+            <div className="ov-row"><span className="ov-av" aria-hidden="true">U</span><b>{t("Pregunta a tu cartera", "Ask your portfolio")}</b></div>
+            <div className="ov-chips">{ASK.map((q) => <Link key={q} href={ask(q)}>{q}</Link>)}</div>
+            <form className="ov-input" action={localize("/panel/asistente", lang)} method="get" role="search">
+              <input name="pregunta" placeholder={t("Pregunta lo que quieras…", "Ask anything…")} aria-label={t("Pregunta a tu cartera", "Ask your portfolio")} maxLength={600} autoComplete="off" />
+              <button className="btn acc sm" type="submit">{t("Preguntar", "Ask")}</button>
+            </form>
+            <p className="muted t-12" style={{ margin: 0 }}>{t("Responde con los datos de tu cartera y dice de dónde sale cada uno.", "It answers with your portfolio's data and says where each figure comes from.")}</p>
+          </article>
+        </div>
+      </section>
+    </div>
+  );
+}
 
 const CLIENT_COLOR: Record<string, string> = { comprador: "var(--s1)", propietario: "var(--s2)", inquilino: "var(--s3)", otro: "var(--s4)" };
 
@@ -149,21 +230,10 @@ const STATUS_LABEL: Record<string, [string, string]> = { pendiente: ["En cola", 
 export function Dashboard({ d, name, lang = "es" }: { d: DashboardData; name: string; lang?: Lang }) {
   const tx = makeT(lang);
   const t = d.totals;
-  const pl = (n: number, es: string, en: string) => `${n} ${lang === "en" ? en : es}${n === 1 ? "" : "s"}`;
   const lv = d.levels, total = Math.max(1, lv.red + lv.amber + lv.green + lv.unknown);
   return (
     <div className="dash">
-      <div className="pg-head"><div><h1>{tx("Vista general", "Overview")}</h1><p>{tx("Hola", "Hi")}{name ? `, ${name}` : ""}. {tx("Esto es lo que necesita tu cartera hoy.", "Here is what your portfolio needs today.")}</p></div><div className="pg-actions"><Link className="btn ghost" href="/panel/importar">{tx("Importar del CRM", "Import from CRM")}</Link><Link className="btn acc" href="/panel/inmuebles/nuevo">{tx("Añadir inmueble", "Add property")}</Link></div></div>
-
-      {(d.reviews.anuncios + d.reviews.contratos + d.reviews.documentos) > 0 && (
-        <section className="dash-review" role="status">
-          <div>
-            <div className="eyebrow">{tx("Agentes de IA · pendiente de revisar", "AI agents · awaiting review")}</div>
-            <b>{[d.reviews.anuncios && pl(d.reviews.anuncios, "anuncio", "listing"), d.reviews.contratos && pl(d.reviews.contratos, "contrato", "contract"), d.reviews.documentos && `${pl(d.reviews.documentos, "documento", "document")} ${tx("con datos sensibles", "with sensitive data")}`].filter(Boolean).join(" · ")}</b>
-          </div>
-          <ul>{d.reviews.assets.map((a) => <li key={a.id}><Link href={`/panel/inmuebles/${a.id}`}>{a.address}</Link><span className="badge warn">{a.count}</span></li>)}</ul>
-        </section>
-      )}
+      <div className="pg-head"><div><h1>{tx("Vista general", "Overview")}</h1><p>{tx("Hola", "Hi")}{name ? `, ${name}` : ""}. {tx("Esto es lo que necesita tu cartera hoy.", "Here is what your portfolio needs today.")}</p></div><div className="pg-actions"><Link className="btn ghost" href="/panel/importar">{tx("Importar del CRM", "Import from CRM")}</Link></div></div>
 
       <div className="dks">
         <Kpi tone="blue" href="/panel/inmuebles" icon={<IcHome />} label={tx("Expedientes completos", "Complete files")} value={<>{t.complete} <small>{tx("de", "of")} {t.assets}</small></>} />
@@ -171,6 +241,8 @@ export function Dashboard({ d, name, lang = "es" }: { d: DashboardData; name: st
         <Kpi tone="amber" href="/panel/inmuebles?nivel=amber" icon={<IcClock />} label={tx("Caducan en 90 días", "Expiring within 90 days")} value={t.expiring} />
         <Kpi tone="green" href="/panel/compartidos" icon={<IcEye />} label={tx("Visitas a tus informes", "Views of your reports")} value={<>{t.views} <small>{tx(`en ${t.shares} enlaces`, `across ${t.shares} links`)}</small></>} />
       </div>
+
+      <AgentsOverview d={d} lang={lang} />
 
       <div className="dgrid">
         <section className="dcard glow rise">

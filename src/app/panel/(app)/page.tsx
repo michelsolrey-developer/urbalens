@@ -4,6 +4,8 @@ import { requireMembership } from "@/lib/agency/service";
 import { DOC_LABEL, type Alert, type DocKind } from "@/lib/agency/alerts";
 import { Dashboard, MONTHS_SHORT, type DashboardData } from "@/components/panel/Dashboard";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
+import { AgentsLive } from "@/components/panel/AgentsLive";
+import { buildApprovals, buildWorking } from "@/lib/agency/overview-core";
 import { overviewAnalytics } from "@/lib/agency/analytics";
 import { madridDay, madridDayStartIso, madridMonth, madridMonthsBack } from "@/lib/time";
 import { getLang } from "@/i18n/server";
@@ -42,14 +44,17 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
   const db = createAdminClient();
   const anaP = overviewAnalytics(m.agency.id, now);
-  const [{ data: assets }, { data: docs }, { data: shares }, { data: agenda }, { data: openContracts }, { data: reviewDocs }] = await Promise.all([
-    db.from("agency_assets").select("id, title, address, ref_catastral, report_status, alert_level, alerts, created_at, updated_at, listing_generated:listing->>generated_at, listing_approved:listing->>approved_at").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(2000),
+  const [{ data: assets }, { data: docs }, { data: shares }, { data: agenda }, { data: openContracts }, { data: reviewDocs }, { data: rejections }, { data: recentFiles }] = await Promise.all([
+    db.from("agency_assets").select("id, title, address, ref_catastral, report_status, alert_level, alerts, created_at, updated_at, listing_generated:listing->>generated_at, listing_approved:listing->>approved_at, listing_warnings:listing->warnings").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(2000),
     db.from("agency_documents").select("asset_id, kind, expires_at, created_at").eq("agency_id", m.agency.id).gte("expires_at", from).lt("expires_at", to).order("created_at", { ascending: false }),
     db.from("agency_shares").select("views").eq("agency_id", m.agency.id).is("revoked_at", null),
     // Agenda: visitas y tareas programadas del mes (las del equipo; lo hecho no aparece).
     db.from("agency_activities").select("id, kind, body, due_at, asset_id, contact_id").eq("agency_id", m.agency.id).is("done_at", null).gte("due_at", madridDayStartIso(from)).lt("due_at", madridDayStartIso(to)).order("due_at"),
-    db.from("agency_contracts").select("asset_id").eq("agency_id", m.agency.id).eq("status", "borrador").not("body", "is", null),
-    db.from("agency_documents").select("asset_id").eq("agency_id", m.agency.id).eq("needs_review", true).is("reviewed_at", null),
+    db.from("agency_contracts").select("id, asset_id, kind, generated_at, updated_at").eq("agency_id", m.agency.id).eq("status", "borrador").not("body", "is", null),
+    db.from("agency_documents").select("id, asset_id, kind, created_at").eq("agency_id", m.agency.id).eq("needs_review", true).is("reviewed_at", null),
+    // Documentos rechazados por el agente (última semana) y archivos subidos en la última hora (lo que se está leyendo).
+    db.from("agency_activities").select("id, asset_id, body, created_at").eq("agency_id", m.agency.id).like("body", "Documento rechazado%").gte("created_at", new Date(now.getTime() - 7 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(20),
+    db.from("agency_files").select("asset_id, name, status, created_at").eq("agency_id", m.agency.id).not("asset_id", "is", null).neq("category", "foto").gte("created_at", new Date(now.getTime() - 3600_000).toISOString()).limit(200),
   ]);
   const list = (assets ?? []) as A[];
   const name = (a: A) => a.title || a.address || a.ref_catastral || (en ? "Property" : "Inmueble");
@@ -106,6 +111,21 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   for (const a of list) { const k = madridMonth(a.created_at); byMonth.set(k, (byMonth.get(k) ?? 0) + 1); }
   for (const x of madridMonthsBack(12, now)) perMonth.push({ label: MONTHS_SHORT[x.month], value: byMonth.get(x.key) ?? 0 });
 
+  // Lo que espera a una persona y lo que los agentes están haciendo ahora.
+  const refs = new Map(list.map((a) => [a.id, { id: a.id, label: name(a) }]));
+  const allApprovals = buildApprovals({
+    assets: refs,
+    listings: (listingsPending as unknown as (A & { listing_generated: string; listing_warnings: string[] | null })[]).map((a) => ({ asset_id: a.id, generated_at: a.listing_generated, warnings: a.listing_warnings ?? [] })),
+    contracts: (openContracts ?? []).map((c) => ({ id: c.id, asset_id: c.asset_id, kind: c.kind, generated_at: c.generated_at, updated_at: c.updated_at })),
+    docs: (reviewDocs ?? []).map((d) => ({ id: d.id, asset_id: d.asset_id, label: DOC_LABEL[d.kind as DocKind] ?? d.kind, created_at: d.created_at })),
+    rejections: rejections ?? [],
+  }, now);
+  const working = buildWorking({
+    assets: refs,
+    reports: list.filter((a) => a.report_status === "pendiente" || a.report_status === "generando").map((a) => ({ id: a.id, status: a.report_status })),
+    files: (recentFiles ?? []) as { asset_id: string; name: string; status: string; created_at: string }[],
+  }, now);
+
   const levels = { red: 0, amber: 0, green: 0, unknown: 0 };
   for (const a of list) levels[(a.alert_level in levels ? a.alert_level : "unknown") as keyof typeof levels]++;
   const pending = list.filter((a) => a.report_status === "pendiente" || a.report_status === "generando").length;
@@ -123,6 +143,9 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     },
     tasks,
     reviews,
+    approvals: allApprovals.slice(0, 5),
+    approvalsTotal: allApprovals.length,
+    working: working.slice(0, 4),
     month: { year, month, days, today: madridDay(now) },
     perMonth,
     levels,
@@ -133,6 +156,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <ProcessQueue pending={pending} />
+      <AgentsLive active={working.length > 0} />
       <Dashboard d={data} name={(m.email ?? "").split("@")[0]} lang={lang} />
     </>
   );

@@ -6,7 +6,6 @@ import type { Lang } from "@/i18n/core";
 import { pushToUser } from "@/lib/push";
 import { emailEnabled, sendEmail } from "@/lib/email";
 import { DOC_LABEL, type Alert, type DocKind } from "./alerts";
-import { REJECT_PREFIX } from "./doc-verify";
 import { ALL_KINDS, NOTIF_KINDS, candidates, defaultScope, isQuietHour, recipients, type Member, type NotifKind, type NotifLevel, type Prefs } from "./notify-core";
 
 export type Notification = { id: string; kind: NotifKind | "prueba"; level: NotifLevel; title: string; body: string; href: string | null; created_at: string; read_at: string | null };
@@ -29,7 +28,7 @@ export async function syncAgency(agencyId: string, opts: { push?: boolean } = {}
     d.from("agency_assets").select("id, title, address, ref_catastral, agent_id, alerts, listing_generated:listing->>generated_at, listing_approved:listing->>approved_at").eq("agency_id", agencyId).limit(5000),
     d.from("agency_contracts").select("id, asset_id, kind, generated_at").eq("agency_id", agencyId).eq("status", "borrador").not("body", "is", null).limit(1000),
     d.from("agency_documents").select("id, asset_id, kind").eq("agency_id", agencyId).eq("needs_review", true).is("reviewed_at", null).limit(1000),
-    d.from("agency_activities").select("id, asset_id, body, created_by").eq("agency_id", agencyId).like("body", `${REJECT_PREFIX}%`).gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(500),
+    d.from("agency_activities").select("id, asset_id, body, created_by").eq("agency_id", agencyId).like("body", "Documento rechazado%").gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).limit(500),
     d.from("agency_activities").select("id, asset_id, kind, body, due_at, created_by").eq("agency_id", agencyId).in("kind", ["visita", "tarea"]).is("done_at", null).gte("due_at", madridDayStartIso(today)).lt("due_at", madridDayStartIso(tomorrow)).limit(500),
   ]);
   if (!members?.length) return 0;
