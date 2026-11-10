@@ -3,6 +3,7 @@
  * Las plantillas son BORRADORES pendientes de revisión por un abogado; la versión queda registrada
  * en cada contrato. El agente de IA redacta a partir de ellas y la agencia valida.
  */
+import { REGIONS, type RegionId } from "@/lib/region";
 
 export type ContractKind = "alquiler" | "arras";
 export const TEMPLATE_VERSION = "2026-11-borrador";
@@ -38,6 +39,8 @@ export type Facts = {
   cee_letter: string | null; cedula_ok: boolean;
   nota: { date: string | null; titulares: number | null; cargas: { tipo: string; importe: number | null; entidad: string | null }[]; reviewed?: boolean } | null;
   deudas_ok: boolean; ibi_ok: boolean; zona_tensionada: boolean;
+  /** Comunidad del inmueble (del informe). Las plantillas están redactadas para Cataluña. */
+  region?: RegionId | null;
 };
 
 export function defaultData(kind: ContractKind, facts: Facts, links: { role: string; contact_id: string }[]): ContractData {
@@ -80,7 +83,9 @@ export function contractChecks(kind: ContractKind, data: ContractData, facts: Fa
   if (!facts.ref_catastral) out.push({ level: "red", code: "rc", text: "El inmueble no tiene referencia catastral confirmada: genera su informe primero." });
   if (!facts.cee_letter) out.push({ level: "red", code: "cee", text: "Falta el certificado energético: es obligatorio para vender o alquilar." });
   if (facts.nota && facts.nota.reviewed === false) out.push({ level: "red", code: "nota-revision", text: "Confirma los datos que el lector extrajo de la nota simple (titulares y cargas) antes de usarlos en el contrato." });
-  if (!facts.cedula_ok) out.push({ level: "red", code: "cedula", text: "Falta la cédula de habitabilidad vigente: en Cataluña se exige para alquilar o transmitir la vivienda (salvo excepciones que debe valorar un profesional)." });
+  // Las cláusulas citan el Incasòl y el Código Civil de Cataluña: fuera de Cataluña no se redacta hasta adaptarlas.
+  if (facts.region && facts.region !== "cataluna") out.push({ level: "red", code: "comunidad", text: `Las plantillas de contrato de Urbalens están redactadas para Cataluña (fianza en el Incasòl, derecho civil catalán). Para un inmueble en ${REGIONS[facts.region].name} todavía no podemos redactarlo: usa tu modelo habitual y revísalo con un profesional.` });
+  else if (!facts.cedula_ok) out.push({ level: "red", code: "cedula", text: "Falta la cédula de habitabilidad vigente: en Cataluña se exige para alquilar o transmitir la vivienda (salvo excepciones que debe valorar un profesional)." });
 
   if (kind === "alquiler") {
     const d = data as RentalData;

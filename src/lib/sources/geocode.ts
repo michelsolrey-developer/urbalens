@@ -1,8 +1,9 @@
 import "server-only";
 import { fetchText, cached, SourceError } from "./http";
 import { env } from "@/lib/env";
+import { postcodeIn } from "@/lib/region";
 
-export type GeocodeResult = { lat: number; lon: number; label: string };
+export type GeocodeResult = { lat: number; lon: number; label: string; postcode?: string | null };
 
 /**
  * Geocodificación con Nominatim (OpenStreetMap). Uso moderado y con identificación,
@@ -30,13 +31,27 @@ export function addressVariants(query: string): string[] {
   return [...new Set([q, clean, noType].filter((v) => v.length >= 4))];
 }
 
+const FLOOR_WORD = /^(?:bajos?|bj|pral\.?|principal|entlo\.?|entresuelo|[àa]tic|[aá]tico|local|(?:piso|planta|puerta|porta|escalera|esc\.?)\b.*)$/i;
+
+/**
+ * ¿La dirección dice el municipio? («…, Madrid», «… 28013 …»). Si no lo dice, se busca en Barcelona,
+ * como hasta ahora; si lo dice, en toda España.
+ */
+export function hasLocality(q: string): boolean {
+  if (postcodeIn(q)) return true;
+  const parts = q.split(",").map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 2) return false;
+  const last = parts[parts.length - 1];
+  return /\p{L}{3,}/u.test(last) && !/\d/.test(last) && !FLOOR_WORD.test(last);
+}
+
 async function nominatim(q: string): Promise<GeocodeResult | null> {
-  const withCity = /barcelona/i.test(q) ? q : `${q}, Barcelona`;
-  return cached("geocode:nominatim", withCity.toLowerCase(), 24 * 90, async () => {
-    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=es&limit=1&addressdetails=0&q=${encodeURIComponent(withCity)}`;
+  const withCity = /barcelona/i.test(q) || hasLocality(q) ? q : `${q}, Barcelona`;
+  return cached("geocode:nominatim:v2", withCity.toLowerCase(), 24 * 90, async () => {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=es&limit=1&addressdetails=1&q=${encodeURIComponent(withCity)}`;
     const text = await fetchText("geocoder", url, { headers: { "User-Agent": env.geocoderUserAgent(), "Accept-Language": "es" } });
-    const hits = JSON.parse(text) as { lat: string; lon: string; display_name: string }[];
-    return hits.length ? { lat: Number(hits[0].lat), lon: Number(hits[0].lon), label: hits[0].display_name } : null;
+    const hits = JSON.parse(text) as { lat: string; lon: string; display_name: string; address?: { postcode?: string } }[];
+    return hits.length ? { lat: Number(hits[0].lat), lon: Number(hits[0].lon), label: hits[0].display_name, postcode: postcodeIn(hits[0].address?.postcode ?? hits[0].display_name) } : null;
   });
 }
 

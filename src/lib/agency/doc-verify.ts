@@ -89,10 +89,10 @@ export function verifyDocument(ident: DocIdent | null | undefined, completeness:
   const dd = normDoor(id.puerta), ad = normDoor(asset.door);
   if (dd && ad && dd !== ad) { contradicts = true; reasons.push(`Es de otra puerta (${id.puerta}); la del inmueble es la ${asset.door}.`); }
 
-  // 3) Municipio.
-  const city = plain(asset.city ?? "barcelona");
+  // 3) Municipio (si el expediente lo conoce).
+  const city = plain(asset.city ?? "");
   const dm = plain(id.municipio ?? "").trim();
-  if (dm && city && !dm.includes(city) && !city.includes(dm)) { contradicts = true; reasons.push(`El documento es de ${id.municipio}, no de ${asset.city ?? "Barcelona"}.`); }
+  if (dm && city && !dm.includes(city) && !city.includes(dm)) { contradicts = true; reasons.push(`El documento es de ${id.municipio}, no de ${asset.city}.`); }
 
   // 4) Completo.
   const incomplete = completeness?.completo === false;

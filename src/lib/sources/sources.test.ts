@@ -25,10 +25,12 @@ describe("Catastro", () => {
     const p = parseDnp(DNP_ONE);
     expect(p.parcelRef).toBe("0000000DF0000A");
     expect(p.units[0]).toMatchObject({ ref: "0000000DF0000A0003XX", floor: "03", door: "01", use: "Residencial", builtM2: 68, yearBuilt: 1928 });
+    expect(p.province).toBe("08");
   });
   it("lista de inmuebles y elección por planta/puerta", () => {
     const p = parseDnp(DNP_LIST);
     expect(p.units).toHaveLength(2);
+    expect(p.province ?? null).toBeNull(); // la lista no trae la provincia: se pide al primer inmueble
     expect(pickUnit(p.units, "3", "1")?.ref).toBe("0000000DF0000A0003XX");
     expect(pickUnit(p.units)?.ref).toBe("0000000DF0000A0003XX"); // único residencial
   });

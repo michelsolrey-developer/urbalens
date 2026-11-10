@@ -10,12 +10,18 @@ import { osmKind } from "@/lib/ingest/jobs-pois";
 import { crossCheck, type DocResult } from "@/lib/ai/documents";
 import { aggregateByBarri, equipKind, transportKind } from "@/lib/ingest/jobs-bcn-extra";
 import { ringsAround, pickByNumber } from "./catastro";
-import { cleanAddress, addressVariants } from "./geocode";
+import { cleanAddress, addressVariants, hasLocality } from "./geocode";
 
 describe("Geocodificador: erratas y direcciones con planta o CP", () => {
   it("limpia la dirección", () => {
     expect(cleanAddress("Carrrer del Taulat 57, Bajo, 08005, Barcelona")).toBe("Carrer del Taulat 57");
     expect(cleanAddress("Carrer de Verdi 34, 3º 1ª")).toBe("Carrer de Verdi 34");
+    // Solo se busca fuera de Barcelona si la dirección dice el municipio.
+    expect(hasLocality("Calle Mayor 3, Madrid")).toBe(true);
+    expect(hasLocality("Calle Mayor 3, 28013")).toBe(true);
+    expect(hasLocality("Carrer de Verdi 34")).toBe(false);
+    expect(hasLocality("Carrer de Verdi 34, 3º 1ª")).toBe(false);
+    expect(hasLocality("Carrer de Verdi 34, Bajos")).toBe(false);
     expect(cleanAddress("Calle Mallorca 401, pral, Barcelona")).toBe("Calle Mallorca 401");
   });
   it("prueba sin el tipo de vía como último recurso", () => {
@@ -269,5 +275,25 @@ describe("AEMET normales", () => {
   });
   it("sin campos reconocibles devuelve nulos", () => {
     expect(parseNormals("x", [{ mes: "13", foo: "1" }]).tempAvg).toBeNull();
+  });
+});
+
+describe("AEMET: estación más cercana", () => {
+  it("coordenadas en grados, minutos y segundos", async () => {
+    const { parseDms } = await import("./aemet");
+    expect(parseDms("412342N")).toBeCloseTo(41.395, 3);
+    expect(parseDms("034041W")).toBeCloseTo(-3.678, 3);
+    expect(parseDms("x")).toBeNull();
+  });
+  it("solo estaciones principales, por distancia", async () => {
+    const { parseStations, nearestStations } = await import("./aemet");
+    const list = parseStations([
+      { indicativo: "0201D", nombre: "BARCELONA", latitud: "412327N", longitud: "021000E", indsinop: "08181" },
+      { indicativo: "0200E", nombre: "BARCELONA, FABRA", latitud: "412507N", longitud: "020727E", indsinop: "" },
+      { indicativo: "3195", nombre: "MADRID, RETIRO", latitud: "402443N", longitud: "034041W", indsinop: "08222" },
+    ]);
+    expect(nearestStations(list, 41.4, 2.15).map((s) => s.id)).toEqual(["0201D"]);
+    expect(nearestStations(list, 40.42, -3.7).map((s) => s.id)).toEqual(["3195"]);
+    expect(nearestStations(list, 37.39, -5.98)).toEqual([]); // Sevilla: ninguna a menos de 60 km en la lista
   });
 });

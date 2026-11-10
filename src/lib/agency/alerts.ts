@@ -3,6 +3,7 @@
  * Combinan los documentos aportados, sus caducidades y las comprobaciones del informe.
  */
 import type { Check, ReportSections } from "@/lib/report/types";
+import { REGIONS, regionOfSections, type RegionId } from "@/lib/region";
 
 export type DocKind = "nota_simple" | "cedula" | "cee" | "ite" | "ibi" | "deudas" | "actas" | "otro";
 export type Operation = "venta" | "alquiler" | "alquiler_temporada";
@@ -34,6 +35,21 @@ export const REQUIRED: Record<Operation, { kind: DocKind; why: string; blocking:
     { kind: "cedula", why: "En Cataluña es necesaria para alquilar como vivienda.", blocking: true },
   ],
 };
+
+/**
+ * Documentos de la operación según la comunidad del inmueble. La cédula solo se exige en algunas
+ * (ver lib/region); donde las fuentes discrepan se pide sin bloquear. Sin comunidad conocida se
+ * mantienen las reglas de Cataluña, que es donde están todos los inmuebles anteriores.
+ */
+export function requiredDocs(op: Operation, region: RegionId | null): { kind: DocKind; why: string; blocking: boolean }[] {
+  const base = REQUIRED[op];
+  if (!region || region === "cataluna") return base;
+  const r = REGIONS[region];
+  if (r.cedula === "no") return base.filter((x) => x.kind !== "cedula");
+  return base.map((x) => x.kind !== "cedula" ? x
+    : r.cedula === "obligatoria" ? { ...x, why: `En ${r.name} se exige para vender o alquilar la vivienda.` }
+    : { ...x, blocking: false, why: `Las fuentes no coinciden sobre si ${r.name} la exige para vivienda usada: confírmalo con el notario.` });
+}
 
 export type AgencyDoc = { kind: DocKind; issued_at: string | null; expires_at: string | null; created_at: string; extracted?: { datos?: Record<string, unknown> } | null };
 
@@ -101,7 +117,7 @@ export type ContractLite = { kind: "alquiler" | "arras"; status: string; start_d
  *   (aviso 30 días antes) y fin del contrato (preaviso del arrendador de 4 meses).
  * - Arras: fecha límite de la escritura (aviso 15 días antes).
  */
-export function contractAlerts(contracts: ContractLite[], today = new Date()): Alert[] {
+export function contractAlerts(contracts: ContractLite[], today = new Date(), region: RegionId | null = null): Alert[] {
   const out: Alert[] = [];
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   for (const c of contracts.filter((x) => x.status === "validado" || x.status === "firmado")) {
@@ -109,7 +125,7 @@ export function contractAlerts(contracts: ContractLite[], today = new Date()): A
       const start = new Date(c.start_date);
       const deposit = new Date(start); deposit.setMonth(deposit.getMonth() + 2);
       const sinceStart = daysBetween(start, iso(today));
-      if (sinceStart >= -30 && daysBetween(today, iso(deposit)) >= 0) out.push({ level: "amber", code: "fianza-incasol", text: `Deposita la fianza del alquiler en el Incasòl antes del ${iso(deposit)}.` });
+      if (sinceStart >= -30 && daysBetween(today, iso(deposit)) >= 0) out.push({ level: "amber", code: "fianza-incasol", text: !region || region === "cataluna" ? `Deposita la fianza del alquiler en el Incasòl antes del ${iso(deposit)}.` : `Deposita la fianza del alquiler en el organismo de ${REGIONS[region].name} antes del ${iso(deposit)} (consulta el plazo de tu comunidad).` });
       const next = new Date(start); while (next <= today) next.setFullYear(next.getFullYear() + 1);
       const left = daysBetween(today, iso(next));
       if (sinceStart > 300 && left <= 30) out.push({ level: "amber", code: "actualizar-renta", text: `El ${iso(next)} toca actualizar la renta del alquiler (en ${left} días).` });
@@ -129,12 +145,13 @@ export function contractAlerts(contracts: ContractLite[], today = new Date()): A
 }
 
 export function computeAlerts(input: { operation: Operation | null; docs: AgencyDoc[]; report?: { sections: ReportSections } | null; reportStatus?: string; contracts?: ContractLite[] }, today = new Date()): Alert[] {
-  const out: Alert[] = [...contractAlerts(input.contracts ?? [], today)];
+  const region = regionOfSections(input.report?.sections);
+  const out: Alert[] = [...contractAlerts(input.contracts ?? [], today, region)];
   const op: Operation = input.operation ?? "venta";
   const latest = latestDocs(input.docs);
   const reg = registryEvidence(input.report?.sections, today);
 
-  for (const req of REQUIRED[op]) {
+  for (const req of requiredDocs(op, region)) {
     const d = latest.get(req.kind);
     if (!d && req.kind === "cee" && reg.cee?.valid) continue; // consta en el registro del ICAEN
     if (!d && req.kind === "ite" && reg.iteNotDue) continue;  // aún no es obligatoria
@@ -188,10 +205,11 @@ export function worstLevel(alerts: Alert[], hasReport: boolean): "red" | "amber"
 export function checklist(operation: Operation | null, docs: AgencyDoc[], today = new Date(), sections?: ReportSections | null) {
   const latest = latestDocs(docs);
   const reg = registryEvidence(sections, today);
-  const kinds = [...new Set([...REQUIRED[operation ?? "venta"].map((r) => r.kind), ...(["ite", "ibi", "deudas", "actas", "nota_simple"] as DocKind[])])];
+  const required = requiredDocs(operation ?? "venta", regionOfSections(sections));
+  const kinds = [...new Set([...required.map((r) => r.kind), ...(["ite", "ibi", "deudas", "actas", "nota_simple"] as DocKind[])])];
   return kinds.map((kind) => {
     const d = latest.get(kind);
-    const req = REQUIRED[operation ?? "venta"].find((r) => r.kind === kind);
+    const req = required.find((r) => r.kind === kind);
     if (!d && kind === "cee" && reg.cee?.valid) return { kind, label: DOC_LABEL[kind], status: "registro" as const, required: !!req, why: `Consta en el registro del ICAEN: letra ${reg.cee.letter}, inscrito el ${reg.cee.date}.`, expires: reg.cee.expires as string | null };
     if (!d && kind === "ite" && reg.iteNotDue) return { kind, label: DOC_LABEL[kind], status: "no_aplica" as const, required: false, why: "El edificio aún no está obligado a pasar la ITE.", expires: null as string | null };
     if (!d) return { kind, label: DOC_LABEL[kind], status: "falta" as const, required: !!req, why: kind === "ite" && reg.iteCode ? `Consta un informe registrado (código ${reg.iteCode}): pídelo al administrador.` : req?.why ?? null, expires: null as string | null };

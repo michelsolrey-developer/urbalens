@@ -45,3 +45,29 @@ describe("Alertas del expediente", () => {
     expect(l.find((x) => x.kind === "cedula")?.status).toBe("falta");
   });
 });
+
+describe("reglas por comunidad", () => {
+  const report = (region: string | undefined) => ({ sections: { edificio: [], riesgos: [], futuro: [], mercado: [], zona: { barri: null, district: null, ...(region ? { region } : {}) } } as unknown as import("@/lib/report/types").ReportSections });
+
+  it("la cédula según la comunidad", async () => {
+    const { requiredDocs, computeAlerts } = await import("./alerts");
+    expect(requiredDocs("venta", "cataluna").find((d) => d.kind === "cedula")?.blocking).toBe(true);
+    expect(requiredDocs("venta", "madrid").some((d) => d.kind === "cedula")).toBe(false);
+    expect(requiredDocs("alquiler", "canarias").find((d) => d.kind === "cedula")).toMatchObject({ blocking: true, why: expect.stringContaining("Canarias") });
+    expect(requiredDocs("venta", "valenciana").find((d) => d.kind === "cedula")?.blocking).toBe(false);
+    // Sin informe (comunidad desconocida) o con un informe antiguo: reglas de Cataluña.
+    expect(requiredDocs("venta", null).find((d) => d.kind === "cedula")?.blocking).toBe(true);
+    const today = new Date("2026-11-10");
+    const codes = (r?: string) => computeAlerts({ operation: "venta", docs: [], report: report(r) }, today).map((a) => a.code);
+    expect(codes("madrid")).not.toContain("falta-cedula");
+    expect(codes(undefined)).toContain("falta-cedula");
+  });
+
+  it("la fianza: Incasòl solo en Cataluña", async () => {
+    const { contractAlerts } = await import("./alerts");
+    const c = [{ kind: "alquiler" as const, status: "validado", start_date: "2026-11-01", end_date: null }];
+    const today = new Date("2026-11-10");
+    expect(contractAlerts(c, today)[0].text).toContain("Incasòl");
+    expect(contractAlerts(c, today, "madrid")[0].text).toContain("Comunidad de Madrid");
+  });
+});

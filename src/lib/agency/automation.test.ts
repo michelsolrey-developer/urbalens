@@ -74,6 +74,10 @@ describe("contratos · comprobaciones del alquiler", () => {
   it("sin cédula ni certificado energético no se redacta", () => {
     expect(canGenerate(contractChecks("alquiler", base, { ...facts, cedula_ok: false }, parties))).toBe(false);
     expect(canGenerate(contractChecks("alquiler", base, { ...facts, cee_letter: null }, parties))).toBe(false);
+    // Plantillas de Cataluña: fuera de Cataluña no se redacta (cláusulas del Incasòl y derecho civil catalán).
+    expect(canGenerate(contractChecks("alquiler", base, { ...facts, region: "cataluna" }, parties))).toBe(true);
+    expect(contractChecks("alquiler", base, { ...facts, region: "madrid" }, parties).find((c) => c.code === "comunidad")?.text).toContain("Comunidad de Madrid");
+    expect(canGenerate(contractChecks("alquiler", base, { ...facts, region: "madrid" }, parties))).toBe(false);
   });
 });
 

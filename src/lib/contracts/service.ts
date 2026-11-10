@@ -1,4 +1,5 @@
 import "server-only";
+import { regionOfSections } from "@/lib/region";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askClaude, parseJsonObject } from "@/lib/ai/claude";
 import { ceeLetterFrom } from "@/lib/agency/automations";
@@ -46,6 +47,7 @@ export async function contractFacts(assetId: string): Promise<Facts> {
     nota: nota ? { date: nota.issued_at ?? nota.created_at, titulares: nd.numero_titulares ?? null, cargas: nd.cargas ?? [], reviewed: !(nota as AgencyDoc & { needs_review?: boolean; reviewed_at?: string | null }).needs_review || !!(nota as AgencyDoc & { reviewed_at?: string | null }).reviewed_at } : null,
     deudas_ok: latest.has("deudas"), ibi_ok: latest.has("ibi"),
     zona_tensionada: !!s?.mercado?.some((m) => /tensionad/i.test(m.label) && /s[ií]/i.test(m.value)),
+    region: regionOfSections(s),
   };
 }
 

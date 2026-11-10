@@ -3,8 +3,8 @@ import { cached, fetchText } from "./http";
 
 /**
  * AEMET OpenData: valores climatológicos normales 1991-2020. Requiere AEMET_API_KEY (gratuita en opendata.aemet.es).
- * Estación 0201D = Barcelona (ciudad). Los campos se detectan por patrón y se guardan en `fields`
- * para poder verificarlos en source_cache.
+ * Se usa la estación principal (sinóptica) más cercana al inmueble que tenga normales; 0201D es Barcelona.
+ * Los campos se detectan por patrón y se guardan en `fields` para poder verificarlos en source_cache.
  */
 export type ClimateNormals = { station: string; tempAvg: number | null; tempMaxSummer: number | null; tempMinWinter: number | null; rainMm: number | null; sunHours: number | null; fields: string[] };
 
@@ -40,4 +40,51 @@ export async function climateNormals(station = "0201D"): Promise<ClimateNormals 
     const rows = JSON.parse(await fetchText("aemet", meta.datos, { timeoutMs: 15_000 })) as Record<string, unknown>[];
     return parseNormals(station, rows);
   });
+}
+
+/** «412342N» / «021000W» (grados, minutos, segundos y hemisferio) → grados decimales. */
+export function parseDms(v: unknown): number | null {
+  const m = /^(\d{2,3})(\d{2})(\d{2})([NSEW])$/i.exec(String(v ?? "").trim());
+  if (!m) return null;
+  const deg = Number(m[1]) + Number(m[2]) / 60 + Number(m[3]) / 3600;
+  return /[SW]/i.test(m[4]) ? -deg : deg;
+}
+
+export type Station = { id: string; name: string; lat: number; lon: number; synoptic: boolean };
+
+export function parseStations(rows: Record<string, unknown>[]): Station[] {
+  return rows.flatMap((r) => {
+    const lat = parseDms(r.latitud), lon = parseDms(r.longitud);
+    const id = String(r.indicativo ?? "").trim();
+    return lat == null || lon == null || !id ? [] : [{ id, name: String(r.nombre ?? id).trim(), lat, lon, synoptic: !!String(r.indsinop ?? "").trim() }];
+  });
+}
+
+const km = (aLat: number, aLon: number, bLat: number, bLon: number) => {
+  const r = Math.PI / 180, x = (bLon - aLon) * r * Math.cos(((aLat + bLat) / 2) * r), y = (bLat - aLat) * r;
+  return Math.sqrt(x * x + y * y) * 6371;
+};
+
+/** Estaciones principales (con indicativo sinóptico) ordenadas por distancia, hasta `maxKm`. */
+export function nearestStations(list: Station[], lat: number, lon: number, n = 3, maxKm = 60): (Station & { km: number })[] {
+  return list.filter((s) => s.synoptic).map((s) => ({ ...s, km: km(lat, lon, s.lat, s.lon) })).filter((s) => s.km <= maxKm).sort((a, b) => a.km - b.km).slice(0, n);
+}
+
+async function stations(): Promise<Station[]> {
+  const key = process.env.AEMET_API_KEY;
+  if (!key) return [];
+  return cached("aemet-estaciones", "todas", 24 * 30, async () => {
+    const meta = JSON.parse(await fetchText("aemet", `https://opendata.aemet.es/opendata/api/valores/climatologicos/inventarioestaciones/todasestaciones?api_key=${encodeURIComponent(key)}`, { timeoutMs: 15_000 }));
+    if (!meta.datos) throw new Error(`AEMET: ${meta.descripcion ?? "sin datos"}`);
+    return parseStations(JSON.parse(await fetchText("aemet", meta.datos, { timeoutMs: 20_000 })) as Record<string, unknown>[]);
+  });
+}
+
+/** Normales de la estación principal más cercana al punto (prueba hasta tres). */
+export async function climateNear(lat: number, lon: number): Promise<(ClimateNormals & { stationName: string; km: number }) | null> {
+  for (const st of nearestStations(await stations(), lat, lon)) {
+    const n = await climateNormals(st.id).catch(() => null);
+    if (n && n.tempAvg != null) return { ...n, stationName: st.name, km: Math.round(st.km) };
+  }
+  return null;
 }

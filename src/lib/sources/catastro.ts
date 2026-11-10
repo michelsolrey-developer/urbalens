@@ -1,6 +1,7 @@
 import "server-only";
 import { XMLParser } from "fast-xml-parser";
 import { fetchText, cached, SourceError } from "./http";
+import { placeFromCatastro, provinceCode } from "@/lib/region";
 
 /**
  * Catastro · Oficina Virtual (OVC). Servicios gratuitos de datos NO protegidos.
@@ -25,6 +26,9 @@ export type CatastroParcel = {
   parcelRef: string;     // 14 caracteres
   address: string | null;
   units: CatastroUnit[];
+  /** Código INE de la provincia («08») y municipio, cuando el Catastro los devuelve. */
+  province?: string | null;
+  municipality?: string | null;
 };
 
 export const RC_REGEX = /^[0-9A-Z]{14}([0-9A-Z]{6})?$/;
@@ -67,6 +71,11 @@ export function parseDnp(xml: string): CatastroParcel {
   const err = catastroError(doc);
   if (err) throw new SourceError("catastro", err);
 
+  const loine = (find(doc, "loine") ?? {}) as Record<string, string>;
+  const ldt = find(doc, "ldt");
+  const place = placeFromCatastro(typeof ldt === "string" ? ldt : null);
+  const nm = find(doc, "nm");
+  const where = { province: provinceCode(loine.cp), municipality: typeof nm === "string" && nm.trim() ? placeFromCatastro(`X (${nm})`).province : place.municipality };
   const bico = find(doc, "bico");
   if (bico) {
     // Un solo inmueble
@@ -76,6 +85,7 @@ export function parseDnp(xml: string): CatastroParcel {
     const ref = rcFrom(find(bi, "rc"));
     const address = (find(bi, "ldt") as string) ?? null;
     return {
+      ...where,
       parcelRef: ref.slice(0, 14),
       address,
       units: [{ ref, address, staircase: loint.es, floor: loint.pt, door: loint.pu, use: debi.luso, builtM2: num(debi.sfc), yearBuilt: num(debi.ant) }],
@@ -93,7 +103,7 @@ export function parseDnp(xml: string): CatastroParcel {
       use: debi.luso, builtM2: num(debi.sfc), yearBuilt: num(debi.ant),
     };
   });
-  return { parcelRef: units[0]?.ref.slice(0, 14) ?? "", address: null, units };
+  return { ...where, parcelRef: units[0]?.ref.slice(0, 14) ?? "", address: null, units };
 }
 
 export async function getByRef(rc: string): Promise<CatastroParcel> {

@@ -27,7 +27,7 @@ export type ReportSections = {
   consultas?: Link[];
   ayudas?: { title: string; organ: string | null; date: string | null; url: string | null }[];
   energia?: { eurPerKwh?: number; kwhPerM2Year?: number; note?: string };
-  zona?: { barri: string | null; district: string | null };
+  zona?: { barri: string | null; district: string | null; region?: import("@/lib/region").RegionId | null; municipality?: string | null };
   fuentes?: { source: string; ok: boolean }[];
   coste?: import("./cost").CostResult;
 };

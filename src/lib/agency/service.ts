@@ -254,9 +254,9 @@ export class DocumentRejected extends Error {
 
 /** ¿Es el documento de este inmueble? Compara lo extraído con la dirección, planta, puerta y referencias del expediente. */
 export async function verifyForAsset(asset: { id: string; property_id: string | null; ref_catastral: string | null; address?: string | null; floor?: string | null; door?: string | null }, doc: Awaited<ReturnType<typeof extractDocument>>): Promise<Verdict> {
-  const { data: prop } = asset.property_id ? await createAdminClient().from("properties").select("ref_catastral, address").eq("id", asset.property_id).maybeSingle() : { data: null };
+  const { data: prop } = asset.property_id ? await createAdminClient().from("properties").select("ref_catastral, address, municipality").eq("id", asset.property_id).maybeSingle() : { data: null };
   const d = doc.datos as { referencia_catastral?: string | null };
-  return verifyDocument(doc.identificacion, doc.completitud, { address: asset.address || prop?.address, floor: asset.floor, door: asset.door, refs: [prop?.ref_catastral, asset.ref_catastral], city: "Barcelona" }, d.referencia_catastral ?? null);
+  return verifyDocument(doc.identificacion, doc.completitud, { address: asset.address || prop?.address, floor: asset.floor, door: asset.door, refs: [prop?.ref_catastral, asset.ref_catastral], city: prop?.municipality ?? null }, d.referencia_catastral ?? null);
 }
 
 export async function logRejection(m: Membership, assetId: string, kind: DocKind, reasons: string[], fileName?: string | null) {
