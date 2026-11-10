@@ -85,6 +85,26 @@ Columnas:
    Es texto legal: necesita revisión jurídica.
 3. **Generalizar lo estatal**: estación de AEMET más cercana, NCSE por municipio, BOE por municipio, PVPC por sistema eléctrico y mensajes que hoy piden «Barcelona».
 
+## Estado
+
+**Fase 1 (hecha, noviembre de 2026).**
+- Comunidad del inmueble, a partir de la provincia del Catastro o del código postal (`src/lib/region.ts`).
+- Geocodificador en toda España cuando la dirección dice el municipio.
+- Fuentes de Barcelona y de Cataluña solo donde aplican.
+- Estación de AEMET más cercana.
+- Sismicidad, inundación, PVPC y zona tensionada según el lugar.
+- Cédula y fianza por comunidad en el expediente.
+- Contratos bloqueados fuera de Cataluña.
+- Aviso de catastro foral.
+
+**Pendiente.**
+- Conectores autonómicos: certificados energéticos, viviendas de uso turístico, fianzas y planeamiento.
+- Catastros forales.
+- Plantillas de contrato por comunidad, con revisión jurídica.
+- Representación ante organismos fuera de Cataluña (hoy Represent@).
+- Ingestas de BOE y eventos por municipio.
+- Criminalidad del Ministerio del Interior.
+
 ## 4. Prioridad recomendada
 
 | Orden | Comunidad | Por qué |
