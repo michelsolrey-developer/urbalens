@@ -77,3 +77,20 @@ Fallos conocidos de las fuentes:
 - **`AGENTS.md`:** lo regenera `next dev`. Se deja en el repo.
 - **Secretos:** solo en las variables de entorno de Vercel (`vercel env pull .env.local` para trabajar en local). Nunca en el código ni en el chat.
 - **Producto:** Urbalens da información con fuente, nunca asesoramiento jurídico. Los textos de la interfaz van en español. De los documentos subidos no se guardan nombres de personas ni DNI.
+
+## Pendiente de pasar a producción · palabra clave «pepino»
+
+Cuando el fundador diga «pepino», hay que llevar a producción lo acordado el 11/11/2026 con maquetas locales (`src/app/panel/zz-v2`, `zz-hr`, `zz-flujos`, fuera de git):
+
+1. **Panel en 5 áreas.** Hoy (aprobaciones, agenda y lo urgente), Inmuebles (ficha con pestañas Expediente, Interesados, Visitas, Anuncio y Contrato), Personas, Agentes y Ajustes. Además, barra «Pregunta o busca» y botón «+ Nuevo».
+2. **Agente de interesados.**
+   - Conexión con Gmail.
+   - Clasificación de correos de portales.
+   - Agente de requisitos por inmueble.
+   - Borradores de petición de documentación.
+   - Revisión de documentos y solvencia (3 × renta).
+   - Ranking por inmueble y propuesta de visita con reserva en jornadas.
+   - Ajustes en «Agentes» y borrado de documentos a los 30 días.
+   - Motor de flujos interno, sin lienzo para la agencia: el lienzo queda para un plan Enterprise.
+
+Antes de empezar, hay que revisar la analítica de uso del backoffice para decidir qué se fusiona o se esconde.
