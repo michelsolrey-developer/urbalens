@@ -1,8 +1,11 @@
+import Link from "@/i18n/Link";
 import { CheckList } from "@/components/CheckList";
 import { CostCalculator } from "@/components/CostCalculator";
 import { ActasReader } from "@/components/ActasReader";
 import { DocumentReader } from "@/components/DocumentReader";
-import type { ReportSections, ReportSummary, ReportInput, FutureItem } from "@/lib/report/types";
+import type { Check, ReportSections, ReportInput, FutureItem } from "@/lib/report/types";
+import { askAnswer, costAnswer, lifeAnswer, priceAnswer, signAnswer, visitVerdict, type Tone } from "@/lib/report/questions";
+import { regionOfSections } from "@/lib/region";
 import { eur } from "@/lib/format";
 import { locale, makeT, type Lang } from "@/i18n/core";
 
@@ -13,147 +16,236 @@ export type ReportRow = {
   properties: unknown;
 };
 
-/** Cuerpo del informe. Se usa en /informe/[id] y en el enlace con la marca de la agencia (/r/[token]). */
+/** Icono dibujado del estado. Siempre va con la palabra (visible o para lectores de pantalla). */
+export function ToneMark({ tone, size = 18 }: { tone: Tone; size?: number }) {
+  const p = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (tone === "bien") return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.6L16 9.6" /></svg>;
+  if (tone === "atencion") return <svg {...p}><path d="M12 4 21 19.5H3z" /><path d="M12 10v4M12 17h.01" /></svg>;
+  if (tone === "problema") return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6M15 9l-6 6" /></svg>;
+  return <svg {...p}><circle cx="12" cy="12" r="9" /><path d="M8 12h8" /></svg>;
+}
+
+const TONE_OF = { red: "problema", amber: "atencion", green: "bien", unknown: "sin_datos" } as const;
+
+/** Cuerpo del informe 2.0: seis preguntas, cada una con su respuesta en una frase y la fuente debajo.
+ *  Se usa en /informe/[id] y en el enlace con la marca de la agencia (/r/[token]). */
 export function ReportView({ r, signedIn, shared = false, owner = true, before, after, lang = "es" }: { r: ReportRow; signedIn: boolean; shared?: boolean; owner?: boolean; before?: React.ReactNode; after?: React.ReactNode; lang?: Lang }) {
   const t = makeT(lang);
   const e = (n: number) => eur(n, lang);
   const p = (Array.isArray(r.properties) ? r.properties[0] : r.properties) as { ref_catastral: string; address: string | null; year_built: number | null; built_m2: number | null; use: string | null } | null;
   const s = r.sections as ReportSections;
-  const sum = r.summary as ReportSummary;
   const input = r.input as ReportInput;
   const useful = p?.built_m2 ? Math.round(Number(p.built_m2) * 0.85) : 70;
-  const ok = (s.fuentes ?? []).filter((f) => f.ok).length;
-  const user = signedIn;
+  const fuentes = s.fuentes ?? [];
+  const ok = fuentes.filter((f) => f.ok).length;
+  const WORD: Record<Tone, string> = { bien: t("A favor", "In favour"), atencion: t("Atención", "Watch out"), problema: t("Problema", "Problem"), sin_datos: t("Sin datos", "No data") };
+
+  const visit = visitVerdict(s, lang);
+  const price = priceAnswer(s, input, lang);
+  const cost = costAnswer(s, input, useful, e, lang);
+  const ask = askAnswer(s, lang);
+  const life = lifeAnswer(s, lang);
+  const sign = signAnswer(input, regionOfSections(s), lang);
+  const Q: { id: string; q: string; a: { tone: Tone; short: string } }[] = [
+    { id: "visito", q: t("¿Lo visito?", "Should I view it?"), a: visit },
+    { id: "precio", q: t("¿Es buen precio?", "Is it a good price?"), a: price },
+    { id: "coste", q: t("¿Cuánto me costará?", "What will it cost me?"), a: cost },
+    { id: "preguntar", q: t("¿Qué pregunto en la visita?", "What do I ask at the viewing?"), a: ask },
+    { id: "vivir", q: t("¿Cómo es vivir aquí?", "What's it like to live here?"), a: life },
+    { id: "firmar", q: t("¿Qué reviso antes de firmar?", "What do I check before signing?"), a: sign },
+  ];
+
+  const Finding = ({ c }: { c: Check }) => {
+    const tone = TONE_OF[c.level];
+    return (
+      <li className={`rp-f ${tone}`}>
+        <span className="rp-mk"><ToneMark tone={tone} /></span>
+        <div>
+          <p><b>{WORD[tone]}.</b> <span className="rp-ft">{c.title}:</span> {c.detail}</p>
+          <small>{c.source}{c.url && <> · <a href={c.url} target="_blank" rel="noopener noreferrer">{t("Consultar", "Check")}</a></>}</small>
+        </div>
+      </li>
+    );
+  };
+  const facts = [
+    s.zona?.barri ? `${s.zona.barri}${s.zona.municipality ? `, ${s.zona.municipality}` : s.zona.district ? `, ${s.zona.district}` : ""}` : s.zona?.municipality ?? null,
+    input.price ? (input.kind === "alquiler" ? t(`alquiler de ${e(input.price)} al mes`, `rent of ${e(input.price)} a month`) : t(`venta por ${e(input.price)}`, `for sale at ${e(input.price)}`)) : input.kind === "alquiler" ? t("alquiler", "rental") : t("compra", "purchase"),
+    p?.built_m2 ? `${p.built_m2} m² ${t("construidos", "built")}` : null,
+    p?.year_built ? t(`edificio de ${p.year_built}`, `built in ${p.year_built}`) : null,
+  ].filter(Boolean);
 
   return (
-    <div className="wrap">
-      {before}
-      <div className="rep-head">
-        <div>
-          <div className="eyebrow">{t("Informe · datos consultados el", "Report · data checked on")} {new Date(r.created_at).toLocaleDateString(locale(lang))}{s.zona?.barri ? ` · ${s.zona.barri}, ${s.zona.district}` : ""}</div>
+    <div className="rp">
+      <header className="rp-head">
+        <div className="wrap rp-head-in">
           <h1>{p?.address ?? input.query}</h1>
-          <div className="muted">{t("Ref. catastral", "Cadastral ref.")} <span style={{ fontFamily: "var(--f-mono)", fontSize: 13 }}>{p?.ref_catastral}</span></div>
+          <p className="rp-meta">{facts.join(" · ")}</p>
+          <p className="rp-date">{t("Datos consultados el", "Data checked on")} {new Date(r.created_at).toLocaleDateString(locale(lang))}<span className="rp-ref"> · {t("Ref. catastral", "Cadastral ref.")} {p?.ref_catastral}</span></p>
         </div>
-        <div className="facts">
-          <div><b className="num">{p?.year_built ?? "—"}</b><span>{t("Año de construcción", "Year built")}</span></div>
-          <div><b className="num">{p?.built_m2 ? `${p.built_m2} m²` : "—"}</b><span>{t("Construidos (Catastro)", "Built area (Cadastre)")}</span></div>
-          <div><b className="num">{input.price ? e(input.price) : "—"}</b><span>{t("Precio indicado", "Stated price")}</span></div>
-          <div><b>{p?.use ?? "—"}</b><span>{t("Uso catastral", "Cadastral use")}</span></div>
+      </header>
+      <div className="wrap">{before}</div>
+
+      <div className="wrap rp-body">
+        <nav className="rp-toc" aria-label={t("Preguntas del informe", "Report questions")}>
+          <ol>
+            {Q.map((x) => (
+              <li key={x.id}><a href={`#${x.id}`}><span className={`rp-mk ${x.a.tone}`}><ToneMark tone={x.a.tone} size={15} /><span className="rp-sr">{WORD[x.a.tone]}: </span></span><span><b>{x.q}</b><small>{x.a.short}</small></span></a></li>
+            ))}
+          </ol>
+          {!!fuentes.length && <p className="rp-toc-src">{t(`Cruzado con ${ok} fuentes oficiales.`, `Cross-checked with ${ok} official sources.`)} <a href="#fuentes">{t("Ver todas", "See all")}</a></p>}
+        </nav>
+
+        <div className="rp-col">
+          <section id="visito" className="rp-q">
+            <h2>{Q[0].q}</h2>
+            <p className="rp-a">{visit.answer}</p>
+            {!!visit.findings.length && <ul className="rp-fs">{visit.findings.map((c) => <Finding key={c.id} c={c} />)}</ul>}
+            <ol className="rp-sum" aria-label={t("Las respuestas del informe", "The report's answers")}>
+              {Q.slice(1).map((x) => (
+                <li key={x.id}><a href={`#${x.id}`}><span className={`rp-mk ${x.a.tone}`}><ToneMark tone={x.a.tone} size={15} /><span className="rp-sr">{WORD[x.a.tone]}: </span></span><b>{x.q}</b><span>{x.a.short}</span></a></li>
+              ))}
+            </ol>
+          </section>
+
+          <section id="precio" className="rp-q">
+            <h2>{Q[1].q}</h2>
+            <p className="rp-a">{price.answer}</p>
+            {!!price.checks.length && <ul className="rp-fs">{price.checks.map((c) => <Finding key={c.id} c={c} />)}</ul>}
+            {!!price.metrics.length && (
+              <dl className="rp-dl">
+                {price.metrics.map((m) => <div key={m.label}><dt>{m.label}</dt><dd><b>{m.value}</b>{m.note && <span>{m.note}</span>}<small>{m.source}</small></dd></div>)}
+              </dl>
+            )}
+            {input.kind === "alquiler" && <p className="rp-why"><Link href="/alquiler">{t("Comprueba el límite de renta de este piso", "Check this flat's rent cap")}</Link></p>}
+          </section>
+
+          <section id="coste" className="rp-q">
+            <h2>{Q[2].q}</h2>
+            <p className="rp-a">{cost.answer}</p>
+            {!!cost.monthly.length && (
+              <table className="rp-cost">
+                <caption className="rp-sr">{t("Al mes", "Monthly")}</caption>
+                <tbody>
+                  {cost.monthly.map((m) => <tr key={m.label}><th scope="row">{m.label}{m.note && <small>{m.note}</small>}</th><td>{e(m.eur)}</td></tr>)}
+                  <tr className="tot"><th scope="row">{t("Al mes", "Per month")}</th><td>{e(cost.monthly.reduce((a, b) => a + b.eur, 0))}</td></tr>
+                </tbody>
+              </table>
+            )}
+            {!!cost.entry.length && (
+              <table className="rp-cost">
+                <caption className="rp-sr">{t("Para entrar", "Up front")}</caption>
+                <tbody>
+                  {cost.entry.map((m) => <tr key={m.label}><th scope="row">{m.label}{m.note && <small>{m.note}</small>}</th><td>{e(m.eur)}</td></tr>)}
+                </tbody>
+              </table>
+            )}
+            {input.kind === "compra" && (
+              <details className="rp-more">
+                <summary>{t("Calcula con tus datos (10 años)", "Work it out with your own figures (10 years)")}<Chevron /></summary>
+                <CostCalculator initialPrice={input.price ?? 350000} usefulM2={useful} eurPerKwh={s.energia?.eurPerKwh} kwhPerM2Year={s.energia?.kwhPerM2Year} energyNote={s.energia?.note} />
+              </details>
+            )}
+            {!!s.ayudas?.length && (
+              <details className="rp-more">
+                <summary>{t(`Ayudas publicadas que pueden reducir derramas o reformas (${s.ayudas.length})`, `Published grants that could reduce levies or renovation costs (${s.ayudas.length})`)}<Chevron /></summary>
+                <ul className="rp-links">{s.ayudas.map((a, i) => <li key={i}>{a.url ? <a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a> : a.title}<span>{[a.organ, a.date].filter(Boolean).join(" · ")} · BDNS</span></li>)}</ul>
+              </details>
+            )}
+          </section>
+
+          <section id="preguntar" className="rp-q">
+            <h2>{Q[3].q}</h2>
+            <p className="rp-a">{ask.answer}</p>
+            {!!ask.items.length && (
+              <ul className="rp-ask">
+                {ask.items.map((c) => <li key={c.id}><span className="rp-box" aria-hidden="true" /><div><b>{c.ask}</b><small>{c.title} · {c.source}</small></div></li>)}
+              </ul>
+            )}
+          </section>
+
+          <section id="vivir" className="rp-q">
+            <h2>{Q[4].q}</h2>
+            <p className="rp-a">{life.answer}</p>
+            {!!life.checks.length && <ul className="rp-fs">{life.checks.filter((c) => c.level !== "unknown").map((c) => <Finding key={c.id} c={c} />)}</ul>}
+            {!!s.cerca?.length && (
+              <>
+                <h3>{t("A menos de 800 m", "Within 800 m")}</h3>
+                <dl className="rp-dl rp-near">{s.cerca.map((n) => <div key={n.kind}><dt>{n.label}</dt><dd><b>{n.distanceM} m</b><span>{n.name}</span></dd></div>)}</dl>
+                <p className="rp-note">{t("Distancias en línea recta. Datos © colaboradores de OpenStreetMap (ODbL), Bicing y TMB.", "Straight-line distances. Data © OpenStreetMap contributors (ODbL), Bicing and TMB.")}</p>
+              </>
+            )}
+            {!!s.futuro.length && (
+              <>
+                <h3>{t("Lo que va a cambiar alrededor", "What's going to change nearby")}</h3>
+                <ul className="rp-links">{s.futuro.map((f, i) => (
+                  <li key={i}>
+                    {f.url ? <a href={f.url} target="_blank" rel="noopener noreferrer">{f.title}</a> : <b>{f.title}</b>}
+                    <span>{[f.scope ? t(...SCOPE[f.scope]) : null, f.detail || null, f.amountEur ? e(f.amountEur) : null, f.date, f.distanceM ? `${f.distanceM} m` : null, f.source].filter(Boolean).join(" · ")}</span>
+                  </li>
+                ))}</ul>
+              </>
+            )}
+          </section>
+
+          <section id="firmar" className="rp-q">
+            <h2>{Q[5].q}</h2>
+            <p className="rp-a">{sign.answer}</p>
+            <ul className="rp-ask">
+              {sign.docs.map((d) => <li key={d.id}><span className="rp-box" aria-hidden="true" /><div><b>{d.title}</b><small>{d.why}</small></div></li>)}
+            </ul>
+            {!shared && owner && (
+              <div className="rp-reader no-print">
+                <h3>{t("¿Ya tienes alguno? Súbelo y lo revisamos", "Already have one? Upload it and we'll check it")}</h3>
+                <p className="rp-note">{t("Actas, ITE, nota simple, recibo del IBI o certificado energético: extraemos los datos y los cruzamos con Catastro.", "Minutes, building inspection, registry extract, property tax bill or energy certificate: we extract the data and check it against the Cadastre.")}</p>
+                <ActasReader reportId={r.id} signedIn={signedIn} />
+                {signedIn && <DocumentReader reportId={r.id} signedIn />}
+              </div>
+            )}
+          </section>
+
+          <details id="fuentes" className="rp-all">
+            <summary>{t("Todos los datos y sus fuentes", "All the data and its sources")}<Chevron /></summary>
+            <h3>{t("El edificio", "The building")}</h3>
+            <CheckList checks={s.edificio} lang={lang} />
+            <h3>{t("Terreno", "Ground")}</h3>
+            <CheckList checks={s.riesgos} lang={lang} />
+            <h3>{t("Entorno", "Surroundings")}</h3>
+            <CheckList checks={s.entorno ?? []} lang={lang} />
+            {!!s.historia?.length && (
+              <>
+                <h3>{t("La manzana a lo largo del tiempo", "The block over time")}</h3>
+                <div className="ortho">{s.historia.map((h) => (
+                  <figure key={h.year}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={h.url} alt={t(`Vista aérea de la manzana en ${h.year}`, `Aerial view of the block in ${h.year}`)} loading="lazy" />
+                    <figcaption>{h.year}</figcaption>
+                  </figure>
+                ))}</div>
+                <p className="rp-note">{t("Ortofotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).", "Orthophotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).")}</p>
+              </>
+            )}
+            {!!s.consultas?.length && (
+              <>
+                <h3>{t("Consultas oficiales", "Official lookups")}</h3>
+                <ul className="rp-links">{s.consultas.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a><span>{l.note}</span></li>)}</ul>
+              </>
+            )}
+            {!!fuentes.length && (
+              <>
+                <h3>{t(`Fuentes consultadas (${ok} de ${fuentes.length} respondieron)`, `Sources checked (${ok} of ${fuentes.length} responded)`)}</h3>
+                <div className="srcs">{fuentes.map((f) => <span key={f.source} className={`chip ${f.ok ? "ok" : "warn"}`}><i />{f.source}</span>)}</div>
+              </>
+            )}
+          </details>
+
+          <p className="rp-legal">{t("Información de fuentes públicas oficiales para ayudarte a decidir. No es asesoramiento jurídico.", "Information from official public sources to help you decide. It is not legal advice.")}</p>
+          {after}
         </div>
       </div>
-
-      <div className="card verdict">
-        <div className="lights">
-          <div className="light r"><b className="num">{sum.red}</b><span>{t("Rojas", "Red")}</span></div>
-          <div className="light a"><b className="num">{sum.amber}</b><span>{t("Ámbar", "Amber")}</span></div>
-          <div className="light g"><b className="num">{sum.green}</b><span>{t("Verdes", "Green")}</span></div>
-        </div>
-        <div>
-          <div className="eyebrow" style={{ marginBottom: 8 }}>{t("Principales asuntos", "Key issues")}</div>
-          <ul className="issues">{sum.issues.map((i, k) => <li key={k}><span className={`dot ${i.level}`} /><span>{i.text}</span></li>)}</ul>
-        </div>
-      </div>
-
-      <nav className="jump" aria-label={t("Secciones del informe", "Report sections")}>
-        <a href="#edificio">{t("El edificio", "The building")}</a><a href="#coste">{t("Coste", "Cost")}</a><a href="#alrededor">{t("Alrededor", "Nearby")}</a>{!shared && owner && <a href="#documentos">{t("Documentos", "Documents")}</a>}<a href="#riesgos">{t("Terreno", "Ground")}</a><a href="#entorno">{t("Entorno", "Surroundings")}</a><a href="#mercado">{t("Mercado", "Market")}</a><a href="#historia">{t("Historia", "History")}</a><a href="#consultas">{t("Consultas", "Lookups")}</a>
-      </nav>
-
-      <section className="panel" id="edificio">
-        <div className="panel-head"><span className="n">01</span><h2>{t("El edificio", "The building")}</h2></div>
-        <p className="lead">{t("Lo que pasa dentro del edificio y no se ve en la visita.", "What goes on inside the building that you can't see at the viewing.")}</p>
-        <CheckList checks={s.edificio} lang={lang} />
-      </section>
-
-      <section className="panel" id="coste">
-        <div className="panel-head"><span className="n">02</span><h2>{t("Coste de vivir", "Cost of living there")}</h2></div>
-        <p className="lead">{t("Lo que pagas al comprar y lo que pagarás cada año. Ajusta los supuestos.", "What you pay when you buy and what you'll pay every year. Adjust the assumptions.")}</p>
-        <CostCalculator initialPrice={input.price ?? 350000} usefulM2={useful} eurPerKwh={s.energia?.eurPerKwh} kwhPerM2Year={s.energia?.kwhPerM2Year} energyNote={s.energia?.note} />
-        {!!s.ayudas?.length && (
-          <>
-            <h3 style={{ marginTop: 22 }}>{t("Ayudas publicadas que pueden reducir derramas o reformas", "Published grants that could reduce levies or renovation costs")}</h3>
-            <ul className="links">{s.ayudas.map((a, i) => <li key={i}>{a.url ? <a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a> : a.title}<span>{[a.organ, a.date].filter(Boolean).join(" · ")} · BDNS</span></li>)}</ul>
-          </>
-        )}
-      </section>
-
-      <section className="panel" id="alrededor">
-        <div className="panel-head"><span className="n">03</span><h2>{t("Lo que va a pasar alrededor", "What is going to happen nearby")}</h2></div>
-        <p className="lead">{t("Planeamiento que afecta a la parcela, obras licitadas y boletines oficiales.", "Planning affecting the plot, tendered works and official gazettes.")}</p>
-        {s.futuro.length ? (
-          <ul className="issues">{s.futuro.map((f, i) => (
-            <li key={i}><span className="dot amber" /><span>
-              {f.scope && <span className="scope">{t(...SCOPE[f.scope])} · </span>}<b>{f.title}</b>{f.detail ? ` · ${f.detail}` : ""}{f.amountEur ? ` · ${e(f.amountEur)}` : ""} {f.url && <a href={f.url} target="_blank" rel="noopener noreferrer">{t("Ver fuente", "View source")}</a>}{" "}
-              <span className="muted">({[f.date, f.distanceM ? `${f.distanceM} m` : null, f.source].filter(Boolean).join(" · ")})</span>
-            </span></li>
-          ))}</ul>
-        ) : <p className="muted">{t("Aún no hay eventos cargados para esta zona.", "No events loaded for this area yet.")}</p>}
-      </section>
-
-      {!shared && owner && (
-      <section className="panel no-print" id="documentos">
-          <div className="panel-head"><span className="n">04</span><h2>{t("Lector de documentos", "Document reader")}</h2></div>
-          <p className="lead">{t("Pega las actas, la ITE, la nota simple, el recibo del IBI o el certificado energético: extraemos los datos y los cruzamos con Catastro.", "Paste the meeting minutes, building inspection, registry extract, property tax bill or energy certificate: we extract the data and check it against the Cadastre.")}</p>
-          <ActasReader reportId={r.id} signedIn={!!user} />
-          {user && <DocumentReader reportId={r.id} signedIn />}
-        </section>
-      )}
-
-      <section className="panel" id="riesgos">
-        <div className="panel-head"><span className="n">05</span><h2>{t("Terreno", "Ground")}</h2></div>
-        <p className="lead">{t("Riesgos físicos sobre la parcela exacta.", "Physical hazards on the exact plot.")}</p>
-        <CheckList checks={s.riesgos} lang={lang} />
-      </section>
-
-      <section className="panel" id="entorno">
-        <div className="panel-head"><span className="n">06</span><h2>{t("Entorno y vida diaria", "Surroundings and daily life")}</h2></div>
-        <p className="lead">{t("Ruido medido, aire, seguridad y lo que tienes cerca.", "Measured noise, air, safety and what you have nearby.")}</p>
-        <CheckList checks={s.entorno ?? []} lang={lang} />
-        {!!s.cerca?.length && (
-          <>
-            <h3 style={{ marginTop: 22 }}>{t("A menos de 800 m", "Within 800 m")}</h3>
-            <ul className="near">{s.cerca.map((n) => <li key={n.kind}><b>{n.label} · {n.distanceM} m</b>{n.name}</li>)}</ul>
-            <p className="muted t-13">{t("Distancias en línea recta. Datos © colaboradores de OpenStreetMap (ODbL), Bicing y TMB.", "Straight-line distances. Data © OpenStreetMap contributors (ODbL), Bicing and TMB.")}</p>
-          </>
-        )}
-      </section>
-
-      <section className="panel" id="mercado">
-        <div className="panel-head"><span className="n">07</span><h2>{t("Precio y mercado", "Price and market")}</h2></div>
-        <p className="lead">{t("Datos oficiales, no precios de portales.", "Official data, not portal prices.")}</p>
-        {s.mercado.length ? (
-          <div className="metrics">{s.mercado.map((m) => <div key={m.label} className="card metric"><span>{m.label}</span><b>{m.value}</b>{m.note && <span>{m.note}</span>}<span className="scope">{m.source}</span></div>)}</div>
-        ) : <p className="muted">{t("Sin datos de mercado ahora mismo.", "No market data right now.")}</p>}
-      </section>
-
-      {!!s.historia?.length && (
-        <section className="panel" id="historia">
-          <div className="panel-head"><span className="n">08</span><h2>{t("La manzana a lo largo del tiempo", "The block over time")}</h2></div>
-          <p className="lead">{t("Fotografía aérea del ICGC centrada en la parcela.", "ICGC aerial photography centred on the plot.")}</p>
-          <div className="ortho">{s.historia.map((h) => (
-            <figure key={h.year}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={h.url} alt={t(`Vista aérea de la manzana en ${h.year}`, `Aerial view of the block in ${h.year}`)} loading="lazy" />
-              <figcaption>{h.year}</figcaption>
-            </figure>
-          ))}</div>
-          <p className="muted t-13">{t("Ortofotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).", "Orthophotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).")}</p>
-        </section>
-      )}
-
-      {!!s.consultas?.length && (
-        <section className="panel" id="consultas" style={{ paddingBottom: 40 }}>
-          <div className="panel-head"><span className="n">09</span><h2>{t("Consultas oficiales", "Official lookups")}</h2></div>
-          <p className="lead">{t("Lo que no tiene acceso abierto se consulta en origen. Te dejamos el enlace directo.", "What isn't openly available is checked at source. Here is the direct link.")}</p>
-          <ul className="links">{s.consultas.map((l) => <li key={l.url}><a href={l.url} target="_blank" rel="noopener noreferrer">{l.label}</a><span>{l.note}</span></li>)}</ul>
-          {!!s.fuentes?.length && (
-            <>
-              <h3 style={{ marginTop: 22 }}>{t(`Fuentes consultadas para este informe (${ok} de ${s.fuentes.length} respondieron)`, `Sources checked for this report (${ok} of ${s.fuentes.length} responded)`)}</h3>
-              <div className="srcs">{s.fuentes.map((f) => <span key={f.source} className={`chip ${f.ok ? "ok" : "warn"}`}><i />{f.source}</span>)}</div>
-            </>
-          )}
-        </section>
-      )}
-      {after}
     </div>
   );
+}
+
+function Chevron() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>;
 }

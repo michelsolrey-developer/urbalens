@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { ReportView } from "@/components/ReportView";
+import { ReportView, ToneMark } from "@/components/ReportView";
+import { visitVerdict } from "@/lib/report/questions";
 import { ReportAssistant, ReportTools, UnlockButton } from "@/components/ReportExtras";
 import { getAccountType, PARTICULAR_ONLY, reportsLeft } from "@/lib/accounts";
 import { FREE_REPORTS, REPORT_CHAT_LIMIT } from "@/lib/accounts-core";
 import { PARTICULAR_STARTERS, type ChatMessage } from "@/lib/agency/assistant-core";
-import type { ReportInput, ReportSummary } from "@/lib/report/types";
+import type { ReportInput, ReportSections } from "@/lib/report/types";
 import { after } from "next/server";
 import { getLang } from "@/i18n/server";
 import { locale, makeT, type Lang } from "@/i18n/core";
@@ -70,42 +71,40 @@ function TranslatingNotice() {
 }
 
 /** Vista previa: dirección, semáforo y titulares de los puntos rojos. El resto, con la cuenta gratuita. */
-async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; summary: unknown; created_at: string; user_id: string | null; properties: unknown }; userId: string | null; lang: Lang }) {
+async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; summary: unknown; sections: unknown; created_at: string; user_id: string | null; properties: unknown }; userId: string | null; lang: Lang }) {
   const t = makeT(lang);
   const p = (Array.isArray(r.properties) ? r.properties[0] : r.properties) as { ref_catastral: string; address: string | null } | null;
-  const sum = r.summary as ReportSummary;
   const input = r.input as ReportInput;
-  const reds = sum.issues.filter((i) => i.level === "red").slice(0, 5);
+  const visit = visitVerdict(r.sections as ReportSections, lang);
+  const WORD = { bien: t("A favor", "In favour"), atencion: t("Atención", "Watch out"), problema: t("Problema", "Problem"), sin_datos: t("Sin datos", "No data") } as const;
+  const TONE = { red: "problema", amber: "atencion", green: "bien", unknown: "sin_datos" } as const;
   const type = userId ? await getAccountType(userId) : null;
   const left = userId && type !== "agencia" ? await reportsLeft(userId) : 0;
   const foreign = !!userId && !!r.user_id && r.user_id !== userId;
 
   return (
-    <div className="wrap">
-      <div className="rep-head">
-        <div>
-          <div className="eyebrow">{t("Vista previa · datos consultados el", "Preview · data checked on")} {new Date(r.created_at).toLocaleDateString(locale(lang))}</div>
+    <div className="rp">
+      <header className="rp-head">
+        <div className="wrap rp-head-in">
           <h1>{p?.address ?? input.query}</h1>
-          <div className="muted">{t("Ref. catastral", "Cadastral ref.")} <span style={{ fontFamily: "var(--f-mono)", fontSize: 13 }}>{p?.ref_catastral}</span></div>
+          <p className="rp-date">{t("Vista previa · datos consultados el", "Preview · data checked on")} {new Date(r.created_at).toLocaleDateString(locale(lang))} · {t("Ref. catastral", "Cadastral ref.")} {p?.ref_catastral}</p>
         </div>
-      </div>
-      <div className="card verdict">
-        <div className="lights">
-          <div className="light r"><b className="num">{sum.red}</b><span>{t("Rojas", "Red")}</span></div>
-          <div className="light a"><b className="num">{sum.amber}</b><span>{t("Ámbar", "Amber")}</span></div>
-          <div className="light g"><b className="num">{sum.green}</b><span>{t("Verdes", "Green")}</span></div>
-        </div>
-        <div>
-          <div className="eyebrow" style={{ marginBottom: 8 }}>{reds.length ? t("Lo más importante", "The most important points") : t("Sin alertas rojas", "No red alerts")}</div>
-          {reds.length ? <ul className="issues">{reds.map((i, k) => <li key={k}><span className="dot red" /><span>{i.text}</span></li>)}</ul>
-            : <p className="muted" style={{ margin: 0 }}>{t("Ninguna comprobación ha salido en rojo. El detalle de las ámbar y verdes está en el informe completo.", "No check came out red. The details of the amber and green ones are in the full report.")}</p>}
-        </div>
-      </div>
+      </header>
+      <div className="wrap rp-body">
+        <div className="rp-col">
+      <section className="rp-q" id="visito">
+        <h2>{t("¿Lo visito?", "Should I view it?")}</h2>
+        <p className="rp-a">{visit.answer}</p>
+        {!!visit.findings.length && (
+          <ul className="rp-fs">{visit.findings.map((c) => (
+            <li key={c.id} className={`rp-f ${TONE[c.level]}`}><span className="rp-mk"><ToneMark tone={TONE[c.level]} /></span><div><p><b>{WORD[TONE[c.level]]}.</b> <span className="rp-ft">{c.title}</span></p><small>{c.source}</small></div></li>
+          ))}</ul>
+        )}
+      </section>
 
       <section className="card rep-lock">
         <div>
-          <div className="eyebrow">{t("Informe completo", "Full report")}</div>
-          <h2>{t("Ve el edificio, el coste a 10 años, los riesgos, el entorno y el mercado, con la fuente de cada dato.", "See the building, the 10-year cost, the risks, the surroundings and the market, with the source of every figure.")}</h2>
+          <h2>{t("El informe completo responde a las seis preguntas: si merece la visita, si es buen precio, cuánto te costará, qué preguntar, cómo es vivir ahí y qué revisar antes de firmar.", "The full report answers six questions: whether it's worth viewing, whether it's a good price, what it will cost you, what to ask, what it's like to live there and what to check before signing.")}</h2>
           <p className="muted">{t("También podrás descargarlo en PDF, compartirlo y preguntar al asistente de IA sobre este piso.", "You can also download it as a PDF, share it and ask the AI assistant about this flat.")}</p>
         </div>
         <div className="rep-lock-cta">
@@ -128,6 +127,8 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
           )}
         </div>
       </section>
+        </div>
+      </div>
     </div>
   );
 }

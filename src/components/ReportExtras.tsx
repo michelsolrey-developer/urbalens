@@ -16,7 +16,7 @@ export function ReportTools() {
   }
   return (
     <div className="rep-tools no-print">
-      <button type="button" className="btn ghost" onClick={() => window.print()}>{t("Descargar PDF", "Download PDF")}</button>
+      <button type="button" className="btn ghost" onClick={() => { document.querySelectorAll("details").forEach((d) => { d.open = true; }); window.print(); }}>{t("Descargar PDF", "Download PDF")}</button>
       <button type="button" className="btn ghost" onClick={copy}>{copied ? t("Enlace copiado", "Link copied") : t("Copiar enlace para compartir", "Copy link to share")}</button>
     </div>
   );
