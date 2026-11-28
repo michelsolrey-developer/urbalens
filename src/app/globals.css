@@ -10,7 +10,7 @@
   --c1: #0F5B57; --c2: #6E8F3A; --c3: #C08A2E; --c4: #5B6F9E; --c5: #A3523F;
   --info: #3D5A99; --info-soft: #E6ECF8; --side: #F7F7F6; --app-bg: #FFFFFF;
   --f-display: var(--font-display), "Iowan Old Style", Georgia, serif;
-  --f-body: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-body: var(--font-body), system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
   /* Texto largo con serifa (contratos): fuentes del sistema, iguales en todos los equipos. */
   --f-serif: Georgia, "Times New Roman", serif;
