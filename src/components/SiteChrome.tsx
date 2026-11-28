@@ -5,7 +5,9 @@ import { usePath, useT } from "@/i18n/client";
 import { LangSwitch } from "./LangSwitch";
 
 /** Páginas con portada a pantalla completa: la cabecera va transparente encima. */
-const COVER = new Set(["/", "/agencias"]);
+const COVER = new Set(["/agencias"]);
+/** Páginas a todo el ancho (cabecera y pie alineados con su contenido). */
+const WIDE = new Set(["/", "/agencias"]);
 
 /** Las dos webs: agencias (B2B) en /agencias y el alta; todo lo demás es para particulares. */
 const B2B = ["/agencias", "/panel/alta", "/panel/unirse"];
@@ -36,7 +38,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       <header className={`bar${scrolled ? " scrolled" : ""}${COVER.has(path) ? " on-cover" : ""}${COVER.has(path) && !scrolled && !open ? " over" : ""}`}>
         {/* Las dos webs de Urbalens: para quien busca piso y para inmobiliarias. */}
         <div className="aud">
-          <div className={`wrap${COVER.has(path) ? " wide" : ""}`}>
+          <div className={`wrap${WIDE.has(path) ? " wide" : ""}`}>
             <nav aria-label={t("Elige tu perfil", "Choose your profile")} className="aud-seg">
               <Link href="/" aria-current={!b2b ? "page" : undefined}>{t("Particulares", "Individuals")}</Link>
               <Link href="/agencias" aria-current={b2b ? "page" : undefined}>{t("Agencias", "Agencies")}</Link>
@@ -44,7 +46,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
             <Suspense><LangSwitch className="aud-lang" /></Suspense>
           </div>
         </div>
-        <div className={`wrap${COVER.has(path) ? " wide" : ""}`}>
+        <div className={`wrap${WIDE.has(path) ? " wide" : ""}`}>
           <Link className="mark" href={b2b ? "/agencias" : "/"} aria-label={b2b ? t("Urbalens para agencias, ir a su portada", "Urbalens for agencies, go to its home page") : t("Urbalens, ir a la página principal", "Urbalens, go to the home page")}>Urbalens<span>.</span>{b2b && <em>{t("para agencias", "for agencies")}</em>}</Link>
           <button type="button" className="menu-btn" aria-expanded={open} aria-controls="nav-main" onClick={() => setOpen((v) => !v)}>
             <span className="sr">{t("Menú", "Menu")}</span><i /><i />
@@ -58,7 +60,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       </header>
       <main>{children}</main>
       <footer className="site">
-        <div className={`wrap foot${COVER.has(path) ? " wide" : ""}`}>
+        <div className={`wrap foot${WIDE.has(path) ? " wide" : ""}`}>
           <div className="foot-brand">
             <Link className="mark" href="/">Urbalens<span>.</span></Link>
             <p>{t("Información pública oficial sobre pisos, edificios y barrios, con la fuente de cada dato: completa en Barcelona y con las fuentes estatales en el resto de España. Es información, no asesoramiento jurídico.", "Official public information on flats, buildings and neighbourhoods, with the source of every figure: complete in Barcelona and with national sources across the rest of Spain. It is information, not legal advice.")}</p>
@@ -67,7 +69,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
           <div><b>{t("Agencias", "Agencies")}</b><Link href="/agencias">{t("Plataforma", "Platform")}</Link><Link href="/panel/alta">{t("Crear cuenta", "Create an account")}</Link><Link href="/panel/ajustes/marca#api">{t("API para el CRM", "CRM API")}</Link></div>
           <div><b>{t("Transparencia", "Transparency")}</b><Link href="/fuentes">{t("Fuentes de datos", "Data sources")}</Link><Link href="/#preguntas">{t("Preguntas de particulares", "FAQ for individuals")}</Link><Link href="/agencias#preguntas">{t("Preguntas de agencias", "FAQ for agencies")}</Link><Link href="/privacidad">{t("Privacidad", "Privacy")}</Link><Link href="/encargo-tratamiento">{t("Encargo de tratamiento", "Data processing agreement")}</Link></div>
         </div>
-        <div className={`wrap foot-legal${COVER.has(path) ? " wide" : ""}`}>© {new Date().getFullYear()} Urbalens · Barcelona · {t("Datos con licencia abierta de sus organismos (CC BY 4.0, ODbL y equivalentes).", "Data under the open licences of their publishers (CC BY 4.0, ODbL and equivalent).")}</div>
+        <div className={`wrap foot-legal${WIDE.has(path) ? " wide" : ""}`}>© {new Date().getFullYear()} Urbalens · Barcelona · {t("Datos con licencia abierta de sus organismos (CC BY 4.0, ODbL y equivalentes).", "Data under the open licences of their publishers (CC BY 4.0, ODbL and equivalent).")}</div>
       </footer>
     </>
   );

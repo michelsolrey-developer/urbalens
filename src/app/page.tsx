@@ -1,203 +1,164 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "@/i18n/Link";
 import { SearchForm } from "@/components/SearchForm";
-import { CountUp, RevealObserver, StickySteps } from "@/components/landing/Motion";
-import { DecideMockup, HeroMockup, SearchMockup, SourcesMockup } from "@/components/landing/Mockups";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { getLang, getT } from "@/i18n/server";
 import type { T } from "@/i18n/core";
 
 export async function generateMetadata(): Promise<Metadata> {
   const en = (await getLang()) === "en";
   return {
-    title: en ? "For individuals · know where you will live" : "Para particulares · conoce dónde vas a vivir",
+    title: en ? "The report on a flat before you view it" : "El informe de un piso antes de visitarlo",
     description: en
-      ? "Public information on Barcelona neighbourhoods, buildings and flats, organised and explained. Find your ideal place and know the flat before you sign."
-      : "Información pública de barrios, edificios y pisos de Barcelona, ordenada y explicada. Encuentra tu lugar ideal y conoce el piso antes de firmar.",
+      ? "Enter the address of the flat you like. In a minute you know whether it's worth viewing, what it will cost you each month and what to ask, with official data and the source of each figure."
+      : "Escribe la dirección del piso que te interesa. En un minuto sabes si merece la visita, cuánto te costará al mes y qué preguntar, con datos oficiales y la fuente de cada uno.",
     alternates: { canonical: en ? "/en" : "/", languages: { es: "/", en: "/en" } },
   };
 }
 
+type Lv = "bien" | "atencion";
+
+/** Estado con icono dibujado y palabra: nunca solo con color. */
+function Mark({ lv }: { lv: Lv }) {
+  const p = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  return lv === "bien"
+    ? <svg {...p}><circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.6 2.6L16 9.6" /></svg>
+    : <svg {...p}><path d="M12 4 21 19.5H3z" /><path d="M12 10v4M12 17h.01" /></svg>;
+}
+
 const content = (t: T) => ({
-  SOURCES: [
-    [t("Catastro", "Cadastre"), t("edificio y superficie", "building and floor area")], ["Open Data BCN", t("pisos turísticos y locales", "tourist flats and shops")], ["ICAEN", t("certificados energéticos", "energy certificates")],
-    ["AMB", t("planeamiento urbanístico", "urban planning")], ["ICGC", t("riesgos y fotos aéreas", "hazards and aerial photos")], ["MITECO", t("zonas inundables", "flood zones")],
-    ["Generalitat", t("zona tensionada", "rent-controlled areas")], ["Incasòl", t("fianzas de alquiler", "rental deposits")], ["Mossos d'Esquadra", t("seguridad", "safety")],
-    ["XVPCA", t("calidad del aire", "air quality")], ["Red Eléctrica", t("precio de la luz", "electricity prices")], ["BOE · DOGC", t("boletines", "official gazettes")],
-    ["PLACSP", t("obras licitadas", "public works tenders")], [t("Mapa de ruido", "Noise map"), t("ruido por calle", "noise by street")], ["Bicing · TMB", t("transporte", "transport")], ["OpenStreetMap", t("servicios cerca", "nearby services")],
-  ],
-  CHECKS: [
-    ["🏨", t("Pisos turísticos", "Tourist flats"), t("Cuántos hay en el edificio y si el tuyo tiene licencia.", "How many there are in the building and whether yours has a licence.")],
-    ["🍸", t("Lo que hay debajo", "What's downstairs"), t("Bares, ocio nocturno o locales vacíos en la planta baja.", "Bars, nightlife or empty shops on the ground floor.")],
-    ["🏗️", t("Inspección técnica", "Building inspection"), t("Si el edificio debe pasar la ITE y cuándo.", "Whether the building needs its technical inspection (ITE), and when.")],
-    ["⚡", t("Certificado energético", "Energy certificate"), t("La letra de tu piso y la del resto del edificio.", "Your flat's rating and the rest of the building's.")],
-    ["📐", t("Metros reales", "Real floor area"), t("Lo que dice el anuncio frente a lo que dice Catastro.", "What the listing says versus what the Cadastre says.")],
-    ["🗺️", t("Urbanismo", "Zoning"), t("Calificación de la parcela y planes que la afectan.", "The plot's zoning and the plans that affect it.")],
-    ["🔊", t("Ruido y aire", "Noise and air"), t("Decibelios en tu calle y NO₂ de la estación más cercana.", "Decibels on your street and NO₂ from the nearest station.")],
-    ["🚧", t("Obras alrededor", "Works nearby"), t("Licitaciones, obras municipales y boletines oficiales.", "Tenders, municipal works and official gazettes.")],
-    ["💶", t("Coste a 10 años", "10-year cost"), t("ITP, IBI, comunidad, energía y derramas en un número.", "Transfer tax, property tax, service charges, energy and levies in one figure.")],
-    ["📄", t("Actas y documentos", "Minutes and documents"), t("La IA lee actas, ITE, nota simple y certificados.", "The AI reads meeting minutes, inspections, registry extracts and certificates.")],
-    ["🛰️", t("La manzana desde 1945", "The block since 1945"), t("Fotos aéreas del ICGC de 1945 a hoy.", "ICGC aerial photos from 1945 to today.")],
-    ["⚖️", t("Alquiler legal", "Legal rent"), t("Límite de renta en zona tensionada, también de temporada.", "Rent cap in rent-controlled areas, including seasonal lets.")],
-  ],
+  LV: { bien: t("A favor", "In favour"), atencion: t("Atención", "Watch out") } as Record<Lv, string>,
+  FINDINGS: [
+    ["atencion", t("3 pisos turísticos con licencia en la escalera.", "3 licensed tourist flats on the staircase."), "Registre de Turisme de Catalunya"],
+    ["atencion", t("No consta que el edificio haya pasado la ITE.", "No record of the building passing its technical inspection (ITE)."), "Ajuntament de Barcelona"],
+    ["bien", t("La renta está un 4 % por debajo del índice.", "The rent is 4% below the reference index."), "Agència de l’Habitatge de Catalunya"],
+  ] as [Lv, string, string][],
+  QS: [
+    [t("¿Lo visito?", "Should I view it?"), t("Lo que puede hacer que lo descartes, antes de perder una tarde.", "What could make you rule it out, before you lose an afternoon."), "atencion", t("Sí, con dos dudas", "Yes, with two doubts")],
+    [t("¿Es buen precio?", "Is it a good price?"), t("Comparado con la zona y con el límite legal en zona tensionada.", "Compared with the area and with the legal cap in rent-controlled areas."), "bien", t("4 % bajo el índice", "4% below the index")],
+    [t("¿Cuánto me costará?", "What will it cost me?"), t("Al mes y para entrar: renta o hipoteca, suministros, fianza e impuestos.", "Monthly and up front: rent or mortgage, utilities, deposit and taxes."), "bien", t("1.465 € al mes", "€1,465 a month")],
+    [t("¿Qué pregunto en la visita?", "What do I ask at the viewing?"), t("Lo que no sale en el anuncio, en una lista para llevar.", "What the listing doesn't say, in a list to take with you."), "atencion", t("4 preguntas", "4 questions")],
+    [t("¿Cómo es vivir aquí?", "What's it like to live here?"), t("Ruido, transporte, colegios y comercio, calle por calle.", "Noise, transport, schools and shops, street by street."), "atencion", t("Céntrico, algo ruidoso", "Central, a bit noisy")],
+    [t("¿Qué reviso antes de firmar?", "What do I check before signing?"), t("Nota simple, cédula, certificado energético y el contrato.", "Land registry extract, habitability certificate, energy certificate and the contract."), "atencion", t("3 documentos", "3 documents")],
+  ] as [string, string, Lv, string][],
+  DATA: [
+    [t("Superficie construida", "Built floor area"), "75 m²", "Catastro"],
+    [t("Año de construcción", "Year built"), "1932", "Catastro"],
+    [t("Pisos turísticos en la escalera", "Tourist flats on the staircase"), t("3 de 9", "3 of 9"), "Registre de Turisme de Catalunya"],
+    [t("Inspección técnica (ITE)", "Technical inspection (ITE)"), t("No consta", "No record"), "Ajuntament de Barcelona"],
+    [t("Certificado energético", "Energy certificate"), t("Letra E", "Rating E"), "ICAEN"],
+    [t("Índice de referencia del alquiler", "Rent reference index"), "1.402 €", "Agència de l’Habitatge"],
+    [t("Ruido en la fachada", "Noise at the façade"), "63 dB", t("Mapa estratégico de ruido", "Strategic noise map")],
+    [t("Zona inundable", "Flood zone"), "No", "SNCZI · MITECO"],
+  ] as [string, string, string][],
   FAQ: [
-    [t("¿De dónde salen los datos?", "Where does the data come from?"), t("Solo de fuentes públicas oficiales: Catastro, Ajuntament de Barcelona, Generalitat, AMB, ICGC, MITECO, Mossos d'Esquadra, Red Eléctrica y otras. Cada dato del informe indica su fuente y puedes ver el estado de todas en la página de fuentes.", "Only from official public sources: the Cadastre, Barcelona City Council, the Generalitat, AMB, ICGC, MITECO, Mossos d'Esquadra, Red Eléctrica and others. Every figure in the report shows its source, and you can check the status of all of them on the sources page.")],
+    [t("¿De dónde salen los datos?", "Where does the data come from?"), t("Solo de fuentes públicas oficiales: Catastro, ayuntamientos, comunidades autónomas, SNCZI, registros de pisos turísticos y de certificados energéticos, y otras. Cada dato del informe indica su fuente y puedes ver el estado de todas en la página de fuentes.", "Only from official public sources: the Cadastre, city councils, regional governments, SNCZI, tourist-flat and energy-certificate registers, and others. Every figure in the report shows its source, and you can check the status of all of them on the sources page.")],
+    [t("¿Funciona fuera de Barcelona?", "Does it work outside Barcelona?"), t("Sí, con distinta profundidad. En Barcelona ciudad hemos conectado todas las fuentes municipales y autonómicas. En el resto de España el informe usa las fuentes estatales (Catastro, zonas inundables, riesgo sísmico y más) y te dice qué no hemos podido comprobar.", "Yes, with different depth. In the city of Barcelona we have connected every municipal and regional source. Elsewhere in Spain the report uses national sources (Cadastre, flood zones, seismic risk and more) and tells you what we couldn't check.")],
     [t("¿Sustituye a un abogado o a un tasador?", "Does it replace a lawyer or a valuer?"), t("No. Urbalens ordena y explica información pública para que decidas mejor y sepas qué preguntar. No es asesoramiento jurídico ni una tasación oficial.", "No. Urbalens organises and explains public information so you can decide better and know what to ask. It is not legal advice or an official valuation.")],
     [t("¿Qué pasa con los documentos que subo?", "What happens to the documents I upload?"), t("La IA extrae fechas, importes y datos clave, y los cruza con Catastro. No guardamos nombres, DNI ni datos de contacto de las personas que aparecen en ellos.", "The AI extracts dates, amounts and key details and checks them against the Cadastre. We do not store the names, ID numbers or contact details of the people who appear in them.")],
-    [t("¿Funciona fuera de Barcelona?", "Does it work outside Barcelona?"), t("Por ahora solo en Barcelona ciudad, donde hemos conectado todas las fuentes municipales. Iremos sumando ciudades.", "For now only in the city of Barcelona, where we have connected all the municipal sources. More cities will follow.")],
-    [t("Soy inmobiliaria, ¿cómo lo uso?", "I'm an agency. How do I use it?"), t("Con la plataforma para agencias: importas tu cartera desde el CRM, mantienes el expediente de cada inmueble con alertas de caducidad y compartes informes con tu marca.", "With the agency platform: import your portfolio from your CRM, keep every property's file up to date with expiry alerts and share reports with your branding.")],
   ],
 });
 
-async function stats() {
-  try {
-    const db = createAdminClient();
-    const c = async (t: string) => (await db.from(t).select("*", { count: "exact", head: true })).count ?? 0;
-    const [huts, locals, pois, noise, ok] = await Promise.all([
-      c("tourist_flats"), c("ground_floor_premises"), c("pois"), c("noise_segments"),
-      db.from("source_status").select("source", { count: "exact", head: true }).eq("ok", true).then((r) => r.count ?? 0),
-    ]);
-    return { huts, locals, pois, noise, sources: ok + 14 };
-  } catch {
-    return null;
-  }
-}
-
-const dl = (x: string) => ({ "--d": x }) as React.CSSProperties;
-
-export default async function ParticularesPage() {
-  const [s, t] = await Promise.all([stats(), getT()]);
-  const { SOURCES, CHECKS, FAQ } = content(t);
-  const perMonth = <span className="muted" style={{ fontSize: 14, fontFamily: "var(--f-body)" }}> {t("/mes", "/month")}</span>;
+export default async function Home() {
+  const t = await getT();
+  const { LV, FINDINGS, QS, DATA, FAQ } = content(t);
   return (
-    <>
-      <RevealObserver />
-      {/* Portada: foto a pantalla completa, titular y una sola acción */}
-      <section className="lp-cover" aria-labelledby="lp-cover-h">
-        <Image src="/landing/casa.jpg" alt="" fill priority sizes="100vw" className="lp-cover-img" />
-        <div className="lp-cover-shade" aria-hidden="true" />
-        <div className="wrap wide lp-cover-in">
-          <h1 id="lp-cover-h" className="lp-cover-h"><span>{t("Conoce dónde vas a vivir.", "Know where you'll live.")}</span><span>{t("Encuentra tu lugar ideal.", "Find your ideal place.")}</span></h1>
-          <div className="lp-cover-side">
-            <p>{t("Escribe una dirección de Barcelona y cruzamos más de 20 fuentes oficiales: el edificio, el barrio y lo que va a cambiar alrededor. Con la fuente de cada dato.", "Enter a Barcelona address and we cross-check more than 20 official sources: the building, the neighbourhood and what is going to change around it. With the source of every figure.")}</p>
-            <div className="lp-cover-cta">
-              <Link href="#informe" className="lp-cta">{t("Crear informe gratis", "Get a free report")} <span aria-hidden="true">→</span></Link>
-              <Link href="/agencias" className="lp-cta-ghost">{t("Para agencias", "For agencies")}</Link>
-            </div>
-            <span className="lp-cover-badge"><i aria-hidden="true" />{t("Datos públicos oficiales · Barcelona", "Official public data · Barcelona")}</span>
+    <div className="hm">
+      {/* Primera pantalla: qué es, la única acción y un trozo del informe real. */}
+      <section className="hm-hero" id="informe" data-enter>
+        <div className="wrap wide hm-split">
+          <div className="hm-copy">
+            <h1>{t("El informe de un piso antes de visitarlo.", "The report on a flat before you view it.")}</h1>
+            <p className="hm-lead">{t("Escribe la dirección del piso que te interesa. En un minuto sabes si merece la visita, cuánto te costará al mes y qué preguntar, con datos de registros oficiales y la fuente de cada uno.", "Enter the address of the flat you like. In a minute you know whether it's worth viewing, what it will cost you each month and what to ask, with data from official registers and the source of each figure.")}</p>
+            <div className="hm-search"><SearchForm /></div>
+            <p className="hm-note">{t("Vista previa gratis, sin registrarte. Informe completo: 9,99 €. Más de 20 fuentes en Barcelona; en el resto de España, las estatales.", "Free preview, no sign-up. Full report: €9.99. More than 20 sources in Barcelona; national sources across the rest of Spain.")}</p>
+          </div>
+          <div className="hm-demo" role="img" aria-label={t("Informe de ejemplo: sí, merece la visita, con dos avisos y un punto a favor, cada uno con su fuente", "Sample report: yes, worth viewing, with two warnings and one point in favour, each with its source")}>
+            <div className="hm-demo-h"><b>Carrer de Verdi, Gràcia</b><span>{t("Informe de ejemplo · alquiler, 1.350 € al mes", "Sample report · rent, €1,350 a month")}</span></div>
+            <p className="hm-qh">{t("¿Lo visito?", "Should I view it?")}</p>
+            <p className="hm-a">{t("Sí. Merece la visita, pero aclara dos cosas antes de decidir.", "Yes. It's worth viewing, but clear up two things before you decide.")}</p>
+            <ul className="hm-fs">
+              {FINDINGS.map(([lv, text, src]) => (
+                <li key={text} className={lv}><span className="hm-mk"><Mark lv={lv} /></span><div><p><b>{LV[lv]}.</b> {text}</p><small>{src}</small></div></li>
+              ))}
+            </ul>
           </div>
         </div>
-        <a href="#informe" className="lp-cover-down" aria-label={t("Ir al buscador", "Go to the search box")}><span aria-hidden="true" /></a>
       </section>
 
-      <div className="wrap wide">
-        {/* Buscador */}
-        <section className="lp-hero" id="informe">
+      <section className="hm-sec" aria-labelledby="h-preg">
+        <div className="wrap wide hm-split">
           <div>
-            <span className="lp-pill" data-reveal><b>Barcelona</b>{t("Datos públicos oficiales, explicados", "Official public data, explained")}</span>
-            <h2 className="lp-hero-h" data-reveal style={dl(".08s")}>{t("Empieza por una dirección.", "Start with an address.")} <em>{t("Te lo contamos todo.", "We'll tell you everything.")}</em></h2>
-            <p className="sub" data-reveal style={dl(".16s")}>{t("Escribe la calle y el número (y la planta y la puerta si las sabes). Te enseñamos el edificio, el barrio, lo que va a cambiar alrededor y lo que te costará vivir ahí.", "Type the street and number (and the floor and door if you know them). We show you the building, the neighbourhood, what is going to change around it and what it will cost you to live there.")}</p>
-            <div data-reveal style={dl(".24s")}><SearchForm /></div>
-            <div className="lp-trust" data-reveal style={dl(".3s")}><span>{t("Vista previa sin registro", "Preview without signing up")}</span><span>{t("Fuente en cada dato", "A source for every figure")}</span><span>{t("Listo en segundos", "Ready in seconds")}</span></div>
+            <h2 id="h-preg">{t("Las seis preguntas del informe", "The report's six questions")}</h2>
+            <p className="hm-sub">{t("No es una lista de datos: cada pregunta tiene su respuesta en una frase y, debajo, la fuente oficial. Así responde el informe de ejemplo:", "It isn't a list of data: each question gets a one-sentence answer with the official source underneath. This is how the sample report answers:")}</p>
           </div>
-          <div className="lp-hero-art" data-reveal style={dl(".2s")}><HeroMockup /></div>
-        </section>
-      </div>
-
-      {/* Fuentes en movimiento */}
-      <div className="lp-marquee" aria-label={t("Fuentes oficiales conectadas", "Connected official sources")}>
-        <div className="track">
-          {[...SOURCES, ...SOURCES].map(([a, b], i) => <span key={i} aria-hidden={i >= SOURCES.length}><b>{a}</b> · {b}</span>)}
+          <ol className="hm-qs">
+            {QS.map(([q, d, lv, a]) => (
+              <li key={q}>
+                <b>{q}</b>
+                <span className={`hm-ans ${lv}`}><Mark lv={lv} /><span className="sr">{LV[lv]}: </span>{a}</span>
+                <span className="hm-d">{d}</span>
+              </li>
+            ))}
+          </ol>
         </div>
-      </div>
+      </section>
 
-      <div className="wrap wide">
-        {/* Cómo funciona */}
-        <section className="lp-sec" id="como-funciona">
-          <div className="lp-sec-head" data-reveal>
-            <div className="eyebrow">{t("Cómo funciona", "How it works")}</div>
-            <h2>{t("De una dirección a una", "From an address to an")} <em>{t("decisión informada.", "informed decision.")}</em></h2>
+      <section className="hm-sec" aria-labelledby="h-fuentes">
+        <div className="wrap wide hm-split">
+          <div>
+            <h2 id="h-fuentes">{t("Los registros oficiales detrás de cada respuesta", "The official registers behind every answer")}</h2>
+            <p className="hm-sub">{t("Los portales muestran lo que dice el anunciante. Urbalens lo contrasta con Catastro, el ayuntamiento, la comunidad autónoma y los registros estatales.", "Property portals show what the advertiser says. Urbalens checks it against the Cadastre, the city council, the regional government and national registers.")}</p>
+            <ul className="hm-src">
+              <li><b>{t("Catastro y Registro", "Cadastre and Land Registry")}</b><span>{t("Metros reales, año del edificio, uso y la nota simple si la pides.", "Real floor area, year built, use and the registry extract if you order it.")}</span></li>
+              <li><b>{t("Ayuntamiento y comunidad", "City council and region")}</b><span>{t("Pisos turísticos, ITE, certificado energético y zona tensionada.", "Tourist flats, building inspection, energy certificate and rent control.")}</span></li>
+              <li><b>{t("La calle y el barrio", "The street and the area")}</b><span>{t("Ruido, calidad del aire, transporte y servicios a pie.", "Noise, air quality, transport and services on foot.")}</span></li>
+            </ul>
+            <p className="hm-more"><Link href="/fuentes">{t("Ver todas las fuentes y su estado", "See every source and its status")}</Link></p>
           </div>
-          <StickySteps
-            steps={[
-              { n: "01", title: t("Escribe la dirección", "Enter the address"), text: t("O la referencia catastral. Añade planta, puerta, precio y metros del anuncio si los tienes: así comparamos lo que dicen con lo que consta.", "Or the cadastral reference. Add the floor, door, price and the advertised floor area if you have them, so we can compare what the listing says with what is on record.") },
-              { n: "02", title: t("Cruzamos más de 20 fuentes", "We cross-check 20+ sources"), text: t("Catastro, Ajuntament, Generalitat, AMB, ICGC, MITECO, Mossos, Red Eléctrica… En segundos, y con la fuente de cada dato.", "Cadastre, City Council, Generalitat, AMB, ICGC, MITECO, Mossos, Red Eléctrica… In seconds, with the source of every figure.") },
-              { n: "03", title: t("Decide con todo delante", "Decide with everything in front of you"), text: t("Un semáforo de lo importante, las preguntas que debes hacer en la visita y el coste real de vivir ahí diez años.", "A traffic light for what matters, the questions to ask at the viewing and the real cost of living there for ten years.") },
-            ]}
-            panels={[<SearchMockup key="a" />, <SourcesMockup key="b" />, <DecideMockup key="c" />]}
-          />
-        </section>
+          <div className="hm-table" role="img" aria-label={t("Tabla de datos del informe de ejemplo, cada uno con su fuente", "Data table from the sample report, each figure with its source")}>
+            <p className="hm-table-h">{t("Todos los datos y sus fuentes · ejemplo", "All the data and its sources · sample")}</p>
+            <table className="hm-data">
+              <tbody>{DATA.map(([k, v, s]) => <tr key={k}><th scope="row">{k}<small>{s}</small></th><td>{v}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </div>
+      </section>
 
-        {/* Qué revisamos */}
-        <section className="lp-sec">
-          <div className="lp-sec-head" data-reveal>
-            <div className="eyebrow">{t("Qué revisamos", "What we check")}</div>
-            <h2>{t("Lo que no se ve", "What you can't see")} <em>{t("en la visita.", "at the viewing.")}</em></h2>
-            <p>{t("Cada comprobación viene con su fuente y, cuando hace falta, con la pregunta concreta que debes hacer al vendedor.", "Every check comes with its source and, where needed, the specific question to ask the seller.")}</p>
+      <section className="hm-sec" id="precios" aria-labelledby="h-precio">
+        <div className="wrap wide hm-split">
+          <div>
+            <h2 id="h-precio">{t("Precios del informe", "Report pricing")}</h2>
+            <p className="hm-sub">{t("La vista previa es gratis. Pagas el informe completo cuando un piso te interesa de verdad, sin permanencia. IVA incluido.", "The preview is free. You pay for the full report when a flat really interests you, no commitment. VAT included.")}</p>
+            <a className="btn acc hm-cta" href="#informe">{t("Ver el informe", "See the report")}</a>
+            <p className="hm-free">{t("Gratis y sin registro:", "Free, no sign-up:")} <Link href="/explorar">{t("encuentra tu zona", "find your area")}</Link> · <Link href="/alquiler">{t("¿es legal mi alquiler?", "is my rent legal?")}</Link></p>
           </div>
-          <div className="lp-chips">
-            {CHECKS.map(([ic, title, d], i) => (
-              <div key={title} className="card lp-chip" data-reveal style={dl(`${(i % 4) * 0.06}s`)}>
-                <span className="ic" aria-hidden="true">{ic}</span><div><b>{title}</b><span>{d}</span></div>
-              </div>
+          <table className="hm-price">
+            <tbody>
+              <tr><th scope="row">{t("Un piso", "One flat")}<small>{t("El informe completo de una dirección", "The full report on one address")}</small></th><td>{t("9,99 €", "€9.99")}</td></tr>
+              <tr><th scope="row">{t("Buscando piso", "Flat hunting")}<small>{t("Hasta 3 pisos al mes", "Up to 3 flats a month")}</small></th><td>{t("19,99 € al mes", "€19.99 a month")}</td></tr>
+              <tr><th scope="row">{t("Búsqueda intensa", "Intensive search")}<small>{t("Pisos ilimitados", "Unlimited flats")}</small></th><td>{t("29,99 € al mes", "€29.99 a month")}</td></tr>
+              <tr><th scope="row">{t("Nota simple del Registro", "Land registry extract")}<small>{t("Se añade a cualquier informe", "Added to any report")}</small></th><td>{t("12,99 €", "€12.99")}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="hm-sec" id="preguntas" aria-labelledby="h-faq">
+        <div className="wrap wide hm-split">
+          <div>
+            <h2 id="h-faq">{t("Preguntas sobre el informe", "Questions about the report")}</h2>
+            <p className="hm-ag">{t("¿Trabajas en una inmobiliaria?", "Work at an estate agency?")} <Link href="/agencias">{t("Ver Urbalens para agencias", "See Urbalens for agencies")}</Link></p>
+          </div>
+          <div className="hm-faq">
+            {FAQ.map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary>
+                <p>{a}</p>
+              </details>
             ))}
           </div>
-        </section>
-
-        {/* Cifras */}
-        {s && (
-          <section className="lp-sec" data-reveal>
-            <div className="lp-stats">
-              <div><b><CountUp value={s.sources} suffix="+" /></b><span>{t("fuentes oficiales conectadas", "official sources connected")}</span></div>
-              <div><b><CountUp value={s.huts} /></b><span>{t("pisos turísticos con licencia cruzados", "licensed tourist flats cross-checked")}</span></div>
-              <div><b><CountUp value={s.locals} /></b><span>{t("locales en planta baja", "ground-floor premises")}</span></div>
-              <div><b><CountUp value={s.pois} /></b><span>{t("escuelas, centros de salud, mercados y estaciones", "schools, health centres, markets and stations")}</span></div>
-              <div><b><CountUp value={s.noise} /></b><span>{t("tramos de calle con ruido medido", "street sections with measured noise")}</span></div>
-            </div>
-          </section>
-        )}
-
-        {/* Productos */}
-        <section className="lp-sec">
-          <div className="lp-sec-head" data-reveal>
-            <div className="eyebrow">{t("De la idea a la firma", "From idea to signing")}</div>
-            <h2>{t("Gratis para explorar.", "Free to explore.")} <em>{t("A fondo antes de firmar.", "In depth before you sign.")}</em></h2>
-          </div>
-          <div className="lp-cards">
-            <Link className="card lp-card" href="/explorar" data-reveal><div className="eyebrow">{t("Gratis", "Free")}</div><h3>{t("Encuentra tu zona", "Find your area")}</h3><p>{t("Dinos qué te importa y tu presupuesto. Te enseñamos qué barrios encajan contigo y por qué.", "Tell us what matters to you and your budget. We show you which neighbourhoods suit you and why.")}</p><span className="go">{t("Explorar barrios →", "Explore neighbourhoods →")}</span></Link>
-            <Link className="card lp-card" href="/alquiler" data-reveal style={dl(".08s")}><div className="eyebrow">{t("Gratis", "Free")}</div><h3>{t("¿Es legal este alquiler?", "Is this rent legal?")}</h3><p>{t("Compara la renta con el límite de zona tensionada antes de firmar, también en contratos de temporada.", "Compare the rent with the rent-control cap before you sign, including seasonal contracts.")}</p><span className="go">{t("Comprobar renta →", "Check the rent →")}</span></Link>
-            <a className="card lp-card" href="#informe" data-reveal style={dl(".16s")}><div className="eyebrow">{t("Antes de comprar", "Before you buy")}</div><h3>{t("Conoce el piso a fondo", "Know the flat inside out")}</h3><p>{t("El edificio, el coste de vivir diez años, lo que va a cambiar alrededor y las actas de la comunidad.", "The building, the cost of living there for ten years, what will change nearby and the residents' association minutes.")}</p><span className="go">{t("Crear informe →", "Get a report →")}</span></a>
-          </div>
-        </section>
-
-        {/* Precios */}
-        <section className="lp-sec" id="precios">
-          <div className="lp-sec-head" data-reveal>
-            <div className="eyebrow">{t("Precios", "Pricing")}</div>
-            <h2>{t("Paga solo por", "Only pay for")} <em>{t("lo que analizas.", "what you analyse.")}</em></h2>
-          </div>
-          <div className="grid3" style={{ paddingTop: 0 }}>
-            <div className="card price" data-reveal><div className="eyebrow">{t("Un piso · pago único", "One flat · one-off payment")}</div><div className="amt">{t("9,99 €", "€9.99")}</div><ul><li>{t("Informe completo con fuente en cada dato", "Full report with a source for every figure")}</li><li>{t("Lector de actas y documentos", "Minutes and document reader")}</li></ul></div>
-            <div className="card price hl" data-reveal style={dl(".08s")}><div className="eyebrow">{t("Mensual", "Monthly")}</div><div className="amt">{t("19,99 €", "€19.99")}{perMonth}</div><ul><li>{t("Hasta 3 pisos al mes", "Up to 3 flats a month")}</li><li>{t("Ideal si alquilas", "Ideal if you're renting")}</li></ul></div>
-            <div className="card price" data-reveal style={dl(".16s")}><div className="eyebrow">Plus</div><div className="amt">{t("29,99 €", "€29.99")}{perMonth}</div><ul><li>{t("Pisos ilimitados", "Unlimited flats")}</li><li>{t("Ideal si compras", "Ideal if you're buying")}</li></ul></div>
-          </div>
-          <p className="muted" data-reveal style={{ fontSize: 14, margin: "12px 0 0" }}>{t("IVA incluido. Nota simple del Registro aparte, 12,99 €.", "VAT included. Land registry extract extra, €12.99.")} <Link href="/precios">{t("Ver todos los planes, también para inmobiliarias →", "See all plans, including for agencies →")}</Link></p>
-        </section>
-
-        {/* Preguntas */}
-        <section className="lp-sec" id="preguntas">
-          <div className="lp-sec-head" data-reveal><div className="eyebrow">{t("Preguntas frecuentes", "FAQ")}</div><h2>{t("Lo que nos", "What people")} <em>{t("preguntan.", "ask us.")}</em></h2></div>
-          <div className="lp-faq">{FAQ.map(([q, a], i) => <details key={q} open={i === 0} data-reveal><summary>{q}</summary><p>{a}</p></details>)}</div>
-        </section>
-
-        {/* Cierre */}
-        <section className="lp-final" data-reveal>
-          <h2>{t("Antes de firmar,", "Before you sign,")} <br />{t("conoce el piso.", "know the flat.")}</h2>
-          <p>{t("Escribe la dirección y en segundos tendrás lo que dicen las fuentes oficiales.", "Enter the address and within seconds you'll have what the official sources say.")}</p>
-          <div className="row"><a className="btn" href="#informe">{t("Crear informe", "Get a report")}</a><Link className="btn ghost" href="/explorar">{t("Explorar barrios", "Explore neighbourhoods")}</Link></div>
-        </section>
-      </div>
-    </>
+        </div>
+      </section>
+    </div>
   );
 }
