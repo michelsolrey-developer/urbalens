@@ -51,7 +51,7 @@ function LoginForm() {
           ? t("Cada email es de un solo tipo de cuenta. Si ya eres agencia con este email, usa otro para tu cuenta personal.", "Each email belongs to a single account type. If you already use this email as an agency, use another one for your personal account.")
           : t("Cada email es de un solo tipo de cuenta. Si ya eres particular con este email, usa otro para la agencia.", "Each email belongs to a single account type. If you already use this email as an individual, use another one for the agency.")}</p>
       </form>
-      <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>{tipo === "agencia" ? t("¿Te han invitado a una agencia? Abre el enlace de la invitación.", "Been invited to an agency? Open the link in the invitation.") : <>{t("¿Eres una inmobiliaria?", "Are you an agency?")} <Link href="/">{t("Conoce la plataforma", "Discover the platform")}</Link>.</>}</p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>{tipo === "agencia" ? t("¿Te han invitado a una agencia? Abre el enlace de la invitación.", "Been invited to an agency? Open the link in the invitation.") : <>{t("¿Eres una inmobiliaria?", "Are you an agency?")} <Link href="/agencias">{t("Conoce la plataforma", "Discover the platform")}</Link>.</>}</p>
     </>
   );
 }

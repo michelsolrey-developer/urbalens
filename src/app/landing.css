@@ -625,3 +625,30 @@ main { overflow-x: clip; }
   .eco-card { flex: 0 0 82%; scroll-snap-align: start; padding: 20px 20px 24px; gap: 20px; }
   .eco-head { align-items: flex-start; flex-direction: column; }
 }
+
+/* ============================== Selector de público: Particulares | Agencias ============================== */
+:root { --band: #111413; --on-band: #ffffff; --band-mark: #8fe0d6; }
+.bar .aud { background: var(--band); color: var(--on-band); font-size: 13px; }
+.bar .aud .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 0; min-height: 36px; flex-wrap: nowrap; }
+.aud-seg { display: flex; gap: 22px; align-self: stretch; }
+.aud-seg a { display: flex; align-items: center; min-height: 36px; color: rgba(255, 255, 255, .72); text-decoration: none; box-shadow: inset 0 -2px 0 transparent; transition: color .15s, box-shadow .15s; }
+.aud-seg a:hover { color: #fff; }
+.aud-seg a[aria-current="page"] { color: #fff; font-weight: 600; box-shadow: inset 0 -2px 0 var(--band-mark); }
+.aud a:focus-visible { outline: 2px solid var(--band-mark); outline-offset: 2px; border-radius: 4px; color: #fff; }
+.bar .aud .lang-switch, .bar.over .aud .lang-switch { border-color: rgba(255, 255, 255, .3); margin-left: 0; }
+.bar .aud .lang-switch a { color: rgba(255, 255, 255, .75) !important; }
+.bar .aud .lang-switch a[aria-current="true"] { background: rgba(255, 255, 255, .16); color: #fff !important; }
+.bar .mark em { font-style: normal; font-family: var(--f-body); font-size: 14px; color: var(--muted); margin-left: 8px; letter-spacing: 0; }
+.bar.over .mark em { color: rgba(255, 255, 255, .8); }
+nav.main .nav-cta.acc { background: var(--accent); color: var(--on-accent); }
+nav.main .nav-cta.acc:hover { background: var(--accent); color: var(--on-accent); }
+.bar.over nav.main .nav-cta.acc { background: #fff; color: #111413; }
+@media (max-width: 560px) { .bar .mark em { display: none; } }
+@media (max-width: 860px) {
+  footer.site .foot a { min-height: 44px; display: flex; align-items: center; }
+  footer.site .foot > div { gap: 0; }
+}
+/* En móvil el texto de la portada ocupa casi toda la foto: sombra más uniforme para que se lea (contraste ≥ 4,5:1). */
+@media (max-width: 760px) {
+  .lp-cover-shade { background: linear-gradient(180deg, rgba(10, 18, 24, .6) 0%, rgba(10, 18, 24, .55) 30%, rgba(10, 18, 24, .7) 60%, rgba(10, 18, 24, .88) 100%); }
+}

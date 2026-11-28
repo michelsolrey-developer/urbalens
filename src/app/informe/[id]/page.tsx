@@ -117,7 +117,7 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
           ) : type === "agencia" ? (
             <p className="muted" style={{ margin: 0 }}>{tr(PARTICULAR_ONLY, lang)} <Link href="/panel">{t("Ir al panel", "Go to the dashboard")}</Link></p>
           ) : foreign ? (
-            <p className="muted" style={{ margin: 0 }}>{t("Este informe lo creó otra persona.", "Someone else created this report.")} <Link href="/particulares#informe">{t("Crea el tuyo", "Create your own")}</Link>.</p>
+            <p className="muted" style={{ margin: 0 }}>{t("Este informe lo creó otra persona.", "Someone else created this report.")} <Link href="/#informe">{t("Crea el tuyo", "Create your own")}</Link>.</p>
           ) : left > 0 ? (
             <UnlockButton reportId={r.id} left={left} />
           ) : (

@@ -40,7 +40,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <div className="eyebrow">{t("Cuenta de prueba", "Trial account")}</div>
           <b className="num">{left} {t("de", "of")} {FREE_REPORTS}</b>
           <span className="muted">{t("informes completos disponibles", "full reports available")}</span>
-          <Link className="btn acc" href="/particulares#informe">{t("Crear un informe", "Create a report")}</Link>
+          <Link className="btn acc" href="/#informe">{t("Crear un informe", "Create a report")}</Link>
           <Link href="/precios" className="muted t-13">{t("Ver planes", "See plans")}</Link>
           <form action="/auth/logout" method="post"><button type="submit" className="as-link" style={{ padding: 0 }}>{t("Salir", "Log out")}</button></form>
         </div>
@@ -58,7 +58,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               </Link>
             );
           }) : (
-            <div className="card acc-empty"><p style={{ margin: 0 }}>{t("Aún no has creado ningún informe.", "You haven't created any reports yet.")}</p><Link className="btn acc" href="/particulares#informe">{t("Crear el primero", "Create your first")}</Link></div>
+            <div className="card acc-empty"><p style={{ margin: 0 }}>{t("Aún no has creado ningún informe.", "You haven't created any reports yet.")}</p><Link className="btn acc" href="/#informe">{t("Crear el primero", "Create your first")}</Link></div>
           )}
         </div>
       </div>

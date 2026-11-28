@@ -95,7 +95,7 @@ export function ReportAssistant({ reportId, initial, left, starters }: { reportI
             {messages.map((m, i) => <Bubble key={i} who={m.role === "user" ? "user" : "bot"}>{m.role === "user" ? <p>{m.text}</p> : <RichText text={m.text} />}</Bubble>)}
             {asking && <><Bubble who="user"><p>{asking.q}</p></Bubble><Bubble who="bot">{asking.a ? <RichText text={asking.a} /> : <p><Typing /></p>}</Bubble></>}
             {error && <div className="as-msg bot"><div className="as-error" role="alert">{error}</div></div>}
-            {remaining <= 0 && !asking && <div className="as-msg bot"><div className="as-error" role="status">{t("Has llegado al máximo de preguntas para este informe.", "You've reached the question limit for this report.")} <Link href="/particulares#informe">{t("Crea otro informe", "Create another report")}</Link> {t("para seguir preguntando.", "to keep asking.")}</div></div>}
+            {remaining <= 0 && !asking && <div className="as-msg bot"><div className="as-error" role="status">{t("Has llegado al máximo de preguntas para este informe.", "You've reached the question limit for this report.")} <Link href="/#informe">{t("Crea otro informe", "Create another report")}</Link> {t("para seguir preguntando.", "to keep asking.")}</div></div>}
           </div>
         </div>
         <form className="as-composer" onSubmit={(e) => { e.preventDefault(); ask(input.trim()); }}>

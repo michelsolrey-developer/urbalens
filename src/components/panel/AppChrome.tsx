@@ -110,7 +110,7 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
         <header className="app-top">
           <button type="button" className="app-burger" aria-label={t("Abrir menú", "Open menu")} aria-expanded={open} onClick={() => setOpen(true)}><IcMenu /></button>
           <GlobalSearch />
-          <Link href="/" className="app-link">{t("Ver web", "Website")}</Link>
+          <Link href="/agencias" className="app-link">{t("Ver web", "Website")}</Link>
           <Link href="/panel/nuevo" className="btn acc app-new" aria-label={t("Nuevo: contacto, inmueble o visita", "New: contact, property or visit")} title={t("Nuevo: contacto, inmueble o visita", "New: contact, property or visit")}><IcPlus size={18} /><span>{t("Nuevo", "New")}</span></Link>
           <NotificationBell initial={unread} />
           <Link href="/panel/inmuebles?nivel=red" className="app-icbtn app-alerts" aria-label={t(`${counts.red} inmuebles con alertas`, `${counts.red} properties with alerts`)} title={t("Alertas", "Alerts")}><IcAlert size={18} />{counts.red > 0 && <i>{counts.red > 99 ? "99+" : counts.red}</i>}</Link>

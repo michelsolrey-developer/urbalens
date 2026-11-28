@@ -2,7 +2,6 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  // La portada es ahora la de agencias; /agencias queda como alias.
   // Cabeceras de seguridad. La CSP es mínima a propósito: impide incrustar la web en otra (clickjacking),
   // cargar plugins y enviar formularios a otros dominios, sin romper scripts ni estilos de Next.
   async headers() {
@@ -19,7 +18,11 @@ const nextConfig: NextConfig = {
     }];
   },
   async redirects() {
-    return [{ source: "/agencias", destination: "/", permanent: true }];
+    // La portada es la de particulares; la de agencias vive en /agencias.
+    return [
+      { source: "/particulares", destination: "/", permanent: true },
+      { source: "/en/particulares", destination: "/en", permanent: true },
+    ];
   },
   // sql.js lee su .wasm del disco: no se empaqueta y se incluye en la función de ingesta.
   serverExternalPackages: ["sql.js"],
