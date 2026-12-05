@@ -122,3 +122,14 @@ describe("firstName", () => {
     expect(firstName(null)).toBe("");
   });
 });
+
+import { isComplete } from "./analytics-core";
+describe("isComplete", () => {
+  it("un expediente con algo bloqueante no cuenta como completo", () => {
+    expect(isComplete({ report_status: "listo", alerts: [] })).toBe(true);
+    expect(isComplete({ report_status: "listo", alerts: [{ code: "caducado-cee", level: "red" }] })).toBe(false);
+    expect(isComplete({ report_status: "listo", alerts: [{ code: "falta-nota_simple", level: "amber" }] })).toBe(false);
+    expect(isComplete({ report_status: "listo", alerts: [{ code: "ite-informe", level: "amber" }] })).toBe(true);
+    expect(isComplete({ report_status: "generando", alerts: [] })).toBe(false);
+  });
+});

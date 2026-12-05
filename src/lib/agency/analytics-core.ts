@@ -149,12 +149,16 @@ export function assetsPerMonth(assets: { created_at: string; operation: string |
 
 export type ReadyAsset = { report_status: string; alerts: { code: string; level: string }[] | null };
 
-/** Expedientes completos, con documentación pendiente o sin informe todavía. */
+/** Completo: informe listo, sin documentos que falten y sin nada bloqueante (rojo). Un expediente con un
+ *  documento caducado o una alerta roja no está completo aunque tenga todos los papeles. */
+export const isComplete = (a: ReadyAsset) => a.report_status === "listo" && !(a.alerts ?? []).some((x) => x.code.startsWith("falta-") || x.level === "red");
+
+/** Expedientes completos, con documentación pendiente o bloqueados, o sin informe todavía. */
 export function readiness(assets: ReadyAsset[]) {
   const out = { listos: 0, faltan: 0, sinInforme: 0 };
   for (const a of assets) {
     if (a.report_status !== "listo") out.sinInforme++;
-    else if ((a.alerts ?? []).some((x) => x.code.startsWith("falta-"))) out.faltan++;
+    else if (!isComplete(a)) out.faltan++;
     else out.listos++;
   }
   return out;

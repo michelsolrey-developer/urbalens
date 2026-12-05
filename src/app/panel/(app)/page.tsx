@@ -11,7 +11,7 @@ import { madridDay, madridDayStartIso, madridMonth, madridMonthsBack } from "@/l
 import { getLang } from "@/i18n/server";
 import { locale, type Lang } from "@/i18n/core";
 import { tr } from "@/i18n/dict";
-import { firstName } from "@/lib/agency/analytics-core";
+import { firstName, isComplete } from "@/lib/agency/analytics-core";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -134,7 +134,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   const data: DashboardData = {
     totals: {
       assets: list.length,
-      complete: list.filter((a) => a.report_status === "listo" && !a.alerts.some((x) => x.code.startsWith("falta-"))).length,
+      complete: list.filter(isComplete).length,
       red: levels.red,
       expiring: list.filter((a) => a.alerts.some((x) => /^(caduca|caducado)-/.test(x.code))).length,
       missing: list.filter((a) => a.alerts.some((x) => x.code.startsWith("falta-"))).length,

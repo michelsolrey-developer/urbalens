@@ -107,7 +107,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
           {assets === 0 ? <ChartEmpty have={0} need={1} what={t("inmueble en cartera", "property in the portfolio")} /> : (<>
             <SplitBar label={t("Expedientes", "Property files")} parts={[
               { key: "listos", label: t("Completos", "Complete"), value: r.listos, color: "var(--s1)" },
-              { key: "faltan", label: t("Falta documentación", "Missing documents"), value: r.faltan, color: "var(--s2)" },
+              { key: "faltan", label: t("Faltan papeles o hay bloqueos", "Missing papers or blocked"), value: r.faltan, color: "var(--s2)" },
               { key: "sin", label: t("Informe en curso", "Report in progress"), value: r.sinInforme, color: "var(--s3)" },
             ]} />
             <p className="ana-note">{a.toListing.median === null ? t("Aún no hay anuncios aprobados en este periodo.", "No listings approved in this period yet.") : t(`Del alta al anuncio aprobado: ${a.toListing.median.toLocaleString("es-ES")} días de mediana (${a.toListing.n} anuncio${a.toListing.n === 1 ? "" : "s"}).`, `From added to listing approved: median of ${a.toListing.median.toLocaleString(locale(lang))} days (${a.toListing.n} listing${a.toListing.n === 1 ? "" : "s"}).`)}</p>

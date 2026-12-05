@@ -133,7 +133,7 @@ function Analytics({ a, lang }: { a: DashboardData["ana"]; lang: Lang }) {
           <div className="dc-meta"><span className="dc-big"><CountUp value={Math.round((r.listos / assets) * 100)} suffix="%" /><small>{t("de la cartera, listo para operar", "of the portfolio, ready to transact")}</small></span></div>
           <SplitBar label={t("Expedientes", "Property files")} parts={[
             { key: "listos", label: t("Completos", "Complete"), value: r.listos, color: "var(--s1)" },
-            { key: "faltan", label: t("Falta documentación", "Missing documents"), value: r.faltan, color: "var(--s2)" },
+            { key: "faltan", label: t("Faltan papeles o hay bloqueos", "Missing papers or blocked"), value: r.faltan, color: "var(--s2)" },
             { key: "sin", label: t("Informe en curso", "Report in progress"), value: r.sinInforme, color: "var(--s3)" },
           ]} />
         </>)}
