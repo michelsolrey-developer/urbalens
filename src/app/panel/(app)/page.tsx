@@ -11,6 +11,7 @@ import { madridDay, madridDayStartIso, madridMonth, madridMonthsBack } from "@/l
 import { getLang } from "@/i18n/server";
 import { locale, type Lang } from "@/i18n/core";
 import { tr } from "@/i18n/dict";
+import { firstName } from "@/lib/agency/analytics-core";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -157,7 +158,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     <>
       <ProcessQueue pending={pending} />
       <AgentsLive active={working.length > 0} />
-      <Dashboard d={data} name={(m.email ?? "").split("@")[0]} lang={lang} />
+      <Dashboard d={data} name={firstName(m.email)} lang={lang} />
     </>
   );
 }

@@ -39,12 +39,12 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       </form>
       {contacts?.length ? (
         <div className="card crm-table-wrap">
-          <table className="crm-table">
+          <table className="crm-table stack">
             <thead><tr><th>{t("Nombre", "Name")}</th><th>{t("Contacto", "Contact")}</th><th>{t("Papel", "Role")}</th><th>{t("Comunicaciones", "Marketing")}</th><th>{t("Actualizado", "Updated")}</th></tr></thead>
             <tbody>{contacts.map((c) => (
               <tr key={c.id}>
                 <td><Link href={`/panel/contactos/${c.id}`}><b>{c.full_name}</b></Link></td>
-                <td className="muted">{[c.email, c.phone].filter(Boolean).join(" · ") || "—"}</td>
+                <td className="muted">{c.email || c.phone ? <>{c.email && <span className="ct-mail">{c.email}</span>}{c.email && c.phone && " · "}{c.phone && <span className="nowrap">{c.phone}</span>}</> : "—"}</td>
                 <td>{(c.roles as ContactRole[]).map((r) => <span key={r} className="chip" style={{ marginRight: 4 }}>{tr(ROLE_LABEL[r], lang)}</span>)}</td>
                 <td>{c.marketing_consent ? <span className="chip ok"><i />{t("Acepta", "Opted in")}</span> : <span className="muted">{t("No", "No")}</span>}</td>
                 <td className="muted">{new Date(c.updated_at).toLocaleDateString(locale(lang))}</td>

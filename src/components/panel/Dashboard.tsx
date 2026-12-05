@@ -109,7 +109,7 @@ function Analytics({ a, lang }: { a: DashboardData["ana"]; lang: Lang }) {
     <section className="dash-ana" aria-labelledby="ana-h">
       <div className="dash-ana-h"><h2 id="ana-h">{t("Tu negocio, ", "Your business, ")}<em>{t("en datos", "in data")}</em></h2><Link className="dc-more" href="/panel/analitica">{t("Ver toda la analítica", "See all analytics")} <IcChevron size={14} /></Link></div>
 
-      <article className="dcard glow rise" style={{ ["--d" as string]: 1 }}>
+      <article className="dcard">
         <div className="dc-h"><h2>{t("Antigüedad del pipeline", "Pipeline age")}</h2><p>{t("Cuánto llevan las oportunidades activas en su etapa actual.", "How long active opportunities have been in their current stage.")}</p></div>
         {a.aging.total < MIN_POINTS ? <ChartEmpty have={a.aging.total} need={MIN_POINTS} what={t("oportunidades activas", "active opportunities")} action={<Link className="dc-more" href="/panel/leads?nuevo=1">{t("Crear una oportunidad", "Create an opportunity")}</Link>} /> : (<>
           <div className="dc-meta"><span className="dc-big"><CountUp value={a.aging.stale} /><small>{t(`de ${a.aging.total} llevan más de un mes paradas`, `of ${a.aging.total} have been stuck for over a month`)}</small></span></div>
@@ -118,7 +118,7 @@ function Analytics({ a, lang }: { a: DashboardData["ana"]; lang: Lang }) {
         </>)}
       </article>
 
-      <article className="dcard glow rise" style={{ ["--d" as string]: 2 }}>
+      <article className="dcard">
         <div className="dc-h"><h2>{t("Nuevos clientes por mes", "New clients per month")}</h2><p>{t("Contactos dados de alta en los últimos 12 meses, por su rol.", "Contacts added in the last 12 months, by role.")}</p></div>
         {a.clients.total < MIN_POINTS ? <ChartEmpty have={a.clients.total} need={MIN_POINTS} what={t("contactos nuevos", "new contacts")} action={<Link className="dc-more" href="/panel/importar">{t("Importar contactos", "Import contacts")}</Link>} /> : (<>
           <div className="dc-meta"><span className="dc-big"><CountUp value={a.clients.total} /><small>{t("en 12 meses", "in 12 months")}</small></span></div>
@@ -127,7 +127,7 @@ function Analytics({ a, lang }: { a: DashboardData["ana"]; lang: Lang }) {
         </>)}
       </article>
 
-      <article className="dcard glow rise" style={{ ["--d" as string]: 3 }}>
+      <article className="dcard">
         <div className="dc-h"><h2>{t("Expedientes listos", "Files ready")}</h2><p>{t("Inmuebles con toda la documentación frente a los que tienen algo pendiente.", "Properties with all their documents versus those with something pending.")}</p></div>
         {assets === 0 ? <ChartEmpty have={0} need={1} what={t("inmueble en cartera", "property in the portfolio")} action={<Link className="dc-more" href="/panel/inmuebles/nuevo">{t("Añadir inmueble", "Add property")}</Link>} /> : (<>
           <div className="dc-meta"><span className="dc-big"><CountUp value={Math.round((r.listos / assets) * 100)} suffix="%" /><small>{t("de la cartera, listo para operar", "of the portfolio, ready to transact")}</small></span></div>
@@ -245,7 +245,7 @@ export function Dashboard({ d, name, lang = "es" }: { d: DashboardData; name: st
       <AgentsOverview d={d} lang={lang} />
 
       <div className="dgrid">
-        <section className="dcard glow rise">
+        <section className="dcard">
           <div className="dc-h"><h2>{tx("Lo urgente de tu cartera", "Urgent in your portfolio")}</h2><p>{tx("Lo más urgente de tu cartera, primero lo bloqueante.", "The most urgent items in your portfolio, blocking ones first.")}</p></div>
           {d.tasks.length ? (
             <ul className="dc-tasks">{d.tasks.map((x, i) => {
@@ -264,14 +264,14 @@ export function Dashboard({ d, name, lang = "es" }: { d: DashboardData; name: st
           {t.pending > 0 && <p className="dc-note">{tx(`${t.pending} informe(s) generándose.`, `${t.pending} report(s) being generated.`)} <Link href="/panel/inmuebles">{tx("Ver cartera", "View portfolio")}</Link></p>}
         </section>
 
-        <section className="dcard glow rise dc-calendar" style={{ ["--d" as string]: 1 }}><Calendar month={d.month} lang={lang} /></section>
+        <section className="dcard dc-calendar"><Calendar month={d.month} lang={lang} /></section>
 
-        <section className="dcard glow rise" style={{ ["--d" as string]: 2 }}>
+        <section className="dcard">
           <div className="dc-h"><h2>{tx("Altas en cartera", "New listings")}</h2><p>{tx("Inmuebles añadidos por mes, últimos 12 meses.", "Properties added per month, last 12 months.")}</p></div>
           <AreaChart data={d.perMonth} lang={lang} />
         </section>
 
-        <section className="dcard glow rise" style={{ ["--d" as string]: 3 }}>
+        <section className="dcard">
           <div className="dc-h"><h2>{tx("Estado de la cartera", "Portfolio status")}</h2><p>{tx("Según las alertas de cada expediente.", "Based on each file's alerts.")}</p></div>
           <div className="dc-stack" role="img" aria-label={tx(`${lv.red} bloqueantes, ${lv.amber} con atención, ${lv.green} listos, ${lv.unknown} sin informe`, `${lv.red} blocking, ${lv.amber} needing attention, ${lv.green} ready, ${lv.unknown} without a report`)}>
             {(["red", "amber", "green", "unknown"] as const).map((k) => lv[k] > 0 && <span key={k} className={k} style={{ width: `${(lv[k] / total) * 100}%` }} />)}

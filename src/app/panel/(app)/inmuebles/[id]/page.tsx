@@ -151,7 +151,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
       )}
 
       {!!twins?.length && (
-        <div className="card ct-banner" role="status">{t("Posible duplicado: el mismo inmueble está también en", "Possible duplicate: the same property is also in")} {twins.map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/panel/inmuebles/${x.id}`}>{x.title || x.address || x.external_ref || t("otro expediente", "another file")}</Link></span>)}. {t("Revisa si debes unificarlos.", "Check whether you should merge them.")}</div>
+        <div className="card ct-banner" role="status">{t("Posible duplicado: el mismo inmueble está también en", "Possible duplicate: the same property is also in")} {twins.slice(0, 3).map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/panel/inmuebles/${x.id}`}>{x.title || x.address || x.external_ref || t("otro expediente", "another file")}</Link></span>)}{twins.length > 3 && t(` y ${twins.length - 3} más`, ` and ${twins.length - 3} more`)}. {t("Revisa si debes unificarlos.", "Check whether you should merge them.")}</div>
       )}
       <div className="auto-tabs vp-tabs" role="tablist" aria-label={t("Vista de la ficha", "File view")}>
         <Link href={`/panel/inmuebles/${a.id}`} role="tab" aria-selected={!prep && !onSite} className="bo-tab">{t("Expediente", "File")}</Link>

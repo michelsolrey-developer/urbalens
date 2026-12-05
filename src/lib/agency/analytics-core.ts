@@ -216,4 +216,6 @@ export function teamStats(acts: TeamActivity[], members: { user_id: string; emai
 }
 
 /** «Nombre» legible a partir del correo, para etiquetas cortas. */
+/** Nombre corto para saludar: la primera palabra del email, con mayúscula («marta.lopez@…» → «Marta»). */
+export const firstName = (email: string | null | undefined) => { const w = (email ?? "").split("@")[0].split(/[._\-+0-9]+/).find(Boolean) ?? ""; return w ? w[0].toUpperCase() + w.slice(1) : ""; };
 export const shortName = (email: string) => { const s = email.split("@")[0].replace(/[._-]+/g, " "); return s ? s[0].toUpperCase() + s.slice(1) : email; };

@@ -69,7 +69,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
             <button className="btn ghost" type="submit">{t("Filtrar", "Filter")}</button>
           </form>
           {list.length ? <div className="tbl-wrap">
-            <table className="tbl">
+            <table className="tbl stack tbl-assets">
               <thead><tr><th>{t("Inmueble", "Property")}</th><th>{t("Operación", "Transaction")}</th><th>{t("Precio", "Price")}</th><th>{t("Estado", "Status")}</th><th>{t("Lo más urgente", "Most urgent")}</th><th>{t("Portales", "Portals")}</th></tr></thead>
               <tbody>{list.map((a) => {
                 const [cls, les, len] = LEVEL[a.alert_level] ?? LEVEL.unknown;

@@ -9,6 +9,7 @@ import { GlobalSearch } from "./GlobalSearch";
 import { UsageBeacon } from "./UsageBeacon";
 import { NotificationBell } from "./NotificationBell";
 import { IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers } from "./Icons";
+import { firstName } from "@/lib/agency/analytics-core";
 
 type Props = {
   agency: { name: string; logo_url: string | null; brand_color: string; plan: string };
@@ -114,7 +115,7 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
           <Link href="/panel/nuevo" className="btn acc app-new" aria-label={t("Nuevo: contacto, inmueble o visita", "New: contact, property or visit")} title={t("Nuevo: contacto, inmueble o visita", "New: contact, property or visit")}><IcPlus size={18} /><span>{t("Nuevo", "New")}</span></Link>
           <NotificationBell initial={unread} />
           <Link href="/panel/inmuebles?nivel=red" className="app-icbtn app-alerts" aria-label={t(`${counts.red} inmuebles con alertas`, `${counts.red} properties with alerts`)} title={t("Alertas", "Alerts")}><IcAlert size={18} />{counts.red > 0 && <i>{counts.red > 99 ? "99+" : counts.red}</i>}</Link>
-          <span className="app-hello">{t("Hola,", "Hi,")} {(user.email ?? "").split("@")[0]}<span className="av" aria-hidden="true">{initial}</span></span>
+          <span className="app-hello">{firstName(user.email) ? `${t("Hola,", "Hi,")} ${firstName(user.email)}` : t("Hola", "Hi")}<span className="av" aria-hidden="true">{initial}</span></span>
         </header>
         {notice && <div className={`app-notice ${notice.level}`} role="status"><span>{notice.text}</span><Link href="/precios#agencias">{t("Ver planes", "See plans")}</Link></div>}
         <main className="app-content">{children}</main>

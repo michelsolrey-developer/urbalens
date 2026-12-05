@@ -112,3 +112,13 @@ describe("trabajo de la IA y equipo", () => {
     expect(r[1]).toMatchObject({ id: "u2", notas: 1 });
   });
 });
+
+import { firstName } from "./analytics-core";
+describe("firstName", () => {
+  it("saluda con la primera palabra del email, con mayúscula", () => {
+    expect(firstName("marta.lopez@finques.es")).toBe("Marta");
+    expect(firstName("jo@x.es")).toBe("Jo");
+    expect(firstName("123@x.es")).toBe("");
+    expect(firstName(null)).toBe("");
+  });
+});
