@@ -28,15 +28,16 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const db = createAdminClient();
-  const { data: r } = await db
-    .from("reports")
-    .select("id, kind, input, summary, sections, translations, created_at, user_id, unlocked_at, properties(ref_catastral, address, year_built, built_m2, use, floor, door)")
-    .eq("id", id)
-    .maybeSingle();
+  // El informe, la sesión y el idioma no dependen entre sí: se piden a la vez.
+  const [{ data: r }, { data: { user } }, lang] = await Promise.all([
+    db.from("reports")
+      .select("id, kind, input, summary, sections, translations, created_at, user_id, unlocked_at, properties(ref_catastral, address, year_built, built_m2, use, floor, door)")
+      .eq("id", id)
+      .maybeSingle(),
+    createClient().then((sb) => sb.auth.getUser()),
+    getLang(),
+  ]);
   if (!r) notFound();
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const lang = await getLang();
   // En inglés, el contenido del informe se traduce con IA la primera vez y se guarda.
   const content = reportContent(r, lang);
   if (content.pending) after(() => translateReport(r.id).catch((e) => console.error("report translate", e)));

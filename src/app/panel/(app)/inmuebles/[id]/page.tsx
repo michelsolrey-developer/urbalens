@@ -63,13 +63,11 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const a = await getAssetForMember(m, id);
   if (!a) notFound();
   const db = createAdminClient();
-  const [{ data: docs }, { data: shares }, report] = await Promise.all([
+  // Todo lo de la ficha depende solo del inmueble: se pide a la vez, en una sola tanda (sin cascada).
+  const [{ data: docs }, { data: shares }, report, links, contracts, { data: allContacts }, { data: acts }, { data: twins }, files, portal, { data: feedAg }, connected, uploadLinks, rep, h] = await Promise.all([
     db.from("agency_documents").select("id, kind, issued_at, expires_at, summary, checks, extracted, created_at, needs_review, reviewed_at").eq("asset_id", id).order("created_at", { ascending: false }),
     db.from("agency_shares").select("id, token, agent_name, views, revoked_at, created_at").eq("asset_id", id).order("created_at", { ascending: false }),
     a.report_id ? db.from("reports").select("id, summary, sections, properties(ref_catastral, address, year_built, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
-  ]);
-  const prop = (Array.isArray(report?.properties) ? report?.properties[0] : report?.properties) as { ref_catastral: string; address: string; year_built: number | null; built_m2: number | null } | undefined;
-  const [links, contracts, { data: allContacts }, { data: acts }, { data: twins }, files] = await Promise.all([
     assetContacts(m.agency.id, id),
     listContracts(m.agency.id, id),
     db.from("agency_contacts").select("id, full_name, email").eq("agency_id", m.agency.id).order("full_name").limit(500),
@@ -78,8 +76,14 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
       ? db.from("agency_assets").select("id, title, address, external_ref").eq("agency_id", m.agency.id).neq("id", id).or([a.property_id ? `property_id.eq.${a.property_id}` : null, a.ref_catastral ? `ref_catastral.eq.${a.ref_catastral}` : null].filter(Boolean).join(","))
       : Promise.resolve({ data: [] as { id: string; title: string | null; address: string | null; external_ref: string | null }[] }),
     listFiles(m.agency.id, id),
+    portalContext(id),
+    db.from("agencies").select("feed_token").eq("id", m.agency.id).single(),
+    connectedPortals(m.agency.id),
+    activeLinks(m.agency.id, a.id),
+    listRepresentation(m.agency.id, a.id),
+    headers(),
   ]);
-  const [portal, { data: feedAg }, connected] = await Promise.all([portalContext(id), db.from("agencies").select("feed_token").eq("id", m.agency.id).single(), connectedPortals(m.agency.id)]);
+  const prop = (Array.isArray(report?.properties) ? report?.properties[0] : report?.properties) as { ref_catastral: string; address: string; year_built: number | null; built_m2: number | null } | undefined;
   const withPerm = files.map((f) => ({ ...f, canDelete: canDeleteFile(m, f) }));
   const docFiles = withPerm.filter((f) => f.category === "documento");
   const mediaFiles = withPerm.filter((f) => f.category !== "documento");
@@ -89,14 +93,11 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const missing = missingDocs(a.operation as Operation, (docs ?? []) as AgencyDoc[], new Date(), sections);
   const where = prop?.address || a.address || "el inmueble";
   // Agente de documentación: lo que no consta en registros, separado por quién lo tiene, con su enlace de subida.
-  const h = await headers();
   const site = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
   const reqs = docRequests(a.operation as Operation, (docs ?? []) as AgencyDoc[], new Date(), sections);
-  const uploadLinks = await activeLinks(m.agency.id, a.id);
   const linkUrl = (aud: "propietario" | "administrador") => (uploadLinks[aud] ? `${site}/subir/${uploadLinks[aud]!.token}` : null);
   const agentName = m.email?.split("@")[0] ?? null;
   // Representación ante organismos públicos.
-  const rep = await listRepresentation(m.agency.id, a.id);
   const power = rep.powers.find((p) => p.status !== "revocado" && p.status !== "rechazado") ?? null;
   const powerOwner = power?.contact_id ? links.find((l) => l.contact.id === power.contact_id)?.contact ?? owner : owner;
   const evidence = power?.evidence_file_id ? files.find((f) => f.id === power.evidence_file_id) : null;
