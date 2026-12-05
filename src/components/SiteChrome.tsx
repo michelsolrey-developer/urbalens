@@ -21,14 +21,15 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
   const NAV: [string, string][] = b2b
     ? [["/agencias#agentes", t("Agentes de IA", "AI agents")], ["/agencias#plataforma", t("Plataforma", "Platform")], ["/precios#agencias", t("Precios", "Pricing")], ["/agencias#preguntas", t("Preguntas", "FAQ")]]
     : [["/#informe", t("Informe de un piso", "Property report")], ["/explorar", t("Encuentra tu zona", "Find your area")], ["/alquiler", t("¿Es legal mi alquiler?", "Is my rent legal?")], ["/precios", t("Precios", "Pricing")]];
-  const [open, setOpen] = useState(false);
+  // El menú queda abierto solo en la página donde se abrió: al navegar se cierra sin efecto ni render extra.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === path;
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > (COVER.has(path) ? window.innerHeight * 0.6 : 8));
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, [path]);
-  useEffect(() => setOpen(false), [path]);
   // El panel y los informes con la marca de una agencia llevan su propio armazón.
   if ((path.startsWith("/panel") && !path.startsWith("/panel/alta") && !path.startsWith("/panel/unirse")) || path.startsWith("/backoffice") || path.startsWith("/r/") || path.startsWith("/subir/") || path.startsWith("/poder/")) return <>{children}</>;
 
@@ -48,7 +49,7 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
         </div>
         <div className={`wrap${WIDE.has(path) ? " wide" : ""}`}>
           <Link className="mark" href={b2b ? "/agencias" : "/"} aria-label={b2b ? t("Urbalens para agencias, ir a su portada", "Urbalens for agencies, go to its home page") : t("Urbalens, ir a la página principal", "Urbalens, go to the home page")}>Urbalens<span>.</span>{b2b && <em>{t("para agencias", "for agencies")}</em>}</Link>
-          <button type="button" className="menu-btn" aria-expanded={open} aria-controls="nav-main" onClick={() => setOpen((v) => !v)}>
+          <button type="button" className="menu-btn" aria-expanded={open} aria-controls="nav-main" onClick={() => setOpenAt(open ? null : path)}>
             <span className="sr">{t("Menú", "Menu")}</span><i /><i />
           </button>
           <nav className={`main${open ? " open" : ""}`} id="nav-main" aria-label={t("Principal", "Main")}>

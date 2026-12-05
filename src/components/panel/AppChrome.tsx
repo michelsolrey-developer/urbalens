@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { usePath, useT } from "@/i18n/client";
 import { LangSwitch } from "@/components/LangSwitch";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
 import { UsageBeacon } from "./UsageBeacon";
 import { NotificationBell } from "./NotificationBell";
@@ -30,8 +30,10 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
   const ROLE: Record<string, string> = { owner: t("Propietario", "Owner"), admin: t("Administrador", "Admin"), agent: t("Agente", "Agent") };
   const path = usePath();
   const sp = useSearchParams();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [path, sp]);
+  // El menú queda abierto solo en la página donde se abrió: al navegar se cierra sin efecto ni render extra.
+  const here = `${path}?${sp?.toString() ?? ""}`;
+  const [openAt, setOpenAt] = useState<string | null>(null);
+  const open = openAt === here;
   const navRef = useRef<HTMLElement>(null);
   // Indicador de la sección activa: se desliza de una a otra al navegar (sin JavaScript, cada enlace marca su fondo).
   useLayoutEffect(() => {
@@ -106,10 +108,10 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
         </div>
         <div className="app-powered">{t("con", "with")} <b>Urbalens</b><Suspense><LangSwitch className="app-lang" /></Suspense></div>
       </aside>
-      <button type="button" className="app-scrim" aria-label={t("Cerrar menú", "Close menu")} onClick={() => setOpen(false)} />
+      <button type="button" className="app-scrim" aria-label={t("Cerrar menú", "Close menu")} onClick={() => setOpenAt(null)} />
       <div className="app-main">
         <header className="app-top">
-          <button type="button" className="app-burger" aria-label={t("Abrir menú", "Open menu")} aria-expanded={open} onClick={() => setOpen(true)}><IcMenu /></button>
+          <button type="button" className="app-burger" aria-label={t("Abrir menú", "Open menu")} aria-expanded={open} onClick={() => setOpenAt(here)}><IcMenu /></button>
           <GlobalSearch />
           <Link href="/agencias" className="app-link">{t("Ver web", "Website")}</Link>
           <Link href="/panel/nuevo" className="btn acc app-new" aria-label={t("Nuevo: contacto, inmueble o visita", "New: contact, property or visit")} title={t("Nuevo: contacto, inmueble o visita", "New: contact, property or visit")}><IcPlus size={18} /><span>{t("Nuevo", "New")}</span></Link>
