@@ -34,10 +34,14 @@ describe("valor tasado del Ministerio", () => {
   });
   it("cifra del informe con variación interanual y aviso de que no es precio de venta", () => {
     const { rows } = parseValorTasado(book());
-    const m = valorTasadoMetric(rows.filter((r) => r.province_code === "08"), "L'Hospitalet de Llobregat")!;
+    const m = valorTasadoMetric(rows, "L'Hospitalet de Llobregat", "08")!;
     expect(m.label).toBe("Valor tasado medio de la zona (tasaciones para hipoteca) · L'Hospitalet de Llobregat");
     expect(m.value).toBe("3.094 €/m²");
     expect(m.note).toMatch(/segundo trimestre de 2026, 1\.114 tasaciones; \+12% interanual\. .*no el precio de venta/);
     expect(m.eurM2).toBe(3094.1);
+    // La provincia mal colocada en el Excel no impide encontrarlo: se busca también fuera de ella.
+    expect(valorTasadoMetric(rows, "Palma", "07")?.eurM2).toBe(3814.5);
+    expect(valorTasadoMetric(rows.map((r) => ({ ...r, province_code: "17" })), "Barcelona", "08")?.eurM2).toBe(4601.8);
+    expect(valorTasadoMetric(rows, "Sabadell", "08")).toBeNull();
   });
 });

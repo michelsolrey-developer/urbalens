@@ -64,8 +64,13 @@ const QUARTER = ["primer", "segundo", "tercer", "cuarto"];
 export const periodLabel = (p: string) => { const m = /^(\d{4})-T([1-4])$/.exec(p); return m ? `${QUARTER[Number(m[2]) - 1]} trimestre de ${m[1]}` : p; };
 
 /** La cifra para el informe: último trimestre del municipio y su variación interanual. */
-export function valorTasadoMetric(rows: Pick<ValorTasadoRow, "municipality" | "period" | "eur_m2" | "appraisals">[], municipality: string): { label: string; value: string; source: string; note: string; eurM2: number } | null {
-  const mine = matchMunicipality(municipality, rows).sort((a, b) => b.period.localeCompare(a.period));
+/**
+ * En el Excel la provincia no siempre está en la primera fila de su grupo (Ames sale bajo Cáceres, Illescas bajo
+ * Guadalajara…), así que el municipio se busca primero en su provincia y, si no aparece, en toda la tabla.
+ */
+export function valorTasadoMetric(rows: Pick<ValorTasadoRow, "province_code" | "municipality" | "period" | "eur_m2" | "appraisals">[], municipality: string, province?: string | null): { label: string; value: string; source: string; note: string; eurM2: number } | null {
+  const inProvince = province ? matchMunicipality(municipality, rows.filter((r) => r.province_code === province)) : [];
+  const mine = (inProvince.length ? inProvince : matchMunicipality(municipality, rows)).sort((a, b) => b.period.localeCompare(a.period));
   const last = mine[0];
   if (!last) return null;
   const [y, q] = last.period.split("-");

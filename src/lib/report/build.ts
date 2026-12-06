@@ -407,14 +407,14 @@ async function market(run: Run, barri: { code: string | null; name: string | nul
     // El PVPC publicado es el peninsular: en Baleares, Canarias, Ceuta y Melilla no aplica tal cual.
     !pl.region || REGIONS[pl.region].peninsula ? run("Red Eléctrica · PVPC", () => pvpcEurKwh()) : Promise.resolve(null),
     barri.code ? run("Open Data BCN · estadístiques per barri", async () => ((await db.from("barri_stats").select("dataset, period, value, unit, source").eq("barri_code", String(Number(barri.code) || barri.code)).order("period", { ascending: false })).data ?? [])) : Promise.resolve(null),
-    where.province && where.municipality ? run("MIVAU · valor tasado de la vivienda", async () => ((await db.from("valor_tasado").select("municipality, period, eur_m2, appraisals").eq("province_code", where.province)).data ?? [])) : Promise.resolve(null),
+    where.municipality ? run("MIVAU · valor tasado de la vivienda", async () => ((await db.from("valor_tasado").select("province_code, municipality, period, eur_m2, appraisals").limit(1000)).data ?? [])) : Promise.resolve(null),
   ]);
   const m: Metric[] = [];
   const stat = (dataset: string) => (stats ?? []).find((s) => s.dataset === dataset);
   const price2 = stat("habitatges-2na-ma"), income = stat("renda-disponible-llars-bcn");
   if (price2) m.push({ label: `Precio de la vivienda de segunda mano · ${barri.name}`, value: `${Math.round(Number(price2.value)).toLocaleString("es-ES")} ${price2.unit ?? "€"}`, source: price2.source, note: `Periodo ${price2.period}.` });
   // Municipios de más de 25.000 habitantes. Referencia mientras no haya precios de compraventa reutilizables.
-  const vt = tasado && where.municipality ? valorTasadoMetric(tasado, where.municipality) : null;
+  const vt = tasado && where.municipality ? valorTasadoMetric(tasado, where.municipality, where.province) : null;
   if (vt) m.push(vt);
   if (income) m.push({ label: `Renta disponible de los hogares · ${barri.name}`, value: `${Math.round(Number(income.value)).toLocaleString("es-ES")} ${income.unit ?? "€"}`, source: income.source, note: `Periodo ${income.period}.` });
   if (rent) {
