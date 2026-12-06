@@ -33,6 +33,12 @@ Actualizado el 3 de noviembre de 2026, después del commit 341c9e0. Esta nota si
 - **Representación ante organismos públicos** (migración `20261109000001_representation.sql`, `src/lib/agency/representation*.ts`): el propietario recibe un enlace (`/poder/[token]`) con los pasos y los datos de la agencia (razón social y NIF, en Ajustes) para apoderarla en Represent@ (IBI y cédula) y en el REA (Catastro), o firmar la autorización del IMH. La agencia verifica el poder, prepara cada trámite con los datos del titular y del inmueble, lo presenta en la sede con su propio certificado y anota registro y respuesta. Alertas de trámites sin respuesta en 15 días y de poderes que caducan. Urbalens no guarda certificados.
 - **API para CRM:** `/api/v1/assets` y `/api/v1/assets/[ref]`, con autenticación por clave de agencia. En la base de datos solo se guarda el hash de la clave.
 - **Informe con la marca de la agencia:** `/r/[token]`, con contador de visitas.
+- **Informe para particulares como superasesor** (diciembre de 2026):
+  - «¿Sigo adelante?» (`src/lib/report/advisor.ts`): adelante / aclara / para / descártalo, con motivos en contra y a favor, plan ordenado y la línea de que no es asesoramiento jurídico.
+  - Imágenes oficiales (`src/lib/report/media-core.ts`, `/api/informe/[id]/imagen`, caché 30 días en Vercel): fachada del Catastro, parcela sobre el PNOA y vistas aéreas antiguas (ICGC en Cataluña, IGN en el resto). Si un servicio no responde, la imagen no sale.
+  - Fotos del anuncio revisadas por IA (`/api/reports/[id]/fotos`, columna `reports.photo_review`): hasta 8, no se guardan; lo que se ve cuenta en el veredicto.
+  - Pedir el informe escribiendo, dictando o eligiendo (`src/lib/report/request-parse.ts`, `/api/reports/understand` si hace falta la IA).
+- **Modo código del agente del panel** (experimental, apagado): con `AGENT_CODE_MODE=1` el agente encadena las consultas de lectura en un guion (programmatic tool calling) y registra «agent timing» para comparar. Antes de activarlo, decidir lo de la retención: esta función no admite retención cero y guarda los datos hasta 30 días.
 
 ## Ingesta de fuentes
 
@@ -67,7 +73,9 @@ Fallos conocidos de las fuentes:
 4. Verificar los campos de AEMET con un informe real.
 5. Probar el panel con una sesión real de agencia, incluidos los flujos de inicio de sesión e invitación. Hasta ahora solo se ha probado con datos de ejemplo y por API.
 6. Dominio (lo comprará Michel): añadirlo en Vercel y poner las URL de redirección en Supabase Auth (Site URL y Redirect URLs, incluida `/auth/callback`).
-7. Más adelante: extensión de Chrome para agentes, que lea la ficha del portal y abra el expediente.
+7. Comprobar en producción que cargan las imágenes del informe, sobre todo las capas antiguas del IGN fuera de Cataluña (nombres de capa sin verificar).
+8. «¿Es buen precio?» en compra no tiene referencia de precio de venta: conectar el precio medio escriturado del Portal Estadístico del Notariado.
+9. Más adelante: extensión de Chrome para agentes, que lea la ficha del portal y abra el expediente.
 
 ## Cómo trabajar
 
