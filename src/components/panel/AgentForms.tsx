@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { useT } from "@/i18n/client";
-import { decideRunAction, saveInstructionsAction, trialAction } from "@/app/panel/agent-actions";
+import { decideRunAction, proposeImprovementsAction, saveInstructionsAction, trialAction } from "@/app/panel/agent-actions";
 import type { ActionState } from "@/app/panel/actions";
 
 /** «Qué hace»: las instrucciones en texto. Al guardar, el agente las convierte en reglas que la agencia revisa. */
@@ -29,6 +29,18 @@ export function TrialButton() {
     <form action={action} className="ag-inline">
       <button className="btn acc" type="submit" disabled={busy}>{busy ? t("Probando con tus últimas oportunidades…", "Testing on your latest opportunities…") : t("Probar con las últimas 10 oportunidades", "Test on the last 10 opportunities")}</button>
       {s.error && <p className="error" role="alert">{s.error}</p>}
+    </form>
+  );
+}
+
+export function ImproveButton() {
+  const t = useT();
+  const [s, action, busy] = useActionState<ActionState>(proposeImprovementsAction, {});
+  return (
+    <form action={action} className="ag-inline">
+      <button className="btn ghost" type="submit" disabled={busy}>{busy ? t("Analizando lo que ha funcionado…", "Analysing what worked…") : t("Buscar mejoras ahora", "Look for improvements now")}</button>
+      {s.error && <p className="muted t-13" role="status" style={{ margin: 0 }}>{s.error}</p>}
+      {s.ok && <p className="ok-msg" role="status" style={{ margin: 0 }}>{s.message}</p>}
     </form>
   );
 }

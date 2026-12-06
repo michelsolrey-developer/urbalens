@@ -1348,3 +1348,10 @@ table.tbl.bo-compact { min-width: 0; }
 .ag .ag-log li:last-child { border-bottom: 0; }
 .ag-log time { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
 .ag-log small { display: block; color: var(--muted); font-size: 13px; }
+.ag-learn { list-style: none; margin: 8px 0 0; padding: 0; }
+.ag-learn li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.ag-learn li:last-child { border-bottom: 0; }
+.ag-learn p { margin: 4px 0 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+.ag-learn .ag-learn-ins { color: var(--ink); }
+.ag-learn .ag-learn-blocked { color: var(--no); font-size: 13px; }
+.ag-learn .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }

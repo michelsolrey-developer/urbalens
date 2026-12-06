@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireMembership, type Membership } from "@/lib/agency/service";
-import { decideRun, restoreVersion, saveInstructions, setAutonomy, setEnabled, trial } from "@/lib/agency/agents";
+import { decideRun, decideSuggestion, proposeImprovements, restoreVersion, saveInstructions, setAutonomy, setEnabled, trial } from "@/lib/agency/agents";
 import type { ActionState } from "./actions";
 import type { Autonomy } from "@/lib/agency/agents-core";
 
@@ -31,4 +31,10 @@ export async function decideRunAction(_: ActionState, fd: FormData): Promise<Act
 }
 export async function restoreVersionAction(fd: FormData) {
   await guard((m) => restoreVersion(m, "interesados", Number(fd.get("version"))));
+}
+export async function decideSuggestionAction(fd: FormData) {
+  await guard((m) => decideSuggestion(m, String(fd.get("id")), fd.get("accept") === "1"));
+}
+export async function proposeImprovementsAction(): Promise<ActionState> {
+  return guard(async (m) => { const n = await proposeImprovements(m.agency.id); if (!n) throw new Error("Aún no hay datos suficientes para proponer mejoras (hacen falta al menos 5 propuestas decididas) o no hay nada que mejorar."); }, "Hay mejoras nuevas.");
 }

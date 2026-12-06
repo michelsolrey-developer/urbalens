@@ -68,3 +68,23 @@ describe("documentos y solvencia", () => {
     expect(DocExtractSchema.safeParse({ kind: "factura", holder: null, net_monthly: null, period: null, employer: null, contract_type: null }).success).toBe(false);
   });
 });
+
+import { summarizeOutcomes, SuggestionSchema } from "./agents-core";
+describe("mejoras propuestas", () => {
+  const run = (o: Partial<{ lead_id: string; action: string; decision: string; status: string; draft: string; draft_original: string }>) => ({ lead_id: "l1", action: "pedir_documentos", decision: "Pedir DNI.", status: "enviada", draft: "Hola", draft_original: "Hola", ...o });
+  it("resume con cifras lo que ha pasado", () => {
+    const s = summarizeOutcomes([
+      run({}), run({ lead_id: "l1", decision: "Ha enviado 2 documentos. Falta: vida laboral." }), run({ lead_id: "l2", decision: "Ha enviado 1 documento. Falta: vida laboral, contrato de trabajo." }),
+      run({ lead_id: "l3", draft: "Hola Ana, gracias", draft_original: "Hola" }), run({ lead_id: "l4", status: "descartada" }),
+    ], [{ id: "l1", status: "visita", created_at: "", stage_changed_at: null }, { id: "l2", status: "nuevo", created_at: "", stage_changed_at: null }]);
+    expect(s).toMatchObject({ decided: 5, edited: 1, discarded: 1, askedTwice: 1, advanced: 1, enough: true });
+    expect(s.topMissing[0]).toEqual(["vida laboral", 2]);
+  });
+  it("con pocos datos no propone nada", () => {
+    expect(summarizeOutcomes([run({})], []).enough).toBe(false);
+  });
+  it("valida las propuestas de la IA", () => {
+    expect(SuggestionSchema.safeParse([{ title: "Pedir la vida laboral", evidence: "En 6 de 9 casos faltó.", instruction: "Pide también la vida laboral." }]).success).toBe(true);
+    expect(SuggestionSchema.safeParse([{ title: "x", evidence: "y", instruction: "z" }]).success).toBe(false);
+  });
+});

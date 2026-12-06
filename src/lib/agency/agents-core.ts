@@ -176,3 +176,38 @@ Devuelve solo JSON: {"kind":"dni"|"nomina"|"contrato"|"renta"|"trimestre"|"vida_
 - period: mes o año al que se refiere. employer: empresa (o «autónomo»).
 - contract_type: en contratos y nóminas, si es indefinido o temporal; en renta o trimestres, «autonomo».
 - Si no es legible o no es uno de estos documentos, kind = "otro" y el resto null. No inventes nada.`;
+
+/* ------------------------------ Mejoras propuestas por el agente ------------------------------ */
+
+export type OutcomeRun = { lead_id: string | null; action: string; decision: string; status: string; draft: string | null; draft_original: string | null };
+export type OutcomeLead = { id: string; status: string; created_at: string; stage_changed_at: string | null };
+
+/** Resumen con cifras de lo que ha pasado, para que la IA proponga mejoras con evidencia (y la agencia la vea). */
+export function summarizeOutcomes(runs: OutcomeRun[], leads: OutcomeLead[]) {
+  const decided = runs.filter((r) => r.status === "enviada" || r.status === "descartada");
+  const edited = decided.filter((r) => r.status === "enviada" && r.draft && r.draft_original && r.draft.trim() !== r.draft_original.trim());
+  const discarded = decided.filter((r) => r.status === "descartada");
+  const docRuns = new Map<string, number>();
+  for (const r of runs) if (r.action === "pedir_documentos" && r.lead_id) docRuns.set(r.lead_id, (docRuns.get(r.lead_id) ?? 0) + 1);
+  const askedTwice = [...docRuns.values()].filter((n) => n > 1).length;
+  const missing = new Map<string, number>();
+  for (const r of runs) { const m = r.decision.match(/Falta: (.+)\.$/); if (m) for (const k of m[1].split(", ")) missing.set(k, (missing.get(k) ?? 0) + 1); }
+  const advanced = leads.filter((l) => ["visita", "oferta", "ganado"].includes(l.status)).length;
+  return {
+    decided: decided.length, edited: edited.length, discarded: discarded.length, askedTwice, leadsWithDocRequests: docRuns.size, advanced, leads: leads.length,
+    topMissing: [...missing.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3),
+    edits: edited.slice(0, 6).map((r) => ({ before: (r.draft_original ?? "").slice(0, 700), after: (r.draft ?? "").slice(0, 700) })),
+    enough: decided.length >= 5,
+  };
+}
+
+export const SuggestionSchema = z.array(z.object({ title: z.string().min(3).max(120), evidence: z.string().min(10).max(400), instruction: z.string().min(5).max(300) })).max(3);
+
+export const SUGGEST_SYSTEM = `Eres el agente de interesados de una inmobiliaria y propones como mucho 3 mejoras a tus propias instrucciones.
+Te damos las instrucciones actuales y datos reales de lo que ha pasado (cambios que la agencia hace a tus borradores antes de enviarlos, documentos que faltan a menudo, interesados que avanzan).
+Devuelve solo JSON: [{"title":…,"evidence":…,"instruction":…}]
+- title: la mejora en pocas palabras («Pedir también la vida laboral»).
+- evidence: por qué, con las cifras de los datos («En 6 de 9 casos faltó la vida laboral y hubo que pedirla otra vez»). Nunca inventes cifras.
+- instruction: la frase exacta que se añadiría a las instrucciones.
+- Solo criterios de solvencia, documentación, tono, rapidez o disponibilidad. Nunca origen, nacionalidad, sexo, edad, religión, discapacidad u otros rasgos protegidos.
+- Si los datos no justifican ninguna mejora, devuelve [].`;

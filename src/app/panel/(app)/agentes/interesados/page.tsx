@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import Link from "@/i18n/Link";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { canManage, requireMembership } from "@/lib/agency/service";
-import { getAgent, listRuns, listVersions, type Run } from "@/lib/agency/agents";
+import { getAgent, listRuns, listSuggestions, listVersions, type Run } from "@/lib/agency/agents";
 import { ACTIONS, type Autonomy, type Rules } from "@/lib/agency/agents-core";
 import { canSend, listConnections } from "@/lib/agency/connections";
-import { InstructionsForm, RunCard, TrialButton } from "@/components/panel/AgentForms";
-import { restoreVersionAction, setAutonomyAction, toggleAgentAction } from "@/app/panel/agent-actions";
+import { ImproveButton, InstructionsForm, RunCard, TrialButton } from "@/components/panel/AgentForms";
+import { decideSuggestionAction, restoreVersionAction, setAutonomyAction, toggleAgentAction } from "@/app/panel/agent-actions";
 import { getLang } from "@/i18n/server";
 import { locale, makeT, type T } from "@/i18n/core";
 
@@ -46,18 +46,19 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
   const lang = await getLang();
   const t = makeT(lang);
   const v = (await searchParams).v ?? "config";
-  const [agent, pending, trialRuns, done, versions, conns] = await Promise.all([
+  const [agent, pending, trialRuns, done, versions, conns, suggestions] = await Promise.all([
     getAgent(m.agency.id, "interesados"),
     listRuns(m.agency.id, ["propuesta"]),
     v === "ensayo" ? listRuns(m.agency.id, ["ensayo"], 10) : Promise.resolve([]),
     v === "historial" ? listRuns(m.agency.id, ["enviada", "descartada"], 30) : Promise.resolve([]),
     v === "historial" ? listVersions(m.agency.id, "interesados") : Promise.resolve([]),
     listConnections(m.agency.id),
+    listSuggestions(m.agency.id),
   ]);
   const admin = canManage(m);
   const inbox = conns.find((c) => c.status === "activa");
   const send = conns.some(canSend);
-  const TABS: [string, string][] = [["config", t("Configurar", "Configure")], ["propuestas", t(`Por aprobar${pending.length ? ` (${pending.length})` : ""}`, `To approve${pending.length ? ` (${pending.length})` : ""}`)], ["ensayo", t("Ensayo", "Trial")], ["historial", t("Historial", "History")]];
+  const TABS: [string, string][] = [["config", t("Configurar", "Configure")], ["propuestas", t(`Por aprobar${pending.length ? ` (${pending.length})` : ""}`, `To approve${pending.length ? ` (${pending.length})` : ""}`)], ["ensayo", t("Ensayo", "Trial")], ["mejoras", t(`Mejoras${suggestions.filter((x) => x.status === "pendiente").length ? ` (${suggestions.filter((x) => x.status === "pendiente").length})` : ""}`, `Improvements${suggestions.filter((x) => x.status === "pendiente").length ? ` (${suggestions.filter((x) => x.status === "pendiente").length})` : ""}`)], ["historial", t("Historial", "History")]];
   const W: Record<Autonomy, string> = { borrador: t("Solo borrador", "Draft only"), aprobacion: t("Con tu aprobación", "With your approval"), automatico: t("Automático", "Automatic") };
   return (
     <PanelShell m={m} current="/panel/agentes" title={t("Cualificación de interesados", "Lead qualification")} sub={t("Lee a los interesados, prepara la respuesta, pide los documentos y los ordena según tus criterios.", "Reads enquiries, drafts the reply, asks for documents and ranks them by your criteria.")}
@@ -121,6 +122,20 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
               ))}</ul>
             </>)}
           </>
+        )}
+
+        {v === "mejoras" && (
+          <section className="ag-box" style={{ maxWidth: 760 }}>
+            <h2>{t("Mejoras que propone el agente", "Improvements the agent suggests")}</h2>
+            <p className="ag-help">{t("Salen de lo que ha funcionado en tu agencia: los cambios que haces a sus borradores, los documentos que faltan a menudo y los interesados que avanzan. Nada cambia sin tu visto bueno; cada mejora aceptada crea una versión nueva.", "They come from what has worked at your agency: the edits you make to its drafts, documents that are often missing and enquirers who move forward. Nothing changes without your approval; each accepted improvement creates a new version.")}</p>
+            {admin && <ImproveButton />}
+            {suggestions.length ? <ul className="ag-learn">{suggestions.map((x) => (
+              <li key={x.id}><b>{x.title}</b><p>{x.evidence}</p><p className="ag-learn-ins">«{x.instruction}»</p>
+                {x.status === "bloqueada" ? <p className="ag-learn-blocked">{t("Bloqueada", "Blocked")}: {x.blocked_reason}</p>
+                  : admin && <form action={decideSuggestionAction} className="row"><input type="hidden" name="id" value={x.id} /><button className="btn acc sm" type="submit" name="accept" value="1">{t("Añadir a las instrucciones", "Add to the instructions")}</button><button className="btn ghost sm" type="submit" name="accept" value="0">{t("Descartar", "Discard")}</button></form>}
+              </li>
+            ))}</ul> : <p className="muted t-14" style={{ margin: 0 }}>{t("Todavía no hay mejoras. El agente las propone una vez por semana cuando tiene al menos 5 propuestas decididas.", "No improvements yet. The agent suggests them once a week when it has at least 5 decided proposals.")}</p>}
+          </section>
         )}
 
         {v === "historial" && (

@@ -6,7 +6,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askClaude } from "@/lib/ai/claude";
 import { enqueue, registerJob } from "@/lib/jobs/queue";
-import { ACTIONS, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, UNDERSTAND_SYSTEM, decideWithDocs, defaultAutonomy, incomesFrom, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type LeadDoc, type Rules } from "./agents-core";
+import { ACTIONS, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, SUGGEST_SYSTEM, SuggestionSchema, UNDERSTAND_SYSTEM, summarizeOutcomes, type OutcomeLead, type OutcomeRun, decideWithDocs, defaultAutonomy, incomesFrom, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type LeadDoc, type Rules } from "./agents-core";
 import { canManage, type Membership } from "./service";
 
 export type Agent = { id: string | null; kind: AgentKind; enabled: boolean; instructions: string; rules: Rules; autonomy: Record<string, Autonomy>; version: number; updated_at: string | null; updated_by: string | null };
@@ -161,6 +161,69 @@ export async function decideRun(m: Membership, runId: string, status: "enviada" 
   const patch: Record<string, unknown> = { status, sent_via: status === "enviada" ? "manual" : null, decided_by: m.userId, decided_at: new Date().toISOString() };
   if (draft != null) patch.draft = draft.slice(0, 8000);
   await db().from("agency_agent_runs").update(patch).eq("id", runId).eq("agency_id", m.agency.id).eq("status", "propuesta");
+}
+
+/* ------------------------------ Mejoras propuestas ------------------------------ */
+
+export type Suggestion = { id: string; title: string; evidence: string; instruction: string; status: string; blocked_reason: string | null; created_at: string };
+
+export async function listSuggestions(agencyId: string): Promise<Suggestion[]> {
+  const { data } = await db().from("agency_agent_suggestions").select("id, title, evidence, instruction, status, blocked_reason, created_at").eq("agency_id", agencyId).eq("agent_kind", "interesados").in("status", ["pendiente", "bloqueada"]).order("created_at", { ascending: false }).limit(20);
+  return (data ?? []) as Suggestion[];
+}
+
+/**
+ * El agente mira lo que ha pasado (cambios a sus borradores, documentos que faltan, interesados que avanzan)
+ * y propone como mucho 3 mejoras a sus instrucciones. Las que usarían rasgos protegidos quedan bloqueadas.
+ */
+export async function proposeImprovements(agencyId: string) {
+  const agent = await getAgent(agencyId, "interesados");
+  if (!agent.id) return 0;
+  const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
+  const [{ data: runs }, { data: leads }, { data: prev }] = await Promise.all([
+    db().from("agency_agent_runs").select("lead_id, action, decision, status, draft, draft_original").eq("agency_id", agencyId).eq("agent_kind", "interesados").neq("status", "ensayo").gte("created_at", since).limit(500),
+    db().from("agency_leads").select("id, status, created_at, stage_changed_at").eq("agency_id", agencyId).gte("created_at", since).limit(1000),
+    db().from("agency_agent_suggestions").select("title").eq("agency_id", agencyId).eq("agent_kind", "interesados"),
+  ]);
+  const sum = summarizeOutcomes((runs ?? []) as OutcomeRun[], (leads ?? []) as OutcomeLead[]);
+  if (!sum.enough) return 0;
+  const out = await askClaude({ system: SUGGEST_SYSTEM, effort: "medium", maxTokens: 2000, prompt: `Instrucciones actuales:\n${agent.instructions}\n\nDatos de los últimos 60 días:\n${JSON.stringify({ ...sum, enough: undefined })}` });
+  const j = out.match(/\[[\s\S]*\]/)?.[0];
+  const list = j ? (() => { try { return SuggestionSchema.safeParse(JSON.parse(j)).data ?? []; } catch { return []; } })() : [];
+  const seen = new Set((prev ?? []).map((x) => x.title.toLowerCase()));
+  const rows = list.filter((x) => !seen.has(x.title.toLowerCase())).map((x) => {
+    const bad = protectedCriteria(`${x.title}. ${x.instruction}`);
+    return { agency_id: agencyId, agent_kind: "interesados", title: x.title, evidence: x.evidence, instruction: x.instruction, status: bad.length ? "bloqueada" : "pendiente", blocked_reason: bad.length ? `Sería discriminación por ${bad.join(" y ")}. El agente no puede aprender esto.` : null };
+  });
+  if (rows.length) await db().from("agency_agent_suggestions").insert(rows);
+  return rows.length;
+}
+
+/** Aceptar una mejora: se añade a las instrucciones y queda una versión nueva con su nota. */
+export async function decideSuggestion(m: Membership, id: string, accept: boolean) {
+  if (!canManage(m)) throw new Error("Solo el propietario o un administrador puede cambiar los agentes.");
+  const { data: sg } = await db().from("agency_agent_suggestions").select("title, instruction, status").eq("id", id).eq("agency_id", m.agency.id).maybeSingle();
+  if (!sg || sg.status !== "pendiente") return;
+  if (accept) {
+    const cur = await getAgent(m.agency.id, "interesados");
+    const text = `${cur.instructions.trim()}\n${sg.instruction.trim()}`;
+    if (protectedCriteria(text).length) throw new Error("Esa mejora no se puede aplicar: usaría criterios protegidos.");
+    const rules = await understand(text);
+    await saveVersion(m, "interesados", { instructions: text, rules, autonomy: cur.autonomy }, `Mejora aceptada: ${sg.title}`);
+  }
+  await db().from("agency_agent_suggestions").update({ status: accept ? "aceptada" : "descartada", decided_by: m.userId, decided_at: new Date().toISOString() }).eq("id", id);
+}
+
+/** Tarea diaria: cada agencia con el agente activo recibe propuestas como mucho una vez por semana. */
+export async function weeklyImprovements() {
+  const { data } = await db().from("agency_agents").select("agency_id").eq("kind", "interesados").eq("enabled", true).limit(5000);
+  const week = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  let made = 0;
+  for (const a of data ?? []) {
+    const { count } = await db().from("agency_agent_suggestions").select("id", { count: "exact", head: true }).eq("agency_id", a.agency_id).gte("created_at", week);
+    if (!count) made += await proposeImprovements(a.agency_id).catch((e) => { console.error("mejoras", a.agency_id, e); return 0; });
+  }
+  return made;
 }
 
 /** Se llama al crear una oportunidad desde el correo: si el agente está activo, prepara su propuesta. */
