@@ -61,7 +61,8 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
       lang={lang}
       signedIn={!!user}
       owner={canUseReaders}
-      before={<>{notice}<ReportTools /></>}
+      before={notice}
+      tools={<ReportTools />}
       after={isOwner && chat ? <ReportAssistant reportId={id} initial={chat.messages} left={REPORT_CHAT_LIMIT - chat.questions} starters={lang === "en" ? PARTICULAR_STARTERS_EN : PARTICULAR_STARTERS} /> : null}
     />
   );

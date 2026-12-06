@@ -11,13 +11,24 @@ import { tr } from "@/i18n/dict";
 export function ReportTools() {
   const t = useT();
   const [copied, setCopied] = useState(false);
-  async function copy() {
-    try { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* sin permiso: el usuario puede copiar la URL */ }
+  async function share() {
+    const url = location.href;
+    // En el móvil, el menú de compartir del sistema (WhatsApp, correo…); si no hay o se cancela, se copia el enlace.
+    if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) {
+      try { await navigator.share({ title: document.title, url }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* sin permiso: el usuario puede copiar la URL */ }
   }
   return (
     <div className="rep-tools no-print">
-      <button type="button" className="btn ghost" onClick={() => { document.querySelectorAll("details").forEach((d) => { d.open = true; }); window.print(); }}>{t("Descargar PDF", "Download PDF")}</button>
-      <button type="button" className="btn ghost" onClick={copy}>{copied ? t("Enlace copiado", "Link copied") : t("Copiar enlace para compartir", "Copy link to share")}</button>
+      <div className="rep-tools-btns">
+        <button type="button" className="btn ghost sm" onClick={share} aria-live="polite">{copied ? t("Enlace copiado", "Link copied") : t("Compartir", "Share")}</button>
+        <button type="button" className="btn ghost sm" onClick={() => { document.querySelectorAll("details").forEach((d) => { d.open = true; }); window.print(); }}>{t("Descargar PDF", "Download PDF")}</button>
+      </div>
+      <p className="rep-tools-note">{t(
+        "Quien abra el enlace verá este informe completo, sin necesidad de cuenta. Tus casillas y notas de la visita no se comparten: se quedan en este dispositivo.",
+        "Anyone with the link sees this full report, no account needed. Your viewing ticks and notes aren't shared: they stay on this device.",
+      )}</p>
     </div>
   );
 }

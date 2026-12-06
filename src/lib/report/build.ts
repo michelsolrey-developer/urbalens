@@ -334,20 +334,22 @@ async function environment(p: ResolvedProperty, district: string | null, run: Ru
   if (noise?.length) {
     const lden = Math.max(...noise.map((n) => Number(n.lden ?? 0)));
     const ln = Math.max(...noise.map((n) => Number(n.ln ?? 0)));
+    const noiseLevel: Check["level"] = lden >= 65 || ln >= 55 ? "red" : lden >= 55 || ln >= 45 ? "amber" : "green";
     checks.push({
       id: "ruido", title: "Ruido en la calle",
-      level: lden >= 65 || ln >= 55 ? "red" : lden >= 55 || ln >= 45 ? "amber" : "green",
-      detail: `Lden ${Math.round(lden)} dB${ln ? `, noche ${Math.round(ln)} dB` : ""} en el tramo de calle más cercano. La OMS recomienda menos de 53 dB (Lden) y 45 dB de noche por tráfico.`,
+      level: noiseLevel,
+      detail: `${noiseLevel === "red" ? "Calle ruidosa: el tráfico supera con margen lo que la OMS considera perjudicial." : noiseLevel === "amber" ? "Hay ruido de tráfico por encima de lo que recomienda la OMS; se nota más con las ventanas abiertas." : "Calle tranquila para estar en ciudad."} Datos: ${Math.round(lden)} dB de media en el día completo (Lden)${ln ? ` y ${Math.round(ln)} dB de noche` : ""} en el tramo de calle más cercano; la OMS recomienda menos de 53 dB y 45 dB de noche.`,
       source: "Ajuntament de Barcelona · Mapa estratègic de soroll",
       ask: lden >= 55 ? "Pregunta por la orientación de los dormitorios y el tipo de ventanas." : undefined,
     });
   }
   if (air) {
     const no2 = air.no2 ?? 0, pm = air.pm10 ?? 0;
+    const airLevel: Check["level"] = no2 > AIR_GUIDES.no2.eu || pm > AIR_GUIDES.pm10.eu ? "red" : no2 > AIR_GUIDES.no2.who * 2 || pm > AIR_GUIDES.pm10.who * 2 ? "amber" : "green";
     checks.push({
       id: "aire", title: "Calidad del aire",
-      level: no2 > AIR_GUIDES.no2.eu || pm > AIR_GUIDES.pm10.eu ? "red" : no2 > AIR_GUIDES.no2.who * 2 || pm > AIR_GUIDES.pm10.who * 2 ? "amber" : "green",
-      detail: `Estación ${air.station} (a ${(air.distanceM / 1000).toFixed(1)} km). Media de ${air.days} días: NO₂ ${air.no2 ?? "—"} µg/m³, PM10 ${air.pm10 ?? "—"} µg/m³. Guía OMS anual: 10 y 15; límite UE: 40.`,
+      level: airLevel,
+      detail: `${airLevel === "red" ? "El aire de la zona supera el límite legal europeo." : airLevel === "amber" ? "El aire cumple el límite europeo, pero está bastante por encima de lo que recomienda la OMS, como en buena parte de la ciudad." : "El aire de la zona está en niveles buenos para una ciudad."} Datos: estación ${air.station} (a ${(air.distanceM / 1000).toFixed(1)} km), media de ${air.days} días de dióxido de nitrógeno (NO₂) ${air.no2 ?? "—"} µg/m³ y partículas (PM10) ${air.pm10 ?? "—"} µg/m³. Guía anual de la OMS: 10 y 15; límite de la UE: 40.`,
       source: "Generalitat · XVPCA",
     });
   }

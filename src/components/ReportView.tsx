@@ -9,6 +9,7 @@ import { goVerdict, type GoLevel, type PhotoFinding } from "@/lib/report/advisor
 import { mediaFor } from "@/lib/report/media-core";
 import { ReportGallery, ReportTimeline } from "@/components/ReportMedia";
 import { ListingPhotos } from "@/components/ListingPhotos";
+import { QuestionNav } from "@/components/QuestionNav";
 import { VisitList } from "@/components/VisitList";
 import { PriceBar } from "@/components/PriceBar";
 import { regionOfSections } from "@/lib/region";
@@ -39,7 +40,7 @@ const TONE_OF = { red: "problema", amber: "atencion", green: "bien", unknown: "s
 
 /** Cuerpo del informe 2.0: seis preguntas, cada una con su respuesta en una frase y la fuente debajo.
  *  Se usa en /informe/[id] y en el enlace con la marca de la agencia (/r/[token]). */
-export function ReportView({ r, signedIn, shared = false, owner = true, before, after, lang = "es" }: { r: ReportRow; signedIn: boolean; shared?: boolean; owner?: boolean; before?: React.ReactNode; after?: React.ReactNode; lang?: Lang }) {
+export function ReportView({ r, signedIn, shared = false, owner = true, before, after, tools, lang = "es" }: { r: ReportRow; signedIn: boolean; shared?: boolean; owner?: boolean; before?: React.ReactNode; after?: React.ReactNode; tools?: React.ReactNode; lang?: Lang }) {
   const t = makeT(lang);
   const e = (n: number) => eur(n, lang);
   const p = (Array.isArray(r.properties) ? r.properties[0] : r.properties) as { ref_catastral: string; address: string | null; year_built: number | null; built_m2: number | null; use: string | null; lat?: number | null } | null;
@@ -80,6 +81,10 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
       </li>
     );
   };
+  const SHORT: Record<string, string> = {
+    veredicto: t("Veredicto", "Verdict"), precio: t("Precio", "Price"), coste: t("Coste", "Cost"),
+    preguntar: t("Visita", "Viewing"), vivir: t("Vivir aquí", "Living here"), firmar: t("Firma", "Signing"),
+  };
   const region = regionOfSections(s);
   const isBcn = /^barcelona$/i.test(s.zona?.municipality ?? "");
   const addr = p?.address ? readableAddress(p.address, lang) : { line: input.query, place: null };
@@ -106,7 +111,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
         <nav className="rp-toc" aria-label={t("Preguntas del informe", "Report questions")}>
           <ol>
             {Q.map((x) => (
-              <li key={x.id}><a href={`#${x.id}`}><span className={`rp-mk ${x.a.tone}`}><ToneMark tone={x.a.tone} size={15} /><span className="rp-sr">{WORD[x.a.tone]}: </span></span><span><b>{x.q}</b><small>{x.a.short}</small></span></a></li>
+              <li key={x.id}><a href={`#${x.id}`}><span className={`rp-mk ${x.a.tone}`}><ToneMark tone={x.a.tone} size={15} /></span><span><b>{x.q}</b><span className="rp-sr"> {WORD[x.a.tone]}. </span><small>{x.a.short}</small></span></a></li>
             ))}
           </ol>
           {!!fuentes.length && <p className="rp-toc-src">{t(`Cruzado con ${ok} fuentes oficiales.`, `Cross-checked with ${ok} official sources.`)} <a href="#fuentes">{t("Ver todas", "See all")}</a></p>}
@@ -141,10 +146,15 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
             <p className="rp-go-legal">{t("Es nuestra lectura de los datos oficiales que ves en este informe, no asesoramiento jurídico. La decisión es tuya.", "This is our reading of the official data in this report, not legal advice. The decision is yours.")}</p>
             <ol className="rp-sum" aria-label={t("Las respuestas del informe", "The report's answers")}>
               {Q.slice(1).map((x) => (
-                <li key={x.id}><a href={`#${x.id}`}><span className={`rp-mk ${x.a.tone}`}><ToneMark tone={x.a.tone} size={15} /><span className="rp-sr">{WORD[x.a.tone]}: </span></span><b>{x.q}</b><span>{x.a.short}</span></a></li>
+                <li key={x.id}><a href={`#${x.id}`}><span className={`rp-mk ${x.a.tone}`}><ToneMark tone={x.a.tone} size={15} /></span><b>{x.q}</b><span className="rp-sr"> {WORD[x.a.tone]}. </span><span>{x.a.short}</span></a></li>
               ))}
             </ol>
+            {tools}
           </section>
+          <QuestionNav
+            label={t("Ir a una pregunta", "Jump to a question")}
+            items={Q.map((x) => ({ id: x.id, tone: x.a.tone, word: WORD[x.a.tone], label: SHORT[x.id] ?? x.q }))}
+          />
 
           {(photos || (!shared && owner)) && (
             <section id="fotos" className="rp-q">
