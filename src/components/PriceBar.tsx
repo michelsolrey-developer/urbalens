@@ -13,15 +13,15 @@ export function PriceBar({ bar, lang = "es" }: { bar: Bar; lang?: Lang }) {
   const at = (v: number) => `${(((v - lo) / (hi - lo)) * 100).toFixed(1)}%`;
   const diff = Math.round((bar.ask / bar.ref - 1) * 100);
   const label = t(
-    `Este piso: ${n(bar.ask)} €/m². Valor tasado medio de la zona: ${n(bar.ref)} €/m²${bar.prev ? `; hace un año, ${n(bar.prev)} €/m²` : ""}. Diferencia: ${diff >= 0 ? "+" : ""}${diff} %.`,
-    `This flat: ${n(bar.ask)} €/m². Area average appraised value: ${n(bar.ref)} €/m²${bar.prev ? `; a year ago, ${n(bar.prev)} €/m²` : ""}. Difference: ${diff >= 0 ? "+" : ""}${diff}%.`,
+    `Este piso: ${n(bar.ask)} €/m². Valor tasado medio de la zona: ${n(bar.ref)} €/m²${bar.prev ? `; hace un año, ${n(bar.prev)} €/m²` : ""}. Diferencia: ${diff > 0 ? "+" : ""}${diff} %.`,
+    `This flat: ${n(bar.ask)} €/m². Area average appraised value: ${n(bar.ref)} €/m²${bar.prev ? `; a year ago, ${n(bar.prev)} €/m²` : ""}. Difference: ${diff > 0 ? "+" : ""}${diff}%.`,
   );
   return (
     <figure className="pbar" role="img" aria-label={label}>
       <div className="pbar-nums" aria-hidden="true">
         <div><small>{t("Este piso", "This flat")}</small><b>{n(bar.ask)} <i>€/m²</i></b></div>
         <div><small>{t("Valor tasado medio", "Average appraised value")}</small><b className="ref">{n(bar.ref)} <i>€/m²</i></b></div>
-        <div className="pbar-diff"><small>{t("Diferencia", "Difference")}</small><b>{diff >= 0 ? "+" : "−"}{Math.abs(diff)} %</b></div>
+        <div className="pbar-diff"><small>{t("Diferencia", "Difference")}</small><b>{diff > 0 ? "+" : diff < 0 ? "−" : ""}{Math.abs(diff)} %</b></div>
       </div>
       <div className="pbar-track" aria-hidden="true">
         <span className="pbar-fill" style={{ left: at(Math.min(bar.ask, bar.ref)), width: `calc(${at(Math.max(bar.ask, bar.ref))} - ${at(Math.min(bar.ask, bar.ref))})` }} />

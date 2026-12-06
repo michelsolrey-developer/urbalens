@@ -99,6 +99,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
     <div className="rp">
       <header className="rp-head">
         <div className="wrap rp-head-in">
+          <p className="rp-print-brand" aria-hidden="true">Urbalens · {t("informe del piso", "property report")} · {(process.env.NEXT_PUBLIC_SITE_URL || "https://urbalens.com").replace(/^https?:\/\//, "")}/informe/{r.id.slice(0, 8)}…</p>
           <h1>{addr.line}</h1>
           <p className="rp-meta">{facts.join(" · ")}</p>
           <p className="rp-date">{t("Datos consultados el", "Data checked on")} {new Date(r.created_at).toLocaleDateString(locale(lang))}<span className="rp-ref"> · {t("Ref. catastral", "Cadastral ref.")} {p?.ref_catastral}</span></p>

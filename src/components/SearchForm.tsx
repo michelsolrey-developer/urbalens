@@ -6,6 +6,8 @@ import type { Candidate } from "@/lib/agency/assistant-core";
 import { useLang, useT } from "@/i18n/client";
 import { tr, trUnit, trUse } from "@/i18n/dict";
 import { useDictation } from "@/components/panel/useDictation";
+import { readableAddress } from "@/lib/report/address";
+import { miles } from "@/lib/sources/valor-tasado";
 import { describe, needsHelp, parseRequest, type ParsedRequest } from "@/lib/report/request-parse";
 
 type Found = { address: string | null; parcelRef: string; candidates: Candidate[]; suggestedRef: string | null };
@@ -26,6 +28,7 @@ export function SearchForm() {
   const router = useRouter();
   const [busy, setBusy] = useState<"locate" | "report" | null>(null);
   const [ready, setReady] = useState(false);
+  const [noPhoto, setNoPhoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [found, setFound] = useState<Found | null>(null);
   const [extra, setExtra] = useState<{ price?: string; advertisedM2?: string }>({});
@@ -75,7 +78,7 @@ export function SearchForm() {
       const res = await fetch("/api/reports/locate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: p.query, floor: f.floor || undefined, door: f.door || undefined }) });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? t("No encontramos esa dirección.", "We couldn't find that address."));
-      setFound(json); setRef(json.suggestedRef);
+      setNoPhoto(false); setFound(json); setRef(json.suggestedRef);
     } catch (err) {
       setError(err instanceof Error ? tr(err.message, lang) : t("Error inesperado.", "Unexpected error."));
     } finally {
@@ -141,10 +144,18 @@ export function SearchForm() {
 
       {found && (
         <div className="card sf-verify">
-          <div>
-            <div className="eyebrow">{t("Finca encontrada en el Catastro", "Building found in the Cadastre")}</div>
-            <b className="sf-addr">{found.address ?? t("Finca", "Building")}</b>
-            <span className="muted sf-parcel">{t("Parcela", "Plot")} {found.parcelRef}</span>
+          <div className="sf-found">
+            {!noPhoto && (
+              // eslint-disable-next-line @next/next/no-img-element -- foto del Catastro servida por /api/fachada
+              <img className="sf-photo" src={`/api/fachada?parcela=${encodeURIComponent(found.parcelRef)}`} alt={t("Fachada del edificio según el Catastro", "The building's façade, from the Cadastre")} onError={() => setNoPhoto(true)} />
+            )}
+            <div>
+              <div className="eyebrow">{t("Finca encontrada en el Catastro", "Building found in the Cadastre")}</div>
+              <b className="sf-addr">{found.address ? readableAddress(found.address.replace(/\s+(Es|Pl|Pt):\S+/gi, ""), lang).line : t("Finca", "Building")}</b>
+              {found.address && readableAddress(found.address, lang).place && <span className="sf-sub">{readableAddress(found.address, lang).place}</span>}
+              <span className="muted sf-parcel">{t("Parcela", "Plot")} {found.parcelRef}</span>
+              {!noPhoto && <span className="sf-sub muted">{t("¿Es este edificio? Foto oficial del Catastro.", "Is this the building? Official Cadastre photo.")}</span>}
+            </div>
           </div>
           {found.candidates.length > 1 && (
             <>
@@ -167,6 +178,16 @@ export function SearchForm() {
             <div className="sf-rc">
               <span className="eyebrow">{t("Referencia catastral", "Cadastral reference")}</span>
               <code>{fmtRc(ref)}</code>
+              <p className="sf-recap">
+                <span>{t("Vas a pedir el informe de", "You're requesting the report on")}</span>
+                <b>{[
+                  found.candidates.find((c) => c.ref === ref) ? trUnit(found.candidates.find((c) => c.ref === ref)!.label, lang) : null,
+                  kind === "compra" ? t("para comprar", "to buy") : t("para alquilar", "to rent"),
+                  extra.price ? (kind === "alquiler" ? t(`${miles(+extra.price)} € al mes`, `€${miles(+extra.price, ",")} a month`) : t(`${miles(+extra.price)} €`, `€${miles(+extra.price, ",")}`)) : null,
+                  extra.advertisedM2 ? t(`${extra.advertisedM2} m² en el anuncio`, `${extra.advertisedM2} m² advertised`) : null,
+                ].filter(Boolean).join(" · ")}</b>
+                {!extra.price && <small>{t("Sin precio no podemos decirte si es caro ni cuánto te costará. Añádelo en «Afinar».", "Without a price we can't tell you whether it's expensive or what it will cost. Add it under \"Refine\".")}</small>}
+              </p>
               <label className="sf-check">
                 <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
                 <span>{t("He comprobado que es la vivienda que busco (anuncio, nota simple o ficha del Catastro).", "I have checked this is the home I'm looking for (listing, registry extract or Cadastre record).")}</span>

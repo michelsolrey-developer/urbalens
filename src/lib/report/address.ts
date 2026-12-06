@@ -62,7 +62,8 @@ export function readableAddress(raw: string | null | undefined, lang: Lang = "es
   if (es && !/^(1|T)$/i.test(es)) bits.push(lang === "en" ? `staircase ${es}` : `escalera ${es}`);
   if (pl) bits.push(floorLabel(pl, lang));
   if (pt) bits.push(doorLabel(pt, lang));
-  const street = `${VIA[via.toUpperCase()][lang === "en" ? 1 : 0]} ${titleCase(name)} ${num.toUpperCase() === "S/N" ? "s/n" : Number(num) || num}`;
+  // Tras el tipo de vía, «de», «del», «la»… van en minúscula: «Calle de Sant Joan», no «Calle De Sant Joan».
+  const street = `${VIA[via.toUpperCase()][lang === "en" ? 1 : 0]} ${titleCase(name).replace(/^(\S+)/, (w) => (SMALL.has(w.toLowerCase()) ? w.toLowerCase() : w))} ${num.toUpperCase() === "S/N" ? "s/n" : Number(num) || num}`;
   const town = muni ? titleCase(muni) : null;
   const province = prov ? titleCase(prov) : null;
   const place = town ? [cp, town].filter(Boolean).join(" ") + (province && province.toLowerCase() !== town.toLowerCase() ? ` (${province})` : "") : null;

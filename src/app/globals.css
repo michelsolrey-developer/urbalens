@@ -1596,3 +1596,31 @@ table.tbl.bo-compact { min-width: 0; }
   .rp-go { box-shadow: none; background: none; padding: 0; animation: none; }
   .rp-shot-img { box-shadow: none; border: 1px solid #ccc; }
 }
+
+/* Buscador: confirmar el edificio con su foto y resumir lo que se va a pedir */
+.sf-found { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.sf-found > div { display: grid; gap: 2px; }
+.sf-photo { width: 100%; max-width: 220px; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 35%; border-radius: var(--r-md); background: var(--soft); box-shadow: var(--sh-1), 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent); }
+@media (min-width: 560px) { .sf-found:has(.sf-photo) { grid-template-columns: 168px minmax(0, 1fr); } }
+.sf-recap { display: grid; gap: 3px; margin: 12px 0 4px; padding: 12px 14px; border-radius: var(--r-md); background: var(--accent-soft); font-size: 14px; }
+.sf-recap span { color: color-mix(in srgb, var(--ink) 75%, var(--accent-soft)); }
+.sf-recap b { font-size: 16px; font-weight: 600; }
+.sf-recap small { font-size: 13px; color: color-mix(in srgb, var(--ink) 75%, var(--accent-soft)); }
+.sf-sub { font-size: 14px; }
+
+/* PDF del informe: márgenes de página, sin controles interactivos y con la marca arriba */
+.rp-print-brand { display: none; }
+@media print {
+  @page { margin: 16mm 14mm 18mm; }
+  .rp-print-brand { display: block; margin: 0 0 10px; font-size: 11px; color: #555; letter-spacing: .02em; }
+  .rp .ctrl, .rp .qn, .rp summary svg, .ck-count .ck-hint { display: none !important; }
+  .rp .split { display: block; }
+  .rp-q { break-inside: auto; padding-block: 16px; }
+  .rp-q h2, .rp-a, .rp-go-v { break-after: avoid; }
+  .rp-f, .rp-plan li, .rp-ask li, .rp-dl > div, .rp-cost tr { break-inside: avoid; }
+  .rp a { color: inherit; text-decoration: none; }
+}
+/* Datos extremos: textos sin espacios no rompen la lista; las cifras de la barra se alinean abajo. */
+.ck-list b, .ck-list small, .ck-note { overflow-wrap: anywhere; }
+.pbar-nums { align-items: end; }
+@media (max-width: 380px) { .pbar-nums { gap: 8px; } .pbar-nums small { font-size: 12px; } }

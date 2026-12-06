@@ -20,4 +20,9 @@ describe("dirección legible", () => {
   it("si no se reconoce, tal cual", () => {
     expect(readableAddress("Carrer de Mallorca 220")).toEqual({ line: "Carrer de Mallorca 220", place: null });
   });
+  it("partícula inicial en minúscula y nombres muy largos", () => {
+    const a = readableAddress("CL DE SANT JOAN DE LA SALLE 1234B Es:A Pl:SA Pt:IZ 08960 SANT JUST DESVERN (BARCELONA)");
+    expect(a.line).toBe("Calle de Sant Joan de la Salle 1234B, escalera A sobreático izquierda");
+    expect(a.place).toBe("08960 Sant Just Desvern (Barcelona)");
+  });
 });
