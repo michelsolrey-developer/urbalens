@@ -9,6 +9,7 @@ import { goVerdict, type GoLevel, type PhotoFinding } from "@/lib/report/advisor
 import { mediaFor } from "@/lib/report/media-core";
 import { ReportGallery, ReportTimeline } from "@/components/ReportMedia";
 import { ListingPhotos } from "@/components/ListingPhotos";
+import { VisitList } from "@/components/VisitList";
 import { PriceBar } from "@/components/PriceBar";
 import { regionOfSections } from "@/lib/region";
 import { eur } from "@/lib/format";
@@ -210,9 +211,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
             <h2>{Q[3].q}</h2>
             <p className="rp-a">{ask.answer}</p>
             {!!ask.items.length && (
-              <ul className="rp-ask">
-                {ask.items.map((c) => <li key={c.id}><span className="rp-box" aria-hidden="true" /><div><b>{c.ask}</b><small>{c.title} · {c.source}</small></div></li>)}
-              </ul>
+              <VisitList reportId={r.id} list="visita" lang={lang} items={ask.items.map((c) => ({ id: c.id, title: c.ask ?? c.title, sub: `${c.title} · ${c.source}` }))} />
             )}
           </section>
 
@@ -249,9 +248,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
           <section id="firmar" className="rp-q">
             <h2>{Q[5].q}</h2>
             <p className="rp-a">{sign.answer}</p>
-            <ul className="rp-ask">
-              {sign.docs.map((d) => <li key={d.id}><span className="rp-box" aria-hidden="true" /><div><b>{d.title}</b><small>{d.why}</small></div></li>)}
-            </ul>
+            <VisitList reportId={r.id} list="firma" lang={lang} items={sign.docs.map((d) => ({ id: d.id, title: d.title, sub: d.why }))} />
             {!shared && owner && (
               <div className="rp-reader no-print">
                 <h3>{t("¿Ya tienes alguno? Súbelo y lo revisamos", "Already have one? Upload it and we'll check it")}</h3>
