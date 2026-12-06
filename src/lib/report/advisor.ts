@@ -12,7 +12,7 @@ export type GoLevel = "adelante" | "aclara" | "para" | "descarta" | "sin_datos";
 export type Reason = { id: string; text: string; source: string; tone: "bien" | "atencion" | "problema" };
 export type Step = { id: string; text: string; why: string; href?: string };
 export type PhotoFinding = { photo: number; room: string | null; level: "red" | "amber" | "green"; title: string; detail: string };
-export type GoVerdict = { level: GoLevel; title: string; line: string; against: Reason[]; favour: Reason[]; next: Step[] };
+export type GoVerdict = { level: GoLevel; title: string; line: string; against: Reason[]; favour: Reason[]; next: Step[]; /** Cuántos puntos en contra hay en total (la lista muestra los 3 primeros). */ againstTotal: number };
 
 /** Problemas de fondo: si están en rojo, el piso no sirve para lo que se busca salvo que se resuelvan por escrito. */
 const DECISIVE = new Set(["uso", "calificacion"]);
@@ -43,29 +43,29 @@ export function goVerdict(s: ReportSections, input: ReportInput, lang: Lang = "e
 
   const decisive = red.find((c) => DECISIVE.has(c.id));
   if (decisive) return {
-    level: "descarta", title: t("Descártalo", "Rule it out"), against: top, favour, next,
+    level: "descarta", title: t("Descártalo", "Rule it out"), against: top, againstTotal: against.length, favour, next,
     line: t(`Hay un problema de fondo: ${decisive.title.toLowerCase()}. Con estos datos no merece la pena seguir, salvo que el vendedor lo resuelva por escrito.`, `There's a fundamental problem: ${decisive.title.toLowerCase()}. On this data it isn't worth going further unless the seller resolves it in writing.`),
   };
   const serious = red.length + pRed.length;
   if (serious) return {
-    level: "para", title: t("Para: hay algo serio", "Stop: there's something serious"), against: top, favour, next,
+    level: "para", title: t("Para: hay algo serio", "Stop: there's something serious"), against: top, againstTotal: against.length, favour, next,
     line: serious === 1
       ? t("Hay un problema que puede hacerte descartarlo. Resuélvelo antes de dedicarle más tiempo o dinero.", "There's one problem that could make you rule it out. Resolve it before spending more time or money.")
       : t(`Hay ${serious} problemas que pueden hacerte descartarlo. Resuélvelos antes de dedicarle más tiempo o dinero.`, `There are ${serious} problems that could make you rule it out. Resolve them before spending more time or money.`),
   };
   const doubts = amber.length + pAmber.length + (isTense ? 1 : 0);
   if (doubts) return {
-    level: "aclara", title: t("Adelante, pero aclara esto antes", "Go ahead, but clear this up first"), against: top, favour, next,
+    level: "aclara", title: t("Adelante, pero aclara esto antes", "Go ahead, but clear this up first"), against: top, againstTotal: against.length, favour, next,
     line: doubts === 1
       ? t("Merece la visita. Aclara una cosa antes de ofertar o firmar.", "It's worth viewing. Clear up one thing before you offer or sign.")
       : t(`Merece la visita. Aclara ${doubts} cosas antes de ofertar o firmar.`, `It's worth viewing. Clear up ${doubts} things before you offer or sign.`),
   };
   if (green.length + pGreen.length >= 3) return {
-    level: "adelante", title: t("Adelante", "Go ahead"), against: [], favour, next,
+    level: "adelante", title: t("Adelante", "Go ahead"), against: [], againstTotal: 0, favour, next,
     line: t("Los registros oficiales no muestran nada que te haga descartarlo. Visítalo y pide los documentos antes de firmar.", "The official records show nothing that would make you rule it out. View it and ask for the documents before you sign."),
   };
   return {
-    level: "sin_datos", title: t("Aún no podemos decirlo", "We can't say yet"), against: top, favour, next,
+    level: "sin_datos", title: t("Aún no podemos decirlo", "We can't say yet"), against: top, againstTotal: against.length, favour, next,
     line: t("Los registros no tienen datos suficientes de este piso. Sigue el plan: lo que falta se aclara en la visita y con los documentos.", "The records don't hold enough data on this flat. Follow the plan: what's missing gets cleared up at the viewing and with the documents."),
   };
 }

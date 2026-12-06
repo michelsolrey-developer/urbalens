@@ -130,7 +130,9 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
               <div className="rp-go-cols">
                 {!!go.against.length && <div><h3>{t("Lo que pesa en contra", "What counts against it")}</h3><ul className="rp-fs">{go.against.map((x) => (
                   <li key={x.id} className={`rp-f ${x.tone}`}><span className="rp-mk"><ToneMark tone={x.tone} /></span><div><p><b className="rp-sr">{WORD[x.tone]}. </b>{x.text}</p><small>{x.source}</small></div></li>
-                ))}</ul></div>}
+                ))}</ul>{go.againstTotal > go.against.length && <p className="rp-go-more">{go.againstTotal - go.against.length === 1
+                  ? t("Y 1 punto más en las preguntas de abajo.", "And 1 more point in the questions below.")
+                  : t(`Y ${go.againstTotal - go.against.length} puntos más en las preguntas de abajo.`, `And ${go.againstTotal - go.against.length} more points in the questions below.`)}</p>}</div>}
                 {!!go.favour.length && <div><h3>{t("Lo que juega a favor", "What counts in its favour")}</h3><ul className="rp-fs">{go.favour.map((x) => (
                   <li key={x.id} className="rp-f bien"><span className="rp-mk"><ToneMark tone="bien" /></span><div><p><b className="rp-sr">{WORD.bien}. </b>{x.text}</p><small>{x.source}</small></div></li>
                 ))}</ul></div>}

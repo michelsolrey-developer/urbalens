@@ -7,6 +7,12 @@ const sec = (checks: Check[], mercado: ReportSections["mercado"] = []): ReportSe
 const compra = { query: "x", kind: "compra" as const };
 
 describe("¿Sigo adelante?", () => {
+  it("con más de 3 dudas: la lista muestra 3 y dice cuántas hay en total", () => {
+    const v = goVerdict(sec(["a", "b", "c", "d", "e"].map((id) => c(id, "amber"))), compra);
+    expect(v.line).toMatch(/Aclara 5 cosas/);
+    expect(v.against).toHaveLength(3);
+    expect(v.againstTotal).toBe(5);
+  });
   it("con todo en verde: adelante, con motivos a favor y documentos en el plan", () => {
     const v = goVerdict(sec([c("a", "green"), c("b", "green"), c("c", "green")]), compra);
     expect(v.level).toBe("adelante");
