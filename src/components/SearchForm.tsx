@@ -1,4 +1,5 @@
 "use client";
+import { GenProgress } from "@/components/GenProgress";
 import { useLRouter as useRouter } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/lib/agency/assistant-core";
@@ -24,6 +25,7 @@ export function SearchForm() {
   const lang = useLang();
   const router = useRouter();
   const [busy, setBusy] = useState<"locate" | "report" | null>(null);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [found, setFound] = useState<Found | null>(null);
   const [extra, setExtra] = useState<{ price?: string; advertisedM2?: string }>({});
@@ -89,7 +91,10 @@ export function SearchForm() {
       const res = await fetch("/api/reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? t("No hemos podido generar el informe.", "We couldn't generate the report."));
-      router.push(`/informe/${json.id}`);
+      // Un instante para ver las fuentes marcadas antes de abrir el informe (nada si se prefiere menos movimiento).
+      setReady(true);
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      setTimeout(() => router.push(`/informe/${json.id}`), calm ? 0 : 550);
     } catch (err) {
       setError(err instanceof Error ? tr(err.message, lang) : t("Error inesperado.", "Unexpected error."));
       setBusy(null);
@@ -170,6 +175,7 @@ export function SearchForm() {
                 <button className="btn acc" type="button" disabled={!ok || !!busy} onClick={generate}>{busy === "report" ? t("Consultando más de 20 fuentes…", "Checking 20+ sources…") : t("Ver el informe", "See the report")}</button>
                 <a className="btn ghost" href={sede} target="_blank" rel="noreferrer">{t("Ver en la Sede del Catastro", "View on the Cadastre website")}</a>
               </div>
+              {busy === "report" && <GenProgress done={ready} />}
             </div>
           ) : <p className="muted" style={{ margin: 0 }}>{t("Elige la vivienda para ver su referencia catastral.", "Choose the home to see its cadastral reference.")}</p>}
         </div>
