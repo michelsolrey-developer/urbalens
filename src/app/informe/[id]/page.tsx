@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ReportView, ToneMark } from "@/components/ReportView";
-import { visitVerdict } from "@/lib/report/questions";
+import { goVerdict } from "@/lib/report/advisor";
 import { ReportAssistant, ReportTools, UnlockButton } from "@/components/ReportExtras";
 import { getAccountType, PARTICULAR_ONLY, reportsLeft } from "@/lib/accounts";
 import { FREE_REPORTS, REPORT_CHAT_LIMIT } from "@/lib/accounts-core";
@@ -31,7 +31,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   // El informe, la sesión y el idioma no dependen entre sí: se piden a la vez.
   const [{ data: r }, { data: { user } }, lang] = await Promise.all([
     db.from("reports")
-      .select("id, kind, input, summary, sections, translations, created_at, user_id, unlocked_at, properties(ref_catastral, address, year_built, built_m2, use, floor, door)")
+      .select("id, kind, input, summary, sections, translations, created_at, user_id, unlocked_at, photo_review, properties(ref_catastral, address, year_built, built_m2, use, floor, door, lat)")
       .eq("id", id)
       .maybeSingle(),
     createClient().then((sb) => sb.auth.getUser()),
@@ -76,9 +76,8 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
   const t = makeT(lang);
   const p = (Array.isArray(r.properties) ? r.properties[0] : r.properties) as { ref_catastral: string; address: string | null } | null;
   const input = r.input as ReportInput;
-  const visit = visitVerdict(r.sections as ReportSections, lang);
-  const WORD = { bien: t("A favor", "In favour"), atencion: t("Atención", "Watch out"), problema: t("Problema", "Problem"), sin_datos: t("Sin datos", "No data") } as const;
-  const TONE = { red: "problema", amber: "atencion", green: "bien", unknown: "sin_datos" } as const;
+  const go = goVerdict(r.sections as ReportSections, input, lang);
+  const GO = { adelante: "bien", aclara: "atencion", para: "problema", descarta: "problema", sin_datos: "sin_datos" } as const;
   const type = userId ? await getAccountType(userId) : null;
   const left = userId && type !== "agencia" ? await reportsLeft(userId) : 0;
   const foreign = !!userId && !!r.user_id && r.user_id !== userId;
@@ -93,19 +92,20 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
       </header>
       <div className="wrap rp-body">
         <div className="rp-col">
-      <section className="rp-q" id="visito">
-        <h2>{t("¿Lo visito?", "Should I view it?")}</h2>
-        <p className="rp-a">{visit.answer}</p>
-        {!!visit.findings.length && (
-          <ul className="rp-fs">{visit.findings.map((c) => (
-            <li key={c.id} className={`rp-f ${TONE[c.level]}`}><span className="rp-mk"><ToneMark tone={TONE[c.level]} /></span><div><p><b>{WORD[TONE[c.level]]}.</b> <span className="rp-ft">{c.title}</span></p><small>{c.source}</small></div></li>
+      <section className={`rp-q rp-go ${GO[go.level]}`} id="veredicto">
+        <h2>{t("¿Sigo adelante?", "Should I go ahead?")}</h2>
+        <p className="rp-go-v"><span className="rp-mk"><ToneMark tone={GO[go.level]} size={30} /></span><span>{go.title}</span></p>
+        <p className="rp-go-line">{go.line}</p>
+        {!!go.against.length && (
+          <ul className="rp-fs">{go.against.map((x) => (
+            <li key={x.id} className={`rp-f ${x.tone}`}><span className="rp-mk"><ToneMark tone={x.tone} /></span><div><p>{x.text.split(":")[0]}</p><small>{x.source}</small></div></li>
           ))}</ul>
         )}
       </section>
 
       <section className="card rep-lock">
         <div>
-          <h2>{t("El informe completo responde a las seis preguntas: si merece la visita, si es buen precio, cuánto te costará, qué preguntar, cómo es vivir ahí y qué revisar antes de firmar.", "The full report answers six questions: whether it's worth viewing, whether it's a good price, what it will cost you, what to ask, what it's like to live there and what to check before signing.")}</h2>
+          <h2>{t("El informe completo te da los motivos, tu plan paso a paso, las fotos oficiales del edificio y la zona, y responde si es buen precio, cuánto te costará, qué preguntar, cómo es vivir ahí y qué revisar antes de firmar.", "The full report gives you the reasons, your step-by-step plan, official photos of the building and the area, and answers whether it's a good price, what it will cost you, what to ask, what it's like to live there and what to check before signing.")}</h2>
           <p className="muted">{t("También podrás descargarlo en PDF, compartirlo y preguntar al asistente de IA sobre este piso.", "You can also download it as a PDF, share it and ask the AI assistant about this flat.")}</p>
         </div>
         <div className="rep-lock-cta">

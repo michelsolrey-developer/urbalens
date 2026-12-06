@@ -24,7 +24,7 @@ export default async function SharedReportPage({ params }: { params: Promise<{ t
   const db = createAdminClient();
   const { data: share } = await db.from("agency_shares").select("report_id, agent_comment, agent_name, revoked_at, created_at, agencies(name, brand_color, logo_url, contact_email, contact_phone, website)").eq("token", token).maybeSingle();
   if (!share || share.revoked_at) notFound();
-  const { data: r } = await db.from("reports").select("id, kind, input, summary, sections, translations, created_at, properties(ref_catastral, address, year_built, built_m2, use, floor, door)").eq("id", share.report_id).maybeSingle();
+  const { data: r } = await db.from("reports").select("id, kind, input, summary, sections, translations, created_at, photo_review, properties(ref_catastral, address, year_built, built_m2, use, floor, door, lat)").eq("id", share.report_id).maybeSingle();
   if (!r) notFound();
   await db.rpc("share_viewed", { p_token: token });
   const ag = (Array.isArray(share.agencies) ? share.agencies[0] : share.agencies) as { name: string; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null };

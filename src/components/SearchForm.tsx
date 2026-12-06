@@ -4,14 +4,20 @@ import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/lib/agency/assistant-core";
 import { useLang, useT } from "@/i18n/client";
 import { tr, trUnit, trUse } from "@/i18n/dict";
+import { useDictation } from "@/components/panel/useDictation";
+import { describe, needsHelp, parseRequest, type ParsedRequest } from "@/lib/report/request-parse";
 
 type Found = { address: string | null; parcelRef: string; candidates: Candidate[]; suggestedRef: string | null };
 
 const fmtRc = (rc: string) => rc.length === 20 ? `${rc.slice(0, 7)} ${rc.slice(7, 14)} ${rc.slice(14, 18)} ${rc.slice(18)}` : rc;
 
+type Fields = { floor: string; door: string; price: string; advertisedM2: string };
+const EMPTY: Fields = { floor: "", door: "", price: "", advertisedM2: "" };
+
 /**
  * Buscador de la portada en dos pasos: 1) dirección → finca e inmuebles del Catastro;
  * 2) la persona elige la vivienda y confirma su referencia catastral → informe.
+ * La petición se puede escribir, dictar o elegir: «Mallorca 220, 3º 1ª, 389.000 €» rellena planta, puerta y precio.
  */
 export function SearchForm() {
   const t = useT();
@@ -21,6 +27,12 @@ export function SearchForm() {
   const [error, setError] = useState<string | null>(null);
   const [found, setFound] = useState<Found | null>(null);
   const [extra, setExtra] = useState<{ price?: string; advertisedM2?: string }>({});
+  const [text, setText] = useState("");
+  const [fields, setFields] = useState<Fields>(EMPTY);
+  const [more, setMore] = useState(false);
+  const [heard, setHeard] = useState<string[]>([]);
+  const [ask, setAsk] = useState<string | null>(null);
+  const dict = useDictation(lang, (said) => { setText((v) => (v ? `${v} ${said}` : said)); setFound(null); });
   const [ref, setRef] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
   const [kind, setKind] = useState<"compra" | "alquiler">("compra");
@@ -32,13 +44,33 @@ export function SearchForm() {
     if (box.current && el) box.current.scrollTop = el.offsetTop - box.current.offsetTop - 8;
   }, [found]);
 
+  /** Lee lo escrito o dictado: dirección aparte, y planta, puerta, precio, metros y operación a sus campos. */
+  async function understand(raw: string): Promise<ParsedRequest> {
+    let p = parseRequest(raw);
+    if (needsHelp(p)) {
+      const res = await fetch("/api/reports/understand", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: raw }) }).catch(() => null);
+      const json = res?.ok ? await res.json().catch(() => null) : null;
+      if (json?.query) p = { ...p, ...Object.fromEntries(Object.entries(json).filter(([, v]) => v)) } as ParsedRequest;
+      setAsk(json?.missing ?? null);
+    } else setAsk(null);
+    return p;
+  }
+
   async function locate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const f = Object.fromEntries([...new FormData(e.currentTarget).entries()].map(([k, v]) => [k, String(v).trim()]).filter(([, v]) => v));
+    if (dict.listening) dict.stop();
     setBusy("locate"); setError(null); setFound(null); setOk(false);
-    setExtra({ price: f.price, advertisedM2: f.advertisedM2 });
     try {
-      const res = await fetch("/api/reports/locate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: f.query, floor: f.floor, door: f.door }) });
+      const p = await understand(text.trim());
+      const f: Fields = { floor: p.floor ?? fields.floor, door: p.door ?? fields.door, price: p.price ?? fields.price, advertisedM2: p.advertisedM2 ?? fields.advertisedM2 };
+      if (p.kind) setKind(p.kind);
+      setFields(f);
+      setHeard(describe({ ...p, ...f, kind: p.kind }, lang));
+      if (p.query !== text.trim()) setText(p.query);
+      if (Object.values(f).some(Boolean)) setMore(true);
+      setExtra({ price: f.price || undefined, advertisedM2: f.advertisedM2 || undefined });
+      if (p.query.length < 5) throw new Error(t("Falta la dirección: calle y número, o la referencia catastral.", "The address is missing: street and number, or the cadastral reference."));
+      const res = await fetch("/api/reports/locate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: p.query, floor: f.floor || undefined, door: f.door || undefined }) });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? t("No encontramos esa dirección.", "We couldn't find that address."));
       setFound(json); setRef(json.suggestedRef);
@@ -70,18 +102,34 @@ export function SearchForm() {
   return (
     <div className="search" id="informe">
       <form onSubmit={locate} className="search-form">
+        <div className="sf-kind" role="radiogroup" aria-label={t("Operación", "Transaction")}>
+          {(["compra", "alquiler"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{k === "compra" ? t("Voy a comprar", "I'm buying") : t("Voy a alquilar", "I'm renting")}</button>)}
+        </div>
         <div className="row">
-          <input className="input" name="query" required minLength={5} autoComplete="street-address"
-            placeholder={t("Calle y número, Barcelona · o referencia catastral", "Street and number, Barcelona · or cadastral reference")} aria-label={t("Dirección o referencia catastral", "Address or cadastral reference")} onChange={() => found && setFound(null)} />
+          <div className={`sf-say${dict.listening ? " on" : ""}`}>
+            <input className="input" name="query" required minLength={5} autoComplete="street-address" value={dict.listening && dict.interim ? `${text} ${dict.interim}`.trim() : text}
+              placeholder={t("Escribe o dicta: Mallorca 220, Barcelona, 3º 1ª, 389.000 €", "Type or speak: Mallorca 220, Barcelona, 3rd 1st, €389,000")} aria-label={t("Dirección o referencia catastral, con planta, puerta y precio si quieres", "Address or cadastral reference, with floor, door and price if you like")}
+              onChange={(e) => { setText(e.target.value); if (found) setFound(null); }} />
+            {dict.supported && (
+              <button type="button" className="sf-mic" onClick={dict.listening ? dict.stop : dict.start} aria-pressed={dict.listening} aria-label={dict.listening ? t("Dejar de escuchar", "Stop listening") : t("Dictar la dirección", "Speak the address")} title={dict.listening ? t("Dejar de escuchar", "Stop listening") : t("Dictar", "Speak")}>
+                {dict.listening
+                  ? <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" /></svg>
+                  : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}
+              </button>
+            )}
+          </div>
           <button className="btn acc" type="submit" disabled={!!busy}>{busy === "locate" ? t("Buscando en el Catastro…", "Searching the Cadastre…") : t("Conocer este piso", "Check this flat")}</button>
         </div>
-        <details>
+        {dict.listening && <p className="sf-hint" role="status">{t("Te escuchamos. Di la calle, el número, la planta y la puerta; si quieres, el precio.", "Listening. Say the street, number, floor and door, and the price if you like.")}</p>}
+        {dict.error && <p className="sf-hint">{dict.error === "permiso" ? t("El navegador no deja usar el micrófono. Puedes escribirlo.", "The browser won't allow the microphone. You can type it.") : t("No hemos podido escucharte. Puedes escribirlo.", "We couldn't hear you. You can type it.")}</p>}
+        {!!heard.length && !dict.listening && <p className="sf-heard"><span>{t("Entendido:", "Understood:")}</span> {heard.map((h) => <b key={h}>{h}</b>)}</p>}
+        {ask && <p className="sf-hint" role="status">{ask}</p>}
+        <details open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
           <summary>{t("Afinar: planta, puerta, precio y metros del anuncio", "Refine: floor, door, price and advertised floor area")}</summary>
           <div className="extra">
-            <label className="field">{t("Planta", "Floor")}<input className="input" name="floor" placeholder="3" /></label>
-            <label className="field">{t("Puerta", "Door")}<input className="input" name="door" placeholder="1" /></label>
-            <label className="field">{t("Precio (€)", "Price (€)")}<input className="input" name="price" inputMode="numeric" placeholder="389000" /></label>
-            <label className="field">{t("m² del anuncio", "Advertised m²")}<input className="input" name="advertisedM2" inputMode="numeric" placeholder="75" /></label>
+            {([["floor", t("Planta", "Floor"), "3", "text"], ["door", t("Puerta", "Door"), "1", "text"], ["price", kind === "alquiler" ? t("Renta (€/mes)", "Rent (€/month)") : t("Precio (€)", "Price (€)"), kind === "alquiler" ? "1200" : "389000", "numeric"], ["advertisedM2", t("m² del anuncio", "Advertised m²"), "75", "numeric"]] as const).map(([k, label, ph, mode]) => (
+              <label key={k} className="field">{label}<input className="input" name={k} placeholder={ph} inputMode={mode} value={fields[k]} onChange={(e) => { setFields((f) => ({ ...f, [k]: e.target.value })); setHeard([]); }} /></label>
+            ))}
           </div>
         </details>
       </form>
@@ -118,9 +166,6 @@ export function SearchForm() {
                 <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
                 <span>{t("He comprobado que es la vivienda que busco (anuncio, nota simple o ficha del Catastro).", "I have checked this is the home I'm looking for (listing, registry extract or Cadastre record).")}</span>
               </label>
-              <div className="sf-kind" role="radiogroup" aria-label={t("Operación", "Transaction")}>
-                {(["compra", "alquiler"] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{k === "compra" ? t("Voy a comprar", "I'm buying") : t("Voy a alquilar", "I'm renting")}</button>)}
-              </div>
               <div className="sf-actions">
                 <button className="btn acc" type="button" disabled={!ok || !!busy} onClick={generate}>{busy === "report" ? t("Consultando más de 20 fuentes…", "Checking 20+ sources…") : t("Ver el informe", "See the report")}</button>
                 <a className="btn ghost" href={sede} target="_blank" rel="noreferrer">{t("Ver en la Sede del Catastro", "View on the Cadastre website")}</a>

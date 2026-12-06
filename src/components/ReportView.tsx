@@ -4,7 +4,11 @@ import { CostCalculator } from "@/components/CostCalculator";
 import { ActasReader } from "@/components/ActasReader";
 import { DocumentReader } from "@/components/DocumentReader";
 import type { Check, ReportSections, ReportInput, FutureItem } from "@/lib/report/types";
-import { askAnswer, costAnswer, lifeAnswer, priceAnswer, signAnswer, visitVerdict, type Tone } from "@/lib/report/questions";
+import { askAnswer, costAnswer, lifeAnswer, priceAnswer, signAnswer, type Tone } from "@/lib/report/questions";
+import { goVerdict, type GoLevel, type PhotoFinding } from "@/lib/report/advisor";
+import { mediaFor } from "@/lib/report/media-core";
+import { ReportGallery, ReportTimeline } from "@/components/ReportMedia";
+import { ListingPhotos } from "@/components/ListingPhotos";
 import { regionOfSections } from "@/lib/region";
 import { eur } from "@/lib/format";
 import { locale, makeT, type Lang } from "@/i18n/core";
@@ -13,8 +17,11 @@ const SCOPE: Record<NonNullable<FutureItem["scope"]>, [string, string]> = { parc
 
 export type ReportRow = {
   id: string; input: unknown; summary: unknown; sections: unknown; created_at: string;
-  properties: unknown;
+  properties: unknown; photo_review?: unknown;
 };
+
+type PhotoReview = { at: string; count: number; summary: string; findings: PhotoFinding[] };
+const GO_TONE: Record<GoLevel, Tone> = { adelante: "bien", aclara: "atencion", para: "problema", descarta: "problema", sin_datos: "sin_datos" };
 
 /** Icono dibujado del estado. Siempre va con la palabra (visible o para lectores de pantalla). */
 export function ToneMark({ tone, size = 18 }: { tone: Tone; size?: number }) {
@@ -32,7 +39,7 @@ const TONE_OF = { red: "problema", amber: "atencion", green: "bien", unknown: "s
 export function ReportView({ r, signedIn, shared = false, owner = true, before, after, lang = "es" }: { r: ReportRow; signedIn: boolean; shared?: boolean; owner?: boolean; before?: React.ReactNode; after?: React.ReactNode; lang?: Lang }) {
   const t = makeT(lang);
   const e = (n: number) => eur(n, lang);
-  const p = (Array.isArray(r.properties) ? r.properties[0] : r.properties) as { ref_catastral: string; address: string | null; year_built: number | null; built_m2: number | null; use: string | null } | null;
+  const p = (Array.isArray(r.properties) ? r.properties[0] : r.properties) as { ref_catastral: string; address: string | null; year_built: number | null; built_m2: number | null; use: string | null; lat?: number | null } | null;
   const s = r.sections as ReportSections;
   const input = r.input as ReportInput;
   const useful = p?.built_m2 ? Math.round(Number(p.built_m2) * 0.85) : 70;
@@ -40,14 +47,17 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
   const ok = fuentes.filter((f) => f.ok).length;
   const WORD: Record<Tone, string> = { bien: t("A favor", "In favour"), atencion: t("Atención", "Watch out"), problema: t("Problema", "Problem"), sin_datos: t("Sin datos", "No data") };
 
-  const visit = visitVerdict(s, lang);
+  const photos = (r.photo_review ?? null) as PhotoReview | null;
+  const go = goVerdict(s, input, lang, photos?.findings ?? []);
+  const goTone = GO_TONE[go.level];
+  const media = p?.lat ? mediaFor(s.zona?.region) : [];
   const price = priceAnswer(s, input, lang);
   const cost = costAnswer(s, input, useful, e, lang);
   const ask = askAnswer(s, lang);
   const life = lifeAnswer(s, lang);
   const sign = signAnswer(input, regionOfSections(s), lang);
   const Q: { id: string; q: string; a: { tone: Tone; short: string } }[] = [
-    { id: "visito", q: t("¿Lo visito?", "Should I view it?"), a: visit },
+    { id: "veredicto", q: t("¿Sigo adelante?", "Should I go ahead?"), a: { tone: goTone, short: go.title } },
     { id: "precio", q: t("¿Es buen precio?", "Is it a good price?"), a: price },
     { id: "coste", q: t("¿Cuánto me costará?", "What will it cost me?"), a: cost },
     { id: "preguntar", q: t("¿Qué pregunto en la visita?", "What do I ask at the viewing?"), a: ask },
@@ -81,6 +91,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
           <h1>{p?.address ?? input.query}</h1>
           <p className="rp-meta">{facts.join(" · ")}</p>
           <p className="rp-date">{t("Datos consultados el", "Data checked on")} {new Date(r.created_at).toLocaleDateString(locale(lang))}<span className="rp-ref"> · {t("Ref. catastral", "Cadastral ref.")} {p?.ref_catastral}</span></p>
+          {!!media.length && <ReportGallery reportId={r.id} items={media} />}
         </div>
       </header>
       <div className="wrap">{before}</div>
@@ -96,16 +107,49 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
         </nav>
 
         <div className="rp-col">
-          <section id="visito" className="rp-q">
+          <section id="veredicto" className={`rp-q rp-go ${goTone}`}>
             <h2>{Q[0].q}</h2>
-            <p className="rp-a">{visit.answer}</p>
-            {!!visit.findings.length && <ul className="rp-fs">{visit.findings.map((c) => <Finding key={c.id} c={c} />)}</ul>}
+            <p className="rp-go-v"><span className="rp-mk"><ToneMark tone={goTone} size={30} /></span><span>{go.title}</span></p>
+            <p className="rp-go-line">{go.line}</p>
+            {(!!go.against.length || !!go.favour.length) && (
+              <div className="rp-go-cols">
+                {!!go.against.length && <div><h3>{t("Lo que pesa en contra", "What counts against it")}</h3><ul className="rp-fs">{go.against.map((x) => (
+                  <li key={x.id} className={`rp-f ${x.tone}`}><span className="rp-mk"><ToneMark tone={x.tone} /></span><div><p><b className="rp-sr">{WORD[x.tone]}. </b>{x.text}</p><small>{x.source}</small></div></li>
+                ))}</ul></div>}
+                {!!go.favour.length && <div><h3>{t("Lo que juega a favor", "What counts in its favour")}</h3><ul className="rp-fs">{go.favour.map((x) => (
+                  <li key={x.id} className="rp-f bien"><span className="rp-mk"><ToneMark tone="bien" /></span><div><p><b className="rp-sr">{WORD.bien}. </b>{x.text}</p><small>{x.source}</small></div></li>
+                ))}</ul></div>}
+              </div>
+            )}
+            {!!go.next.length && (
+              <>
+                <h3>{t("Tu plan, en este orden", "Your plan, in this order")}</h3>
+                <ol className="rp-plan">{go.next.map((x) => (
+                  <li key={x.id}><div><b>{x.href ? <Link href={x.href}>{x.text}</Link> : x.text}</b><small>{x.why}</small></div></li>
+                ))}</ol>
+              </>
+            )}
+            <p className="rp-go-legal">{t("Es nuestra lectura de los datos oficiales que ves en este informe, no asesoramiento jurídico. La decisión es tuya.", "This is our reading of the official data in this report, not legal advice. The decision is yours.")}</p>
             <ol className="rp-sum" aria-label={t("Las respuestas del informe", "The report's answers")}>
               {Q.slice(1).map((x) => (
                 <li key={x.id}><a href={`#${x.id}`}><span className={`rp-mk ${x.a.tone}`}><ToneMark tone={x.a.tone} size={15} /><span className="rp-sr">{WORD[x.a.tone]}: </span></span><b>{x.q}</b><span>{x.a.short}</span></a></li>
               ))}
             </ol>
           </section>
+
+          {(photos || (!shared && owner)) && (
+            <section id="fotos" className="rp-q">
+              <h2>{t("¿Qué se ve en las fotos?", "What do the photos show?")}</h2>
+              {photos ? <>
+                <p className="rp-a">{photos.summary}</p>
+                {!!photos.findings.length && <ul className="rp-fs">{photos.findings.map((f, i) => { const tone = TONE_OF[f.level]; return (
+                  <li key={i} className={`rp-f ${tone}`}><span className="rp-mk"><ToneMark tone={tone} /></span><div><p><b>{WORD[tone]}.</b> <span className="rp-ft">{f.title}:</span> {f.detail}</p><small>{t(`Foto ${f.photo}`, `Photo ${f.photo}`)}{f.room ? ` · ${f.room}` : ""}</small></div></li>
+                ); })}</ul>}
+                <p className="rp-note">{t(`${photos.count} fotos revisadas con IA el ${new Date(photos.at).toLocaleDateString(locale(lang))}. Solo lo que se ve con claridad: compruébalo en la visita.`, `${photos.count} photos checked by AI on ${new Date(photos.at).toLocaleDateString(locale(lang))}. Only what is clearly visible: check it at the viewing.`)}</p>
+              </> : <p className="rp-a">{t("Sube las fotos del anuncio y te decimos lo que se ve: humedades, estado, luz y reformas.", "Upload the listing photos and we'll tell you what they show: damp, condition, light and renovations.")}</p>}
+              {!shared && owner && <div className="no-print"><ListingPhotos reportId={r.id} signedIn={signedIn} done={photos?.count ?? null} /></div>}
+            </section>
+          )}
 
           <section id="precio" className="rp-q">
             <h2>{Q[1].q}</h2>
@@ -174,6 +218,12 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
                 <p className="rp-note">{t("Distancias en línea recta. Datos © colaboradores de OpenStreetMap (ODbL), Bicing y TMB.", "Straight-line distances. Data © OpenStreetMap contributors (ODbL), Bicing and TMB.")}</p>
               </>
             )}
+            {!!media.length && (
+              <>
+                <h3>{t("La zona a lo largo del tiempo", "The area over time")}</h3>
+                <ReportTimeline reportId={r.id} items={media} />
+              </>
+            )}
             {!!s.futuro.length && (
               <>
                 <h3>{t("Lo que va a cambiar alrededor", "What's going to change nearby")}</h3>
@@ -211,19 +261,6 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
             <CheckList checks={s.riesgos} lang={lang} />
             <h3>{t("Entorno", "Surroundings")}</h3>
             <CheckList checks={s.entorno ?? []} lang={lang} />
-            {!!s.historia?.length && (
-              <>
-                <h3>{t("La manzana a lo largo del tiempo", "The block over time")}</h3>
-                <div className="ortho">{s.historia.map((h) => (
-                  <figure key={h.year}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={h.url} alt={t(`Vista aérea de la manzana en ${h.year}`, `Aerial view of the block in ${h.year}`)} loading="lazy" />
-                    <figcaption>{h.year}</figcaption>
-                  </figure>
-                ))}</div>
-                <p className="rp-note">{t("Ortofotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).", "Orthophotos © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0).")}</p>
-              </>
-            )}
             {!!s.consultas?.length && (
               <>
                 <h3>{t("Consultas oficiales", "Official lookups")}</h3>
