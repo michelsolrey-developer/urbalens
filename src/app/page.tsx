@@ -74,12 +74,17 @@ export default async function Home() {
           </div>
           <div className="hm-demo" role="img" aria-label={t("Informe de ejemplo: sí, merece la visita, con dos avisos y un punto a favor, cada uno con su fuente", "Sample report: yes, worth viewing, with two warnings and one point in favour, each with its source")}>
             <div className="hm-demo-h"><b>Carrer de Verdi, Gràcia</b><span>{t("Informe de ejemplo · alquiler, 1.350 € al mes", "Sample report · rent, €1,350 a month")}</span></div>
-            <p className="hm-qh">{t("¿Sigo adelante?", "Should I go ahead?")}</p>
-            <p className="hm-a">{t("Adelante, pero aclara dos cosas antes de decidir.", "Go ahead, but clear up two things before you decide.")}</p>
-            <ul className="hm-fs">
-              {FINDINGS.map(([lv, text, src]) => (
-                <li key={text} className={lv}><span className="hm-mk"><Mark lv={lv} /></span><div><p><b>{LV[lv]}.</b> {text}</p><small>{src}</small></div></li>
-              ))}
+            <div className="hm-go">
+              <p className="hm-qh">{t("¿Sigo adelante?", "Should I go ahead?")}</p>
+              <p className="hm-a"><span className="hm-go-mk"><Mark lv="atencion" /></span>{t("Adelante, pero aclara dos cosas antes de decidir.", "Go ahead, but clear up two things before you decide.")}</p>
+              <ul className="hm-fs">
+                {FINDINGS.map(([lv, text, src]) => (
+                  <li key={text} className={lv}><span className="hm-mk"><Mark lv={lv} /></span><div><p><b>{LV[lv]}.</b> {text}</p><small>{src}</small></div></li>
+                ))}
+              </ul>
+            </div>
+            <ul className="hm-strip" aria-hidden="true">
+              {QS.slice(1).map(([q, , lv, a]) => <li key={q} className={lv}><i />{a}</li>)}
             </ul>
           </div>
         </div>
@@ -91,9 +96,9 @@ export default async function Home() {
             <h2 id="h-preg">{t("Las seis preguntas del informe", "The report's six questions")}</h2>
             <p className="hm-sub">{t("No es una lista de datos: cada pregunta tiene su respuesta en una frase y, debajo, la fuente oficial. Así responde el informe de ejemplo:", "It isn't a list of data: each question gets a one-sentence answer with the official source underneath. This is how the sample report answers:")}</p>
           </div>
-          <ol className="hm-qs">
+          <ol className="hm-qs hm-qcards">
             {QS.map(([q, d, lv, a]) => (
-              <li key={q}>
+              <li key={q} className={lv}>
                 <b>{q}</b>
                 <span className={`hm-ans ${lv}`}><Mark lv={lv} /><span className="sr">{LV[lv]}: </span>{a}</span>
                 <span className="hm-d">{d}</span>

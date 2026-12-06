@@ -747,3 +747,30 @@ nav.main .nav-cta.acc:hover { background: var(--accent); color: var(--on-accent)
   [data-enter] .hm-fs li:nth-child(3) { animation-delay: .85s; }
 }
 @keyframes hm-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Portada 2026-12: el ejemplo se ve como el informe real y las preguntas, en tarjetas */
+.hm-demo { padding: 20px 20px 18px; box-shadow: var(--sh-3); }
+.hm-go { margin-top: 16px; padding: 16px 18px 6px; border-radius: var(--r-lg); background: color-mix(in srgb, var(--warn-soft) 60%, var(--surface)); }
+.hm-go .hm-qh { margin-top: 0; }
+.hm-go .hm-a { display: flex; gap: 10px; align-items: flex-start; }
+.hm-go-mk { color: var(--warn); flex: none; padding-top: 6px; }
+.hm-go-mk svg { width: 24px; height: 24px; }
+.hm-go .hm-fs { border-top-color: color-mix(in srgb, var(--ink) 14%, transparent); }
+.hm-go .hm-fs li { border-bottom-color: color-mix(in srgb, var(--ink) 9%, transparent); }
+.hm-strip { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.hm-strip li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--body-ink); }
+.hm-strip i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.hm-strip .atencion i { background: var(--warn); }
+
+.hm-qcards { border-top: 0; display: grid; gap: 10px; }
+@media (min-width: 640px) { .hm-qcards { grid-template-columns: 1fr 1fr; } }
+.hm-qcards li { grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; padding: 16px 18px 18px; border: 0; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--sh-1), 0 0 0 1px var(--line); }
+.hm-qcards li::before { content: none; }
+.hm-qcards li.atencion { background: color-mix(in srgb, var(--warn-soft) 45%, var(--surface)); box-shadow: none; }
+.hm-qcards li.bien { background: color-mix(in srgb, var(--ok-soft) 45%, var(--surface)); box-shadow: none; }
+.hm-qcards .hm-ans { white-space: normal; }
+.hm-qcards .hm-d { grid-column: auto; }
+@media (max-width: 520px) { .hm-qcards li { grid-template-columns: minmax(0, 1fr); } .hm-qcards .hm-ans { grid-column: auto; } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter] .hm-strip li { animation: hm-in .4s cubic-bezier(.2, .7, .2, 1) both; animation-delay: 1s; }
+}
