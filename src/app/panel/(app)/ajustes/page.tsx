@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireMembership } from "@/lib/agency/service";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { portalSummary } from "@/lib/agency/portals";
-import { IcBell, IcBrush, IcChevron, IcGlobe, IcUpload, IcUsers } from "@/components/panel/Icons";
+import { IcBell, IcBrush, IcChevron, IcGlobe, IcMail, IcUpload, IcUsers } from "@/components/panel/Icons";
 import { getPrefs } from "@/lib/agency/notify";
 import { NOTIF_KINDS } from "@/lib/agency/notify-core";
 import { getLang } from "@/i18n/server";
@@ -20,18 +20,24 @@ export default async function SettingsHub() {
   const m = await requireMembership("/panel/ajustes");
   const t = makeT(await getLang());
   const db = createAdminClient();
-  const [portals, { count: keys }, { count: members }, prefs, { count: devices }] = await Promise.all([
+  const [portals, { count: keys }, { count: members }, prefs, { count: devices }, { count: mail }] = await Promise.all([
     portalSummary(m.agency.id),
     db.from("agency_api_keys").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id).is("revoked_at", null),
     db.from("agency_members").select("user_id", { count: "exact", head: true }).eq("agency_id", m.agency.id),
     getPrefs(m.userId, m.role),
     db.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", m.userId),
+    db.from("agency_connections").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id).eq("status", "activa"),
   ]);
   const cards = [
     {
       href: "/panel/ajustes/portales", icon: IcGlobe, title: t("Portales", "Portals"), main: true,
       text: t("Conecta Fotocasa, habitaclia, pisos.com y otros portales con sus claves de API y publica cada inmueble desde «Inmuebles».", "Connect Fotocasa, habitaclia, pisos.com and other portals with their API keys and publish each property from «Properties»."),
       meta: [t(`${portals.connected} de ${portals.total} portales conectados`, `${portals.connected} of ${portals.total} portals connected`), t(`${portals.published} inmueble${portals.published === 1 ? "" : "s"} en portales`, `${portals.published} propert${portals.published === 1 ? "y" : "ies"} on portals`), portals.feed ? t("Feed activo", "Feed on") : t("Sin feed", "No feed")],
+    },
+    {
+      href: "/panel/ajustes/correo", icon: IcMail, title: t("Correo de la agencia", "Agency email"),
+      text: t("Conecta Gmail o Google Workspace: el agente lee a los interesados de los portales y crea cada oportunidad.", "Connect Gmail or Google Workspace: the agent reads portal enquiries and creates each opportunity."),
+      meta: [mail ? t(`${mail} bandeja${mail === 1 ? "" : "s"} conectada${mail === 1 ? "" : "s"}`, `${mail} inbox${mail === 1 ? "" : "es"} connected`) : t("Sin conectar", "Not connected")],
     },
     {
       href: "/panel/ajustes/avisos", icon: IcBell, title: t("Avisos", "Alerts"),

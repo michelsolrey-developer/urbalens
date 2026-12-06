@@ -16,6 +16,7 @@ export async function PanelShell({ current, title, sub, actions, back, children 
     "/panel/nuevo": [tt("Nuevo", "New"), tt("Escribe o dicta lo que te acaban de contar y Urbalens crea el contacto, el inmueble, la oportunidad y la visita.", "Type or dictate what you've just been told and Urbalens creates the contact, property, opportunity and visit.")],
     "/panel/avisos": [tt("Avisos", "Alerts"), tt("Lo que necesita tu atención en la cartera, por días.", "What needs your attention in the portfolio, by day.")],
     "/panel/ajustes/avisos": [tt("Ajustes de avisos", "Alert settings"), tt("Qué avisos recibes, de qué inmuebles y en qué dispositivos.", "Which alerts you get, for which properties and on which devices.")],
+    "/panel/ajustes/correo": [tt("Correo de la agencia", "Agency email"), ""],
     "/panel/ajustes/portales": [tt("Portales", "Portals"), tt("Conecta cada portal una vez y publica tus inmuebles desde «Inmuebles».", "Connect each portal once and publish your properties from «Properties».")],
   };
   const [t, s] = TITLES[current] ?? ["", ""];

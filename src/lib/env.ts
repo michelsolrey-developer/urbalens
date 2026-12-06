@@ -14,4 +14,13 @@ export const env = {
   cronSecret: () => required("CRON_SECRET"),
   geocoderUserAgent: () => process.env.GEOCODER_USER_AGENT || "Urbalens/0.1 (contacto@urbalens.com)",
   siteUrl: () => process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
+  // Conexión con Gmail (Google Cloud → credenciales OAuth «Aplicación web»). Microsoft, más adelante.
+  googleClientId: () => required("GOOGLE_CLIENT_ID"),
+  googleClientSecret: () => required("GOOGLE_CLIENT_SECRET"),
+  /** Clave de 32 bytes en base64 para cifrar los tokens de las conexiones y firmar el «state» de OAuth. */
+  connectionsKey: () => required("CONNECTIONS_KEY"),
+  /** Opcional: tema de Pub/Sub («projects/…/topics/…») para que Gmail avise al instante de cada correo nuevo. */
+  googlePubsubTopic: () => process.env.GOOGLE_PUBSUB_TOPIC || null,
+  /** Opcional: token secreto que Pub/Sub añade a la URL de aviso (?token=…). */
+  pubsubToken: () => process.env.PUBSUB_TOKEN || null,
 };

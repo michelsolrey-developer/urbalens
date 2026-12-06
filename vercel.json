@@ -7,6 +7,7 @@
     { "path": "/api/cron/ingest?group=semanal-a", "schedule": "17 4 * * 1" },
     { "path": "/api/cron/ingest?group=semanal-b", "schedule": "41 4 * * 2" },
     { "path": "/api/cron/ingest?group=semanal-c", "schedule": "13 3 * * 3" },
-    { "path": "/api/cron/avisos", "schedule": "11 7 * * *" }
+    { "path": "/api/cron/avisos", "schedule": "11 7 * * *" },
+    { "path": "/api/cron/trabajos", "schedule": "37 6 * * *" }
   ]
 }

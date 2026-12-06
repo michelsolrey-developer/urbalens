@@ -94,3 +94,12 @@ Cuando el fundador diga «pepino», hay que llevar a producción lo acordado el 
    - Motor de flujos interno, sin lienzo para la agencia: el lienzo queda para un plan Enterprise.
 
 Antes de empezar, hay que revisar la analítica de uso del backoffice para decidir qué se fusiona o se esconde.
+
+### Avance de «pepino» (diciembre de 2026)
+
+Decidido el 6/12/2026, con maquetas de la sección «Agentes» (`src/app/panel/(app)/zz-agentes`, fuera de git): agentes por proceso (cualificación, documentación y verificación, visitas, anuncios, captación, seguimiento) configurables con instrucciones en texto, «lo que ha entendido», qué hace solo y qué pregunta, conexiones en 3 pasos, ensayo con los últimos 10 correos y mejoras propuestas que la agencia aprueba, con versiones e historial. Límites fijos: nunca discriminar, borrar documentos a los 30 días, nada sin aprobación si así se configura.
+
+- **Hecho:** base para crecer (cola de trabajos `agent_jobs`, conexiones `agency_connections` con el token cifrado, bandeja `agency_inbox_messages`) y conexión con **Gmail / Google Workspace** (solo lectura): cada correo de un portal o de un interesado crea el contacto, la oportunidad y la nota. Ajustes › Correo de la agencia.
+- **Pendiente (recordar):** **Outlook / Microsoft 365** (Microsoft Graph). El fundador lo ha dejado para más adelante. También la contraseña de aplicación para otros proveedores y el reenvío.
+- **Siguiente:** sección «Agentes» con el agente de cualificación completo (instrucciones, requisitos, solvencia 3 × renta, borradores con aprobación, ensayo).
+- **Para activarlo en producción:** variables en Vercel `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CONNECTIONS_KEY` (y opcionalmente `GOOGLE_PUBSUB_TOPIC` y `PUBSUB_TOKEN` para avisos al instante). Mientras Google no verifique la app, funciona en «modo prueba» con hasta 100 cuentas autorizadas.

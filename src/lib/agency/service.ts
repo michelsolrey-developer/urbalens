@@ -18,7 +18,7 @@ export type Agency = { id: string; name: string; slug: string | null; brand_colo
 export type Role = "owner" | "admin" | "agent";
 export type Membership = { agency: Agency; role: Role; userId: string; email: string | null };
 
-const AGENCY_COLS = "id, name, slug, brand_color, logo_url, contact_email, contact_phone, website, plan, trial_ends_at, legal_name, tax_id";
+export const AGENCY_COLS = "id, name, slug, brand_color, logo_url, contact_email, contact_phone, website, plan, trial_ends_at, legal_name, tax_id";
 
 /* ------------------------------ Sesión y pertenencia ------------------------------ */
 
