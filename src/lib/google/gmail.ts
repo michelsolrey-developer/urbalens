@@ -80,6 +80,14 @@ export async function attachment(token: string, messageId: string, attachmentId:
   return { base64: r.data.replace(/-/g, "+").replace(/_/g, "/"), size: r.size };
 }
 
+/** Envía un correo (ya compuesto en RFC 2822) y, si se indica, dentro del hilo original. */
+export async function send(token: string, raw: string, threadId?: string | null) {
+  const res = await fetch(`${API}/messages/send`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(threadId ? { raw, threadId } : { raw }) });
+  const j = (await res.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
+  if (!res.ok) throw new GoogleError(j.error?.message ?? res.statusText, res.status);
+  return j.id ?? null;
+}
+
 /** Pide a Gmail que avise por Pub/Sub de cada correo nuevo (caduca a los 7 días: se renueva a diario). */
 export async function watch(token: string, topic: string) {
   const res = await fetch(`${API}/watch`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ topicName: topic, labelIds: ["INBOX"], labelFilterBehavior: "INCLUDE" }) });

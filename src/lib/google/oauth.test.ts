@@ -5,12 +5,14 @@ import { googleAuthUrl, makeState, readState } from "./oauth-core";
 const KEY = randomBytes(32).toString("base64");
 
 describe("OAuth de Google", () => {
-  it("pide acceso sin conexión, consentimiento y solo lectura del correo", () => {
+  it("pide acceso sin conexión, consentimiento, leer y enviar (nada de borrar o mover)", () => {
     const u = new URL(googleAuthUrl({ clientId: "id", redirectUri: "https://x/cb", state: "s" }));
     expect(u.searchParams.get("access_type")).toBe("offline");
     expect(u.searchParams.get("prompt")).toBe("consent");
     expect(u.searchParams.get("scope")).toContain("gmail.readonly");
-    expect(u.searchParams.get("scope")).not.toContain("gmail.send");
+    expect(u.searchParams.get("scope")).toContain("gmail.send");
+    expect(u.searchParams.get("scope")).not.toContain("gmail.modify");
+    expect(u.searchParams.get("scope")).not.toMatch(/mail\.google\.com/);
   });
   it("el state firmado vuelve con la agencia y el usuario", () => {
     expect(readState(makeState("ag", "u1", KEY), KEY)).toEqual({ agencyId: "ag", userId: "u1" });

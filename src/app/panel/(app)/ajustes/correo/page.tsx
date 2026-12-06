@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { canManage, requireMembership } from "@/lib/agency/service";
-import { listConnections } from "@/lib/agency/connections";
+import { canSend, listConnections } from "@/lib/agency/connections";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { disconnectAction } from "@/app/panel/connection-actions";
 import { getLang } from "@/i18n/server";
@@ -46,7 +46,7 @@ export default async function MailSettings({ searchParams }: { searchParams: Pro
               <li key={c.id}>
                 <div>
                   <b>{c.account_email}</b>
-                  <div className="muted t-13">Google · {c.status === "activa" ? (c.last_synced_at ? t(`leído por última vez el ${new Date(c.last_synced_at).toLocaleString(locale(lang))}`, `last read on ${new Date(c.last_synced_at).toLocaleString(locale(lang))}`) : t("conectando…", "connecting…")) : c.last_error ?? t("Desconectado", "Disconnected")}</div>
+                  <div className="muted t-13">Google · {c.status === "activa" && !canSend(c) ? t("solo lectura: vuelve a conectar para que el agente pueda enviar · ", "read-only: reconnect so the agent can send · ") : ""}{c.status === "activa" ? (c.last_synced_at ? t(`leído por última vez el ${new Date(c.last_synced_at).toLocaleString(locale(lang))}`, `last read on ${new Date(c.last_synced_at).toLocaleString(locale(lang))}`) : t("conectando…", "connecting…")) : c.last_error ?? t("Desconectado", "Disconnected")}</div>
                 </div>
                 <span className={`chip ${c.status === "activa" ? "ok" : "no"}`}><i />{c.status === "activa" ? t("Conectado", "Connected") : t("Hay que reconectar", "Reconnect needed")}</span>
                 {admin && <form action={disconnectAction}><input type="hidden" name="id" value={c.id} /><button className="btn ghost sm" type="submit">{t("Desconectar", "Disconnect")}</button></form>}
@@ -62,7 +62,7 @@ export default async function MailSettings({ searchParams }: { searchParams: Pro
         <section className="card" style={{ padding: 18 }}>
           <h2 style={{ margin: "0 0 8px", fontSize: 18 }}>{t("Qué hace Urbalens con tu correo", "What Urbalens does with your email")}</h2>
           <ul className="muted" style={{ margin: 0, paddingLeft: 18, display: "grid", gap: 6, fontSize: 14 }}>
-            <li>{t("Solo lee: no envía, no borra y no mueve nada de tu bandeja.", "Read-only: it doesn't send, delete or move anything in your inbox.")}</li>
+            <li>{t("Lee los correos nuevos y envía solo las respuestas que apruebas o que has marcado como automáticas. No borra ni mueve nada de tu bandeja.", "It reads new emails and only sends the replies you approve or mark as automatic. It doesn't delete or move anything in your inbox.")}</li>
             <li>{t("Nunca ve tu contraseña. Puedes retirar el permiso aquí o en tu cuenta de Google.", "It never sees your password. You can withdraw access here or in your Google account.")}</li>
             <li>{t("De cada correo de un interesado guarda el remitente y el asunto para el historial; el texto no se guarda.", "From each enquiry it keeps the sender and subject for the history; the text isn't stored.")}</li>
             <li>{t("Los demás correos (facturas, proveedores, personales) se ignoran.", "Other emails (bills, suppliers, personal) are ignored.")}</li>

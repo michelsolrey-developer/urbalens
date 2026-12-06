@@ -4,8 +4,9 @@
  */
 import { sign, verify } from "@/lib/crypto/secret-box";
 
-/** Solo lectura del correo, por ahora. Para redactar borradores habrá que añadir gmail.compose. */
-export const GOOGLE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly"];
+/** Leer el correo y enviar las respuestas que la agencia aprueba (o marca como automáticas). Nada de borrar ni mover. */
+export const GMAIL_SEND = "https://www.googleapis.com/auth/gmail.send";
+export const GOOGLE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/gmail.readonly", GMAIL_SEND];
 
 export function googleAuthUrl(o: { clientId: string; redirectUri: string; state: string; loginHint?: string | null }) {
   const p = new URLSearchParams({

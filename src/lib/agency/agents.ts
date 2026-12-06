@@ -128,6 +128,11 @@ export async function runForLead(agencyId: string, leadId: string, o: { trial?: 
   const row = { agency_id: agencyId, agent_kind: "interesados", agent_version: agent.version, lead_id: leadId, contact_id: ctx.contactId, asset_id: ctx.assetId, inbox_message_id: o.inboxId ?? null, action: d.action, decision: d.reason, draft, draft_original: draft, status: o.trial ? "ensayo" : "propuesta" };
   const { data, error } = await db().from("agency_agent_runs").insert(row).select("id").single();
   if (error) throw new Error(error.message);
+  // «Automático»: si la conexión puede enviar, se envía ya; si no, queda por aprobar.
+  if (!o.trial && draft && d.action !== "revisar" && agent.autonomy[d.action] === "automatico") {
+    const { sendReply } = await import("./connections");
+    await sendReply(agencyId, data.id, draft, null).catch((e) => console.error("envío automático", e));
+  }
   return data.id as string;
 }
 
@@ -145,9 +150,15 @@ export async function listRuns(agencyId: string, statuses: string[], limit = 30)
   return (data ?? []).map((r) => ({ ...r, agency_contacts: Array.isArray(r.agency_contacts) ? r.agency_contacts[0] : r.agency_contacts, agency_assets: Array.isArray(r.agency_assets) ? r.agency_assets[0] : r.agency_assets })) as Run[];
 }
 
-/** Aprobar (y marcar como enviada) o descartar una propuesta. Hoy el envío lo hace la persona desde su correo. */
-export async function decideRun(m: Membership, runId: string, status: "enviada" | "descartada", draft?: string | null) {
-  const patch: Record<string, unknown> = { status, decided_by: m.userId, decided_at: new Date().toISOString() };
+/** Aprobar y enviar por Gmail, marcar como enviada a mano o descartar una propuesta. */
+export async function decideRun(m: Membership, runId: string, status: "enviada" | "descartada" | "enviar", draft?: string | null) {
+  if (status === "enviar") {
+    const { sendReply } = await import("./connections");
+    const ok = await sendReply(m.agency.id, runId, (draft ?? "").trim(), m.userId);
+    if (!ok) throw new Error("No se ha podido enviar desde Urbalens: vuelve a conectar el correo con permiso para enviar, o copia el texto y márcalo como enviado.");
+    return;
+  }
+  const patch: Record<string, unknown> = { status, sent_via: status === "enviada" ? "manual" : null, decided_by: m.userId, decided_at: new Date().toISOString() };
   if (draft != null) patch.draft = draft.slice(0, 8000);
   await db().from("agency_agent_runs").update(patch).eq("id", runId).eq("agency_id", m.agency.id).eq("status", "propuesta");
 }

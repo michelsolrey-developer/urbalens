@@ -34,10 +34,11 @@ export function TrialButton() {
 }
 
 /** Propuesta del agente: decisión, borrador editable, copiar para enviarlo desde tu correo, o descartar. */
-export function RunCard({ id, who, where, decision, draft, action }: { id: string; who: string; where: string | null; decision: string; draft: string | null; action: string }) {
+export function RunCard({ id, who, where, decision, draft, action, canSend }: { id: string; who: string; where: string | null; decision: string; draft: string | null; action: string; canSend: boolean }) {
   const t = useT();
   const [text, setText] = useState(draft ?? "");
   const [copied, setCopied] = useState(false);
+  const [s, act, busy] = useActionState(decideRunAction, {});
   const LABEL: Record<string, [string, string]> = { pedir_documentos: ["Pedir documentos", "Ask for documents"], no_encaja: ["No encaja", "Not a fit"], proponer_visita: ["Proponer visita", "Propose viewing"], revisar: ["Revisar", "Review"] };
   const tone = action === "no_encaja" ? "no" : action === "proponer_visita" ? "ok" : action === "revisar" ? "warn" : "";
   async function copy() { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* el texto sigue seleccionable */ } }
@@ -46,13 +47,15 @@ export function RunCard({ id, who, where, decision, draft, action }: { id: strin
       <div className="ag-run-h"><b>{who}</b>{where && <span className="muted t-13">{where}</span>}<span className={`chip ${tone}`}><i />{t(...(LABEL[action] ?? [action, action]))}</span></div>
       <p className="ag-run-why">{decision}</p>
       {draft != null && <textarea className="ag-draft" value={text} onChange={(e) => setText(e.target.value)} aria-label={t("Borrador del mensaje", "Message draft")} />}
-      <form action={decideRunAction} className="ag-run-actions">
+      <form action={act} className="ag-run-actions">
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="draft" value={text} />
+        {draft != null && canSend && <button className="btn acc sm" type="submit" name="status" value="enviar" disabled={busy || !text.trim()}>{busy ? t("Enviando…", "Sending…") : t("Aprobar y enviar", "Approve and send")}</button>}
         {draft != null && <button type="button" className="btn ghost sm" onClick={copy}>{copied ? t("Copiado", "Copied") : t("Copiar", "Copy")}</button>}
-        <button className="btn acc sm" type="submit" name="status" value="enviada">{draft != null ? t("Marcar como enviado", "Mark as sent") : t("Hecho", "Done")}</button>
-        <button className="btn ghost sm" type="submit" name="status" value="descartada">{t("Descartar", "Discard")}</button>
+        <button className={`btn ${draft != null && canSend ? "ghost" : "acc"} sm`} type="submit" name="status" value="enviada" disabled={busy}>{draft != null ? t("Ya lo he enviado yo", "I've sent it myself") : t("Hecho", "Done")}</button>
+        <button className="btn ghost sm" type="submit" name="status" value="descartada" disabled={busy}>{t("Descartar", "Discard")}</button>
       </form>
+      {s.error && <p className="error" role="alert">{s.error}</p>}
     </li>
   );
 }

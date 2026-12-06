@@ -24,9 +24,10 @@ export async function toggleAgentAction(fd: FormData) {
 export async function trialAction(): Promise<ActionState> {
   return guard((m) => trial(m), "Ensayo listo.");
 }
-export async function decideRunAction(fd: FormData) {
+export async function decideRunAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const draft = fd.get("draft");
-  await guard((m) => decideRun(m, String(fd.get("id")), fd.get("status") === "enviada" ? "enviada" : "descartada", draft == null ? null : String(draft)));
+  const st = String(fd.get("status"));
+  return guard((m) => decideRun(m, String(fd.get("id")), st === "enviar" ? "enviar" : st === "enviada" ? "enviada" : "descartada", draft == null ? null : String(draft)), st === "enviar" ? "Enviado." : undefined);
 }
 export async function restoreVersionAction(fd: FormData) {
   await guard((m) => restoreVersion(m, "interesados", Number(fd.get("version"))));

@@ -4,7 +4,7 @@ import { PanelShell } from "@/components/panel/PanelShell";
 import { canManage, requireMembership } from "@/lib/agency/service";
 import { getAgent, listRuns, listVersions, type Run } from "@/lib/agency/agents";
 import { ACTIONS, type Autonomy, type Rules } from "@/lib/agency/agents-core";
-import { listConnections } from "@/lib/agency/connections";
+import { canSend, listConnections } from "@/lib/agency/connections";
 import { InstructionsForm, RunCard, TrialButton } from "@/components/panel/AgentForms";
 import { restoreVersionAction, setAutonomyAction, toggleAgentAction } from "@/app/panel/agent-actions";
 import { getLang } from "@/i18n/server";
@@ -37,8 +37,8 @@ function Understood({ r, t }: { r: Rules; t: T }) {
     : <p className="muted t-14" style={{ margin: 0 }}>{t("Guarda las instrucciones para ver aquí lo que aplicará el agente.", "Save the instructions to see here what the agent will apply.")}</p>;
 }
 
-function Runs({ runs, t, lang }: { runs: Run[]; t: T; lang: string }) {
-  return <ul className="ag-runs">{runs.map((r) => <RunCard key={r.id} id={r.id} who={r.agency_contacts?.full_name ?? t("Interesado", "Enquirer")} where={[r.agency_assets?.title || r.agency_assets?.address, new Date(r.created_at).toLocaleString(locale(lang as "es"), { dateStyle: "short", timeStyle: "short" })].filter(Boolean).join(" · ")} decision={r.decision} draft={r.draft} action={r.action} />)}</ul>;
+function Runs({ runs, t, lang, send }: { runs: Run[]; t: T; lang: string; send: boolean }) {
+  return <ul className="ag-runs">{runs.map((r) => <RunCard key={r.id} id={r.id} who={r.agency_contacts?.full_name ?? t("Interesado", "Enquirer")} where={[r.agency_assets?.title || r.agency_assets?.address, new Date(r.created_at).toLocaleString(locale(lang as "es"), { dateStyle: "short", timeStyle: "short" })].filter(Boolean).join(" · ")} decision={r.decision} draft={r.draft} action={r.action} canSend={send} />)}</ul>;
 }
 
 export default async function LeadAgentPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
@@ -56,6 +56,7 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
   ]);
   const admin = canManage(m);
   const inbox = conns.find((c) => c.status === "activa");
+  const send = conns.some(canSend);
   const TABS: [string, string][] = [["config", t("Configurar", "Configure")], ["propuestas", t(`Por aprobar${pending.length ? ` (${pending.length})` : ""}`, `To approve${pending.length ? ` (${pending.length})` : ""}`)], ["ensayo", t("Ensayo", "Trial")], ["historial", t("Historial", "History")]];
   const W: Record<Autonomy, string> = { borrador: t("Solo borrador", "Draft only"), aprobacion: t("Con tu aprobación", "With your approval"), automatico: t("Automático", "Automatic") };
   return (
@@ -76,7 +77,7 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
               </section>
               <section className="ag-box">
                 <h2>{t("Qué hace solo y qué te pregunta", "What it does alone and what it asks")}</h2>
-                <p className="ag-help">{t("Hoy el agente lee el correo pero no lo envía: «automático» deja el mensaje listo para copiar. Enviar desde Urbalens llegará con el siguiente permiso de Google.", "Today the agent reads email but doesn't send it: «automatic» leaves the message ready to copy. Sending from Urbalens will come with the next Google permission.")}</p>
+                <p className="ag-help">{send ? t("«Automático» envía la respuesta desde tu correo en cuanto llega el interesado. «Con tu aprobación» la deja en «Por aprobar».", "«Automatic» sends the reply from your email as soon as the enquiry arrives. «With your approval» leaves it in «To approve».") : <>{t("Para que el agente envíe desde tu correo, vuelve a conectarlo con permiso para enviar. Mientras tanto, «automático» deja el mensaje listo para copiar.", "For the agent to send from your email, reconnect it with permission to send. Until then, «automatic» leaves the message ready to copy.")} <Link href="/panel/ajustes/correo">{t("Correo de la agencia", "Agency email")}</Link></>}</p>
                 <table className="ag-auto"><tbody>{ACTIONS.map((a) => (
                   <tr key={a.key}><td>{t(...a.label)}</td><td style={{ textAlign: "right" }}>
                     <form action={setAutonomyAction} className="ag-seg" role="group" aria-label={t(...a.label)}>
@@ -107,7 +108,7 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
           </div>
         )}
 
-        {v === "propuestas" && (pending.length ? <Runs runs={pending} t={t} lang={lang} /> : <p className="ag-note">{agent.enabled ? t("Nada pendiente. Cuando llegue un interesado nuevo, aquí tendrás su respuesta preparada.", "Nothing pending. When a new enquirer arrives, their reply will be ready here.") : t("Activa el agente para que prepare una propuesta por cada interesado nuevo.", "Activate the agent so it drafts a proposal for each new enquirer.")}</p>)}
+        {v === "propuestas" && (pending.length ? <Runs runs={pending} t={t} lang={lang} send={send} /> : <p className="ag-note">{agent.enabled ? t("Nada pendiente. Cuando llegue un interesado nuevo, aquí tendrás su respuesta preparada.", "Nothing pending. When a new enquirer arrives, their reply will be ready here.") : t("Activa el agente para que prepare una propuesta por cada interesado nuevo.", "Activate the agent so it drafts a proposal for each new enquirer.")}</p>)}
 
         {v === "ensayo" && (
           <>
