@@ -6,3 +6,4 @@
 - Migraciones de base de datos: un archivo en `supabase/migrations/` por cambio, y aplicado en el proyecto Supabase `urbalens` (kpnzyraggcpyjxfheyiy).
 - Secretos solo en variables de entorno de Vercel; nunca en el código ni en el chat.
 - Textos de la interfaz en español. Urbalens da información con fuente, nunca asesoramiento jurídico.
+- Lee `docs/LECCIONES.md` antes de tocar la interfaz y añade ahí cada error que se repita.

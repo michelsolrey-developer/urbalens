@@ -1,0 +1,57 @@
+# Lecciones
+
+Lo aprendido trabajando en Urbalens, para no repetir errores. Una lección por apartado: qué pasó, la regla y cómo
+comprobarla. Se añade una nueva cada vez que algo falla o se corrige dos veces.
+
+## Producto y textos
+
+### No inventar progreso
+La espera del informe no puede fingir qué fuente ha terminado: el servidor responde de una vez. Se enseñan las fuentes
+que se consultan y se marcan todas juntas al acabar (`GenProgress`).
+**Regla:** ninguna barra, porcentaje o «✓» que no venga de un dato real.
+
+### Lo que se cuenta tiene que cuadrar con lo que se ve
+El veredicto decía «Aclara 6 cosas» y enseñaba 3. Si se resume una lista, se dice cuántas quedan («Y 3 puntos más…»).
+**Regla:** cada número de un titular se puede contar en la pantalla.
+
+### Lenguaje de la calle, no del Catastro
+«Planta 02, puerta 01» pasa a «2.º 1.ª · vivienda · 82 m²» (`unitPlain`). La referencia catastral queda plegada.
+**Regla:** el código o la jerga oficial, detrás de «ver»; la palabra, con su explicación en «¿Qué significa…?».
+
+### Pedir lo importante a la vista
+Sin precio el informe no puede decir si es caro, y el precio estaba escondido en «Afinar». Ahora va junto a la dirección.
+**Regla:** el dato que cambia la respuesta no puede estar plegado.
+
+### Información con fuente, nunca asesoramiento
+Cada dato lleva su fuente y el veredicto dice que es una lectura de datos oficiales, no asesoramiento jurídico.
+No se afirma nada sobre la empresa titular mientras `COMPANY` en `src/lib/legal.ts` esté pendiente.
+
+## Código
+
+### No pisar componentes que ya existen
+Se sobrescribió `CheckList.tsx` (otro componente distinto) con uno nuevo.
+**Regla:** antes de crear un archivo, `ls`/`grep` el nombre. El nuevo se llamó `VisitList`.
+
+### Tipos de letra de las imágenes OG con URL estática
+`new URL("../../assets/og/x.woff", import.meta.url)` escrito entero: así Next los mete en el paquete de Vercel.
+Una ruta construida con variables no se incluye y la imagen falla solo en producción.
+
+### Después de borrar páginas temporales
+`.next/dev/types` guarda tipos de rutas que ya no existen y `tsc` falla. `rm -r .next/dev/types` y otra vez typecheck.
+
+### Datos de prueba limpios
+Los fixtures (`src/lib/dev/fixtures`) usan correos `example.com` y ningún dato real de clientes: el repo se puede
+leer desde fuera de la sesión. Se activan con `UL_FIXTURES=1` y nunca en producción.
+
+### Estado en el navegador sin efectos que lo copien
+`react-hooks/set-state-in-effect` prohíbe copiar localStorage a un estado en un efecto. Se usa `useSyncExternalStore`
+con un `subscribe` propio (ver `VisitList`).
+
+## Revisar rápido
+
+- `npm run capturas`: 21 capturas en escritorio y móvil, comparadas píxel a píxel con `tests/capturas/referencia`,
+  más axe (WCAG 2.1 AA). Tras un cambio visual buscado: `npm run capturas -- --actualizar` y commit de la referencia.
+- `/dev/peores-casos` (solo en local): textos larguísimos, cero elementos, números extremos. Si algo se sale a 320 px,
+  la captura lo avisa.
+- El embudo (`funnel_daily` en Supabase) dice dónde se queda la gente y cuánto tarda el informe (p50 y p90).
+- GitHub Actions pasa typecheck, lint y tests en cada push a `main`.
