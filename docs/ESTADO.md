@@ -74,7 +74,7 @@ Fallos conocidos de las fuentes:
 5. Probar el panel con una sesión real de agencia, incluidos los flujos de inicio de sesión e invitación. Hasta ahora solo se ha probado con datos de ejemplo y por API.
 6. Dominio (lo comprará Michel): añadirlo en Vercel y poner las URL de redirección en Supabase Auth (Site URL y Redirect URLs, incluida `/auth/callback`).
 7. Comprobar en producción que cargan las imágenes del informe, sobre todo las capas antiguas del IGN fuera de Cataluña (nombres de capa sin verificar).
-8. «¿Es buen precio?» en compra no tiene referencia de precio de venta: conectar el precio medio escriturado del Portal Estadístico del Notariado.
+8. «¿Es buen precio?» en compra no tiene referencia de precio de venta. Probado el 2026-12-06: el Portal del Notariado bloquea las conexiones automáticas («Web Page Blocked») y no tiene API pública; Open Data BCN solo tiene precios pedidos en Idealista hasta 2015; las webs del Ministerio de Vivienda no respondían desde la nube (503/404). Opciones: capturar el mapa del Notariado desde el Mac de Michel con la skill `reverse-api-engineer` (y revisar antes sus condiciones de reutilización), o probar la descarga del valor tasado del Ministerio desde Vercel.
 9. Más adelante: extensión de Chrome para agentes, que lea la ficha del portal y abra el expediente.
 
 ## Cómo trabajar
@@ -118,7 +118,7 @@ Decidido el 6/12/2026, con maquetas de la sección «Agentes» (`src/app/panel/(
   - Anuncios: aplica el estilo de la agencia a cada anuncio; con «Solo, cuando hay fotos» lo prepara sin pedirlo (informe listo, ≥ 3 fotos, máx. 5 al día). Publicar siempre es de una persona.
   - Seguimiento: pregunta tras la visita (24 h) y retoma a quien no responde (5 días, máx. 2). Nunca a quien pidió no ser contactado.
   - Trabajan cada mañana con el cron diario (un trabajo por agencia en la cola) y envían con el mismo circuito: «Por aprobar», plazo para deshacer, horario de envío y «Parar agentes».
-  - La cola también se procesa al usar el panel (como mucho una vez por minuto). **Límite conocido:** sin tráfico en el panel ni avisos de Gmail, un envío programado puede esperar al cron del día siguiente. Si el plan de Vercel es Pro, conviene un cron cada 5-15 min a `/api/cron/trabajos`.
+  - La cola también se procesa al usar el panel (como mucho una vez por minuto). **Límite conocido:** sin tráfico en el panel ni avisos de Gmail, un envío programado puede esperar al cron del día siguiente. Vercel está en el plan gratuito (Hobby, confirmado por Michel el 2026-12-06): los crons solo pueden ser diarios, así que se queda así. Si se pasa a Pro, añadir un cron cada 5-15 min a `/api/cron/trabajos`.
 - **Siguiente:** captación de propietarios; Outlook / Microsoft 365; enviar el expediente al propietario.
 - **Para activarlo en producción (lo tiene que hacer el fundador; los secretos nunca en el chat):**
   1. Google Cloud Console: crear un proyecto y activar la **Gmail API**.
