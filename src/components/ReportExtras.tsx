@@ -25,7 +25,7 @@ export function ReportTools() {
     <div className="rep-tools no-print">
       <div className="rep-tools-btns">
         <button type="button" className="btn ghost sm" onClick={share} aria-live="polite">{copied ? t("Enlace copiado", "Link copied") : t("Compartir", "Share")}</button>
-        <button type="button" className="btn ghost sm" onClick={() => { track("pdf"); document.querySelectorAll("details").forEach((d) => { d.open = true; }); window.print(); }}>{t("Descargar PDF", "Download PDF")}</button>
+        <button type="button" className="btn ghost sm" onClick={() => { track("pdf"); document.querySelectorAll("details").forEach((d) => { d.open = true; }); window.print(); }}>{t("Imprimir o guardar PDF", "Print or save as PDF")}</button>
       </div>
       <p className="rep-tools-note">{t(
         "Quien abra el enlace verá este informe completo, sin necesidad de cuenta. Tus casillas y notas de la visita no se comparten: se quedan en este dispositivo.",

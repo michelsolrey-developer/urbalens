@@ -40,6 +40,28 @@ const TONE_OF = { red: "problema", amber: "atencion", green: "bien", unknown: "s
 
 /** Cuerpo del informe 2.0: seis preguntas, cada una con su respuesta en una frase y la fuente debajo.
  *  Se usa en /informe/[id] y en el enlace con la marca de la agencia (/r/[token]). */
+/** Palabras del informe que no todo el mundo conoce. Solo se enseñan las que aparecen en este informe. */
+const GLOSSARY: { re: RegExp; es: [string, string]; en: [string, string] }[] = [
+  { re: /valor tasado|appraisal value/i, es: ["Valor tasado", "La media de lo que valen los pisos del municipio según las tasaciones para hipotecas (€/m²). La publica el Ministerio de Vivienda cada trimestre. Es una referencia de la zona, no el precio de este piso."], en: ["Appraisal value", "The average value of homes in the municipality according to mortgage appraisals (€/m²), published quarterly by the Ministry of Housing. It's a reference for the area, not this flat's price."] },
+  { re: /valor de referencia|reference value/i, es: ["Valor de referencia", "El valor que el Catastro asigna a cada inmueble. Hacienda lo usa como mínimo para calcular el impuesto de la compra (ITP)."], en: ["Reference value", "The value the Cadastre assigns to each property. The tax office uses it as the minimum base for the purchase tax (ITP)."] },
+  { re: /\bITE\b|IITE|inspecci[oó]n t[eé]cnica|building inspection/i, es: ["ITE", "Inspección técnica del edificio: revisión obligatoria de estructura, fachada, cubierta e instalaciones a partir de cierta antigüedad. Si sale desfavorable, la comunidad tiene que hacer obras."], en: ["Building inspection (ITE)", "A mandatory check of the structure, façade, roof and services once a building reaches a certain age. If it fails, the building has to carry out works."] },
+  { re: /c[eé]dula|habitability/i, es: ["Cédula de habitabilidad", "El documento que acredita que la vivienda cumple las condiciones mínimas para vivir en ella. En Cataluña hace falta para venderla o alquilarla y para dar de alta el agua y la luz."], en: ["Habitability certificate (cédula)", "The document certifying the home meets the minimum conditions to live in. In Catalonia it's needed to sell or rent and to connect water and electricity."] },
+  { re: /nota simple|land registry extract|registry extract/i, es: ["Nota simple", "Un resumen del Registro de la Propiedad: quién es el dueño y si el piso tiene hipotecas, embargos u otras cargas. Se pide en línea por pocos euros."], en: ["Land registry extract (nota simple)", "A summary from the Land Registry: who owns the flat and whether it has mortgages, seizures or other charges. You can order it online for a few euros."] },
+  { re: /certificado energ[eé]tico|energy certificate/i, es: ["Certificado energético", "La etiqueta de la A (gasta menos) a la G (gasta más) que indica la energía que consume la vivienda. Es obligatorio para vender o alquilar."], en: ["Energy certificate", "The A (uses least) to G (uses most) label showing how much energy the home consumes. It's mandatory to sell or rent."] },
+];
+
+function Glossary({ text, lang }: { text: string; lang: Lang }) {
+  const t = makeT(lang);
+  const terms = GLOSSARY.filter((g) => g.re.test(text));
+  if (!terms.length) return null;
+  return (
+    <details className="rp-gloss">
+      <summary>{t("¿Qué significa…?", "What does it mean?")} <span>{terms.map((g) => g[lang][0]).join(", ")}</span></summary>
+      <dl>{terms.map((g) => <div key={g.es[0]}><dt>{g[lang][0]}</dt><dd>{g[lang][1]}</dd></div>)}</dl>
+    </details>
+  );
+}
+
 export function ReportView({ r, signedIn, shared = false, owner = true, before, after, tools, lang = "es" }: { r: ReportRow; signedIn: boolean; shared?: boolean; owner?: boolean; before?: React.ReactNode; after?: React.ReactNode; tools?: React.ReactNode; lang?: Lang }) {
   const t = makeT(lang);
   const e = (n: number) => eur(n, lang);
@@ -153,6 +175,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
               ))}
             </ol>
             {tools}
+            <Glossary text={JSON.stringify(r.sections)} lang={lang} />
           </section>
           <QuestionNav
             label={t("Ir a una pregunta", "Jump to a question")}
@@ -183,7 +206,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
                 {price.metrics.map((m) => <div key={m.label}><dt>{m.label}</dt><dd><b>{m.value}</b>{m.note && <span>{m.note}</span>}<small>{m.source}</small></dd></div>)}
               </dl>
             )}
-            {input.kind === "alquiler" && <p className="rp-why"><Link href="/alquiler">{t("Comprueba el límite de renta de este piso", "Check this flat's rent cap")}</Link></p>}
+            {input.kind === "alquiler" && <p className="rp-why"><Link href={`/alquiler?${new URLSearchParams(Object.entries({ barrio: s.zona?.barri ?? "", m2: String(input.advertisedM2 ?? useful), renta: input.price ? String(input.price) : "" }).filter(([, v]) => v))}`}>{t("Comprueba el límite de renta de este piso", "Check this flat's rent cap")}</Link></p>}
           </section>
 
           <section id="coste" className="rp-q">

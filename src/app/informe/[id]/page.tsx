@@ -1,4 +1,5 @@
 import Link from "@/i18n/Link";
+import { TranslatingNotice } from "@/components/TranslatingNotice";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -70,9 +71,6 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
 }
 
 /** Aviso mientras se traduce el informe al inglés (unos segundos; al recargar ya sale traducido). */
-function TranslatingNotice() {
-  return <div className="card acc-notice no-print" role="status" style={{ marginTop: 16 }}>We are translating this report into English with AI. It takes under a minute: refresh the page to see it. Meanwhile, the details are shown in Spanish.</div>;
-}
 
 /** Vista previa: dirección, semáforo y titulares de los puntos rojos. El resto, con la cuenta gratuita. */
 async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; summary: unknown; sections: unknown; created_at: string; user_id: string | null; properties: unknown }; userId: string | null; lang: Lang }) {
@@ -136,6 +134,13 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
             </>
           )}
         </div>
+        {(!userId || (type !== "agencia" && !foreign && left > 0)) && (
+          <ul className="rep-trust">
+            <li>{t("Sin tarjeta: la cuenta es gratis y trae 3 informes completos.", "No card needed: the account is free and includes 3 full reports.")}</li>
+            <li>{t("Después decides tú: 9,99 € por piso o un plan. Nada se cobra solo.", "After that, you decide: €9.99 per flat or a plan. Nothing is charged automatically.")}</li>
+            <li>{t("Cada dato sale de un registro oficial y lleva su fuente.", "Every figure comes from an official register and shows its source.")} <Link href="/fuentes">{t("Ver las fuentes", "See the sources")}</Link></li>
+          </ul>
+        )}
       </section>
         </div>
       </div>

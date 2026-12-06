@@ -107,7 +107,15 @@ export function SearchForm() {
       track("informe_generado", { kind, ms: performance.now() - started });
       setReady(true);
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      setTimeout(() => router.push(`/informe/${json.id}`), calm ? 0 : 550);
+      const open = () => setTimeout(() => router.push(`/informe/${json.id}`), calm ? 0 : 550);
+      if (!document.hidden) open();
+      else {
+        // Si se ha ido a otra pestaña mientras esperaba: lo avisamos en el título y abrimos el informe al volver.
+        const title = document.title;
+        document.title = `✓ ${t("Informe listo", "Report ready")} · Urbalens`;
+        const back = () => { if (document.hidden) return; document.removeEventListener("visibilitychange", back); document.title = title; open(); };
+        document.addEventListener("visibilitychange", back);
+      }
     } catch (err) {
       track("informe_error", { kind, ms: performance.now() - started });
       setError(err instanceof Error ? tr(err.message, lang) : t("Error inesperado.", "Unexpected error."));

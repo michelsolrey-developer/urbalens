@@ -7,13 +7,17 @@ import { tr } from "@/i18n/dict";
 
 type Item = { id: number; name: string; indexEurM2: number; avgEurM2: number; source: string };
 
-export function RentChecker({ items }: { items: Item[] }) {
+/** «el Poblenou» y «Poblenou» son el mismo barrio. */
+const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(el|la|els|les)\s+|^l'/, "").trim();
+
+/** `initial` llega del informe (barrio, metros y renta) para no tener que escribirlo otra vez. */
+export function RentChecker({ items, initial = {} }: { items: Item[]; initial?: { barrio?: string; m2?: number; rent?: number } }) {
   const t = useT();
   const lang = useLang();
   const e = (n: number) => eur(n, lang);
-  const [nb, setNb] = useState(items.find((i) => i.name === "Sants")?.id ?? items[0]?.id);
-  const [m2, setM2] = useState(65);
-  const [rent, setRent] = useState(1350);
+  const [nb, setNb] = useState((initial.barrio && items.find((i) => plain(i.name) === plain(initial.barrio!))?.id) || (items.find((i) => i.name === "Sants")?.id ?? items[0]?.id));
+  const [m2, setM2] = useState(initial.m2 ?? 65);
+  const [rent, setRent] = useState(initial.rent ?? 1350);
   const [contract, setContract] = useState<RentInput["contract"]>("habitual");
   const [owner, setOwner] = useState<RentInput["owner"]>("gran");
   const [prev, setPrev] = useState<string>("");
