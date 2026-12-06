@@ -1474,3 +1474,28 @@ table.tbl.bo-compact { min-width: 0; }
 .ag-send-form .input { width: 120px; }
 .app-stop-s { display: none; }
 @media (max-width: 520px) { .app-stop-l { display: none; } .app-stop-s { display: inline; } }
+
+/* Barra de precio: el piso frente al valor tasado medio de la zona. Marcas con etiqueta, nunca solo color. */
+.pbar { margin: 18px 0 6px; padding: 18px 18px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--sh-1); }
+.pbar-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.pbar-nums small { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 2px; }
+.pbar-nums b { font-family: var(--f-display); font-weight: 400; font-size: clamp(22px, 3.2vw, 30px); line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.pbar-nums b i { font-family: var(--f-body); font-style: normal; font-size: 13px; color: var(--muted); letter-spacing: 0; }
+.pbar-nums b.ref { color: var(--muted); }
+.pbar-diff { text-align: right; }
+.pbar-track { position: relative; height: 10px; margin: 22px 6px 14px; border-radius: var(--r-pill); background: var(--soft); }
+.pbar-fill { position: absolute; top: 0; bottom: 0; border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent) 22%, transparent); transform-origin: left center; animation: pbar-in var(--dur-3) var(--ease-out) both; }
+.pbar-tick { position: absolute; top: -6px; width: 2px; height: 22px; margin-left: -1px; border-radius: 2px; background: var(--ink); }
+.pbar-tick.prev { background: none; border-left: 2px dotted var(--muted); width: 0; }
+.pbar-dot { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--surface), var(--sh-2); animation: pbar-dot var(--dur-3) var(--ease-spring) both; animation-delay: 120ms; }
+.pbar figcaption { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); }
+.pbar figcaption span { display: inline-flex; align-items: center; gap: 6px; }
+.pbar .k { display: inline-block; }
+.pbar .k.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.pbar .k.ref { width: 2px; height: 12px; background: var(--ink); }
+.pbar .k.prev { width: 0; height: 12px; border-left: 2px dotted var(--muted); }
+@keyframes pbar-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes pbar-dot { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pbar-fill, .pbar-dot { animation: none; } }
+@media (max-width: 560px) { .pbar { padding: 16px 14px 12px; } .pbar-nums { gap: 8px; } .pbar-nums small { font-size: 11.5px; } }
+@media print { .pbar { box-shadow: none; break-inside: avoid; } .pbar-fill, .pbar-dot { animation: none; } }

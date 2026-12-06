@@ -51,6 +51,11 @@ describe("¿Es buen precio?", () => {
     expect(a.answer).toMatch(/5\.750 €\/m².*4\.600 €\/m²/);
     expect(priceAnswer(S({ mercado: [vt] }), { ...compra, advertisedM2: undefined }, "es", 110).tone).toBe("bien");
     expect(priceAnswer(S({ mercado: [vt] }), { ...compra, price: 700000 }).tone).toBe("atencion");
+    expect(a.bar).toEqual({ ask: 5750, ref: 4600, prev: undefined });
+    // Ciudad grande: aunque esté por debajo de la media, no se da por bueno.
+    const big = priceAnswer(S({ mercado: [{ ...vt, appraisals: 5519 }] }), { ...compra, price: 300000 });
+    expect(big.tone).toBe("sin_datos");
+    expect(big.answer).toMatch(/barrios muy distintos/);
     // En alquiler no se compara con un valor de compraventa.
     expect(priceAnswer(S({ mercado: [vt] }), { ...alquiler, advertisedM2: 80 }).short).not.toMatch(/tasado/);
   });

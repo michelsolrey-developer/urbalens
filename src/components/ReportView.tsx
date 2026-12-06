@@ -9,6 +9,7 @@ import { goVerdict, type GoLevel, type PhotoFinding } from "@/lib/report/advisor
 import { mediaFor } from "@/lib/report/media-core";
 import { ReportGallery, ReportTimeline } from "@/components/ReportMedia";
 import { ListingPhotos } from "@/components/ListingPhotos";
+import { PriceBar } from "@/components/PriceBar";
 import { regionOfSections } from "@/lib/region";
 import { eur } from "@/lib/format";
 import { readableAddress } from "@/lib/report/address";
@@ -161,6 +162,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
           <section id="precio" className="rp-q">
             <h2>{Q[1].q}</h2>
             <p className="rp-a">{price.answer}</p>
+            {price.bar && <PriceBar bar={price.bar} lang={lang} />}
             {!!price.checks.length && <ul className="rp-fs">{price.checks.map((c) => <Finding key={c.id} c={c} />)}</ul>}
             {!!price.metrics.length && (
               <dl className="rp-dl">

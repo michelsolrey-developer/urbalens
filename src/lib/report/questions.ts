@@ -62,7 +62,11 @@ export function visitVerdict(s: ReportSections, lang: Lang = "es"): Answer & { f
 const metric = (m: Metric[], re: RegExp) => m.find((x) => re.test(x.label));
 
 /** ¿Es buen precio? Zona tensionada, metros del anuncio frente a Catastro y los datos oficiales de la zona. */
-export function priceAnswer(s: ReportSections, input: ReportInput, lang: Lang = "es", builtM2?: number | null): Answer & { checks: Check[]; metrics: Metric[] } {
+/** A partir de estas tasaciones por trimestre, el municipio es una ciudad grande con barrios muy distintos. */
+export const BIG_CITY_APPRAISALS = 1500;
+export type PriceBar = { ask: number; ref: number; prev?: number };
+
+export function priceAnswer(s: ReportSections, input: ReportInput, lang: Lang = "es", builtM2?: number | null): Answer & { checks: Check[]; metrics: Metric[]; bar?: PriceBar } {
   const t = makeT(lang);
   const area = s.edificio.filter((c) => c.id === "superficie");
   const tense = metric(s.mercado, /tensionad|rent-controlled|stressed/i);
@@ -85,15 +89,24 @@ export function priceAnswer(s: ReportSections, input: ReportInput, lang: Lang = 
     const pct = `${Math.abs(diff)} %`;
     const all = tense ? [tense, ...metrics] : metrics;
     const whose = input.advertisedM2 ? t("con los metros del anuncio", "using the advertised floor area") : t("con los metros construidos del Catastro", "using the Cadastre's built floor area");
+    // En una ciudad grande (muchas tasaciones) la media mezcla barrios muy distintos: no se da por bueno.
+    const big = (vt.appraisals ?? 0) >= BIG_CITY_APPRAISALS;
+    const tone: Tone = diff > 30 ? "atencion" : !big && diff <= 10 ? "bien" : "sin_datos";
     return {
-      tone: diff > 30 ? "atencion" : diff <= 10 ? "bien" : "sin_datos",
+      tone,
       short: diff >= 0 ? t(`${pct} sobre el valor tasado`, `${pct} above appraised value`) : t(`${pct} bajo el valor tasado`, `${pct} below appraised value`),
-      answer: t(
-        `Pide ${n(ask)} €/m² (${whose}); el valor tasado medio del municipio es ${n(vt.eurM2)} €/m². Es una media de todo el municipio y las tasaciones suelen quedar por debajo del precio de venta: úsalo como referencia, no como precio justo.`,
-        `The asking price is ${n(ask)} €/m² (${whose}); the municipality's average appraised value is ${n(vt.eurM2)} €/m². It's an average for the whole municipality and appraisals tend to sit below sale prices: use it as a reference, not as a fair price.`,
-      ),
+      answer: big
+        ? t(
+          `Pide ${n(ask)} €/m² (${whose}); el valor tasado medio de toda la ciudad es ${n(vt.eurM2)} €/m². En una ciudad grande esa media mezcla barrios muy distintos y las tasaciones suelen quedar por debajo del precio de venta: úsalo para situarte, no para decidir si es caro.`,
+          `The asking price is ${n(ask)} €/m² (${whose}); the average appraised value for the whole city is ${n(vt.eurM2)} €/m². In a big city that average mixes very different neighbourhoods and appraisals tend to sit below sale prices: use it to get your bearings, not to judge whether it's expensive.`,
+        )
+        : t(
+          `Pide ${n(ask)} €/m² (${whose}); el valor tasado medio del municipio es ${n(vt.eurM2)} €/m². Es una media de todo el municipio y las tasaciones suelen quedar por debajo del precio de venta: úsalo como referencia, no como precio justo.`,
+          `The asking price is ${n(ask)} €/m² (${whose}); the municipality's average appraised value is ${n(vt.eurM2)} €/m². It's an average for the whole municipality and appraisals tend to sit below sale prices: use it as a reference, not as a fair price.`,
+        ),
       checks: area,
       metrics: all,
+      bar: { ask, ref: vt.eurM2, prev: vt.prevEurM2 },
     };
   }
   if (!metrics.length && !tense) return { tone: "sin_datos", short: t("Sin datos de la zona", "No area data"), answer: t("Aún no tenemos datos oficiales de precios para esta zona.", "We don't have official price data for this area yet."), checks: area, metrics: [] };

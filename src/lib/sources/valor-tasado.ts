@@ -68,7 +68,7 @@ export const periodLabel = (p: string) => { const m = /^(\d{4})-T([1-4])$/.exec(
  * En el Excel la provincia no siempre está en la primera fila de su grupo (Ames sale bajo Cáceres, Illescas bajo
  * Guadalajara…), así que el municipio se busca primero en su provincia y, si no aparece, en toda la tabla.
  */
-export function valorTasadoMetric(rows: Pick<ValorTasadoRow, "province_code" | "municipality" | "period" | "eur_m2" | "appraisals">[], municipality: string, province?: string | null): { label: string; value: string; source: string; note: string; eurM2: number } | null {
+export function valorTasadoMetric(rows: Pick<ValorTasadoRow, "province_code" | "municipality" | "period" | "eur_m2" | "appraisals">[], municipality: string, province?: string | null): { label: string; value: string; source: string; note: string; eurM2: number; prevEurM2?: number; appraisals?: number } | null {
   const inProvince = province ? matchMunicipality(municipality, rows.filter((r) => r.province_code === province)) : [];
   const mine = (inProvince.length ? inProvince : matchMunicipality(municipality, rows)).sort((a, b) => b.period.localeCompare(a.period));
   const last = mine[0];
@@ -83,5 +83,7 @@ export function valorTasadoMetric(rows: Pick<ValorTasadoRow, "province_code" | "
     source: VALOR_TASADO_SOURCE,
     note: `Media de todo el municipio, ${periodLabel(last.period)}${last.appraisals ? `, ${miles(Number(last.appraisals))} tasaciones` : ""}${ch != null ? `; ${ch >= 0 ? "+" : ""}${ch}% interanual` : ""}. Es lo que valoran los tasadores para conceder hipotecas, no el precio de venta.`,
     eurM2: eur,
+    ...(prev ? { prevEurM2: Number(prev.eur_m2) } : {}),
+    ...(last.appraisals ? { appraisals: Number(last.appraisals) } : {}),
   };
 }
