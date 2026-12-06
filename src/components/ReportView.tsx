@@ -51,7 +51,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
   const go = goVerdict(s, input, lang, photos?.findings ?? []);
   const goTone = GO_TONE[go.level];
   const media = p?.lat ? mediaFor(s.zona?.region) : [];
-  const price = priceAnswer(s, input, lang);
+  const price = priceAnswer(s, input, lang, p?.built_m2 ? Number(p.built_m2) : null);
   const cost = costAnswer(s, input, useful, e, lang);
   const ask = askAnswer(s, lang);
   const life = lifeAnswer(s, lang);

@@ -12,7 +12,7 @@ export type Check = {
 };
 
 export type FutureItem = { title: string; detail: string; date: string | null; url: string | null; source: string; distanceM: number | null; scope?: "punto" | "distrito" | "ciudad" | "parcela"; amountEur?: number | null };
-export type Metric = { label: string; value: string; source: string; note?: string };
+export type Metric = { label: string; value: string; source: string; note?: string; /** Valor tasado medio (€/m²), para comparar con el precio pedido. */ eurM2?: number };
 export type Nearby = { kind: string; label: string; name: string; distanceM: number };
 export type Link = { label: string; url: string; note: string };
 

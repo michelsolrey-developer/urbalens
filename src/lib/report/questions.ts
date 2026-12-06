@@ -62,7 +62,7 @@ export function visitVerdict(s: ReportSections, lang: Lang = "es"): Answer & { f
 const metric = (m: Metric[], re: RegExp) => m.find((x) => re.test(x.label));
 
 /** ¿Es buen precio? Zona tensionada, metros del anuncio frente a Catastro y los datos oficiales de la zona. */
-export function priceAnswer(s: ReportSections, input: ReportInput, lang: Lang = "es"): Answer & { checks: Check[]; metrics: Metric[] } {
+export function priceAnswer(s: ReportSections, input: ReportInput, lang: Lang = "es", builtM2?: number | null): Answer & { checks: Check[]; metrics: Metric[] } {
   const t = makeT(lang);
   const area = s.edificio.filter((c) => c.id === "superficie");
   const tense = metric(s.mercado, /tensionad|rent-controlled|stressed/i);
@@ -74,6 +74,27 @@ export function priceAnswer(s: ReportSections, input: ReportInput, lang: Lang = 
   }
   if (areaBad) {
     return { tone: "atencion", short: t("Revisa los metros", "Check the floor area"), answer: t("Los metros del anuncio no cuadran con el Catastro: compara el precio por metro con lo que consta.", "The advertised floor area doesn't match the Cadastre: compare the price per square metre with what's on record."), checks: area, metrics: tense ? [tense, ...metrics] : metrics };
+  }
+  // Compra: precio por metro frente al valor tasado medio del municipio (MIVAU). Referencia, no precio justo.
+  const vt = metrics.find((m) => m.eurM2);
+  const m2 = input.advertisedM2 ?? builtM2 ?? null;
+  if (input.kind !== "alquiler" && input.price && m2 && vt?.eurM2) {
+    const ask = input.price / m2;
+    const diff = Math.round((ask / vt.eurM2 - 1) * 100);
+    const n = (x: number) => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, lang === "en" ? "," : ".");
+    const pct = `${Math.abs(diff)} %`;
+    const all = tense ? [tense, ...metrics] : metrics;
+    const whose = input.advertisedM2 ? t("con los metros del anuncio", "using the advertised floor area") : t("con los metros construidos del Catastro", "using the Cadastre's built floor area");
+    return {
+      tone: diff > 30 ? "atencion" : diff <= 10 ? "bien" : "sin_datos",
+      short: diff >= 0 ? t(`${pct} sobre el valor tasado`, `${pct} above appraised value`) : t(`${pct} bajo el valor tasado`, `${pct} below appraised value`),
+      answer: t(
+        `Pide ${n(ask)} €/m² (${whose}); el valor tasado medio del municipio es ${n(vt.eurM2)} €/m². Es una media de todo el municipio y las tasaciones suelen quedar por debajo del precio de venta: úsalo como referencia, no como precio justo.`,
+        `The asking price is ${n(ask)} €/m² (${whose}); the municipality's average appraised value is ${n(vt.eurM2)} €/m². It's an average for the whole municipality and appraisals tend to sit below sale prices: use it as a reference, not as a fair price.`,
+      ),
+      checks: area,
+      metrics: all,
+    };
   }
   if (!metrics.length && !tense) return { tone: "sin_datos", short: t("Sin datos de la zona", "No area data"), answer: t("Aún no tenemos datos oficiales de precios para esta zona.", "We don't have official price data for this area yet."), checks: area, metrics: [] };
   return { tone: "sin_datos", short: t("Compáralo con la zona", "Compare with the area"), answer: t("Compáralo con los precios oficiales de la zona, no con los de los portales.", "Compare it with the official prices for the area, not the portals' prices."), checks: area, metrics: tense ? [tense, ...metrics] : metrics };

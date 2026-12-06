@@ -9,7 +9,7 @@ export type Job = {
   label: string;
   /** Nombre en inglés para la página de fuentes. */
   en: string;
-  kind: "CKAN" | "SODA" | "ATOM" | "API" | "GBFS" | "GPKG";
+  kind: "CKAN" | "SODA" | "ATOM" | "API" | "GBFS" | "GPKG" | "XLS";
   /** Grupo de ejecución del cron: cada grupo cabe en una función de 300 s. */
   group: "diario" | "semanal-a" | "semanal-b" | "semanal-c";
   run: (db: Db) => Promise<JobResult>;

@@ -14,6 +14,7 @@ import { pvpcEurKwh } from "@/lib/sources/pvpc";
 import { rentBarcelona, housingAreas } from "@/lib/sources/market";
 import { climateNear, climateNormals } from "@/lib/sources/aemet";
 import { PROVINCE_NAME, REGIONS, placeOf, provinceCode, regionOf, type Place, type RegionId } from "@/lib/region";
+import { valorTasadoMetric } from "@/lib/sources/valor-tasado";
 import { iteCheck } from "./ite";
 import { computeCost } from "./cost";
 import { summarize } from "./summary";
@@ -398,19 +399,23 @@ async function futureEvents(p: ResolvedProperty, district: string | null, run: R
 
 /* ------------------------------ Mercado y coste ------------------------------ */
 
-async function market(run: Run, barri: { code: string | null; name: string | null }, pl: Place): Promise<{ metrics: Metric[]; eurPerKwh?: number }> {
+async function market(run: Run, barri: { code: string | null; name: string | null }, pl: Place, where: { province: string | null; municipality: string | null }): Promise<{ metrics: Metric[]; eurPerKwh?: number }> {
   const db = createAdminClient();
-  const [rent, areas, pvpc, stats] = await Promise.all([
+  const [rent, areas, pvpc, stats, tasado] = await Promise.all([
     pl.bcn ? run("Incasòl · fiances de lloguer", () => rentBarcelona()) : Promise.resolve(null),
     pl.bcn ? run("Generalitat · àrees de política d'habitatge", () => housingAreas()) : Promise.resolve(null),
     // El PVPC publicado es el peninsular: en Baleares, Canarias, Ceuta y Melilla no aplica tal cual.
     !pl.region || REGIONS[pl.region].peninsula ? run("Red Eléctrica · PVPC", () => pvpcEurKwh()) : Promise.resolve(null),
     barri.code ? run("Open Data BCN · estadístiques per barri", async () => ((await db.from("barri_stats").select("dataset, period, value, unit, source").eq("barri_code", String(Number(barri.code) || barri.code)).order("period", { ascending: false })).data ?? [])) : Promise.resolve(null),
+    where.province && where.municipality ? run("MIVAU · valor tasado de la vivienda", async () => ((await db.from("valor_tasado").select("municipality, period, eur_m2, appraisals").eq("province_code", where.province)).data ?? [])) : Promise.resolve(null),
   ]);
   const m: Metric[] = [];
   const stat = (dataset: string) => (stats ?? []).find((s) => s.dataset === dataset);
   const price2 = stat("habitatges-2na-ma"), income = stat("renda-disponible-llars-bcn");
   if (price2) m.push({ label: `Precio de la vivienda de segunda mano · ${barri.name}`, value: `${Math.round(Number(price2.value)).toLocaleString("es-ES")} ${price2.unit ?? "€"}`, source: price2.source, note: `Periodo ${price2.period}.` });
+  // Municipios de más de 25.000 habitantes. Referencia mientras no haya precios de compraventa reutilizables.
+  const vt = tasado && where.municipality ? valorTasadoMetric(tasado, where.municipality) : null;
+  if (vt) m.push(vt);
   if (income) m.push({ label: `Renta disponible de los hogares · ${barri.name}`, value: `${Math.round(Number(income.value)).toLocaleString("es-ES")} ${income.unit ?? "€"}`, source: income.source, note: `Periodo ${income.period}.` });
   if (rent) {
     const ch = rent.prev ? Math.round(((rent.eur - rent.prev.eur) / rent.prev.eur) * 100) : null;
@@ -493,7 +498,7 @@ export async function createReport(input: ReportInput, userId: string | null, op
     riskChecks(p, run, pl),
     futureEvents(p, district, run, pl),
     environment(p, district, run, pl),
-    market(run, { code: zone?.barri_code ?? null, name: zone?.barri ?? null }, pl),
+    market(run, { code: zone?.barri_code ?? null, name: zone?.barri ?? null }, pl, { province: p.province ?? (pl.bcn ? "08" : null), municipality: p.municipality ?? (pl.bcn ? "Barcelona" : null) }),
   ]);
 
   const { data: subs } = await db.from("subsidies").select("title, organ, published, url").order("published", { ascending: false }).limit(6);

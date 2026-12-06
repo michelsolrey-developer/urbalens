@@ -4,6 +4,7 @@ import type { Job } from "./types";
 import { ingestHutDensity, ingestNoise, ingestNoiseSensors, ingestPremises, ingestTouristFlats, ingestZbe } from "./jobs-bcn";
 import { ingestBdns, ingestBicing, ingestBoe, ingestContractsCat, ingestDogc, ingestPlacsp } from "./jobs-feeds";
 import { ingestOsm, ingestTmb } from "./jobs-pois";
+import { ingestValorTasado } from "./jobs-mivau";
 import { ingestBcnEquipments, ingestIncome, ingestTransports, ingestWorks } from "./jobs-bcn-extra";
 
 /** Todas las ingestas programadas. Cada grupo corre en su propia invocación del cron (máx. 300 s). */
@@ -25,6 +26,7 @@ export const JOBS: Job[] = [
   { id: "placsp", label: "Licitaciones del sector público estatal (PLACSP)", en: "National public sector tenders (PLACSP)", kind: "ATOM", group: "diario", run: ingestPlacsp },
   { id: "boe", label: "BOE: disposiciones sobre Barcelona", en: "BOE: provisions about Barcelona", kind: "API", group: "diario", run: ingestBoe },
   { id: "dogc", label: "DOGC: urbanismo y vivienda en Barcelona", en: "DOGC: planning and housing in Barcelona", kind: "SODA", group: "diario", run: ingestDogc },
+  { id: "mivau:valor-tasado", label: "Valor tasado medio de la vivienda por municipio (Ministerio de Vivienda)", en: "Average appraised home value by municipality (Housing Ministry)", kind: "XLS", group: "semanal-c", run: ingestValorTasado },
   { id: "bdns", label: "Ayudas a la rehabilitación y vivienda (BDNS)", en: "Renovation and housing grants (BDNS)", kind: "API", group: "diario", run: ingestBdns },
 ];
 

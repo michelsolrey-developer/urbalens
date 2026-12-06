@@ -42,6 +42,18 @@ describe("¿Es buen precio?", () => {
   it("sin datos de mercado", () => {
     expect(priceAnswer(S(), alquiler).tone).toBe("sin_datos");
   });
+  it("compra: precio por metro frente al valor tasado medio del municipio", () => {
+    const vt = { label: "Valor tasado medio de la zona (tasaciones para hipoteca) · Barcelona", value: "4.602 €/m²", source: "MIVAU", eurM2: 4600 };
+    const compra = { ...alquiler, kind: "compra" as const, price: 460000, advertisedM2: 80 };
+    const a = priceAnswer(S({ mercado: [vt] }), compra);
+    expect(a.short).toBe("25 % sobre el valor tasado");
+    expect(a.tone).toBe("sin_datos");
+    expect(a.answer).toMatch(/5\.750 €\/m².*4\.600 €\/m²/);
+    expect(priceAnswer(S({ mercado: [vt] }), { ...compra, advertisedM2: undefined }, "es", 110).tone).toBe("bien");
+    expect(priceAnswer(S({ mercado: [vt] }), { ...compra, price: 700000 }).tone).toBe("atencion");
+    // En alquiler no se compara con un valor de compraventa.
+    expect(priceAnswer(S({ mercado: [vt] }), { ...alquiler, advertisedM2: 80 }).short).not.toMatch(/tasado/);
+  });
 });
 
 describe("¿Cuánto me costará?", () => {
