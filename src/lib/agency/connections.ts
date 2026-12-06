@@ -201,6 +201,20 @@ export async function sendReply(agencyId: string, runId: string, text: string, u
   return true;
 }
 
+/** Envío sencillo desde el correo de la agencia (recordatorios y confirmaciones de visita). false si no se puede. */
+export async function sendPlain(agencyId: string, to: string, subject: string, body: string): Promise<boolean | "limite"> {
+  const { data: conns } = await db().from("agency_connections").select(`${PUBLIC_COLS}, agency_id, secret_enc, sync_cursor`).eq("agency_id", agencyId).eq("provider", "google").eq("status", "activa");
+  const c = ((conns ?? []) as Conn[]).find(canSend);
+  if (!c) return false;
+  const { count: today } = await db().from("agency_agent_runs").select("id", { count: "exact", head: true }).eq("sent_connection_id", c.id).eq("sent_via", "gmail").gte("decided_at", new Date(Date.now() - 24 * 3_600_000).toISOString());
+  if ((today ?? 0) >= gmailDailyLimit(c.account_email)) return "limite";
+  const token = await tokenFor(c);
+  if (!token) return false;
+  const { data: ag } = await db().from("agencies").select("name").eq("id", agencyId).single();
+  await gmail.send(token, buildRaw({ to, subject, body, fromName: ag?.name ?? null }));
+  return true;
+}
+
 /** Borra los datos de documentos caducados (30 días) de interesados que no han seguido adelante. */
 export async function purgeLeadDocuments() {
   const { data } = await db().from("agency_lead_documents").select("id, agency_leads(status)").lt("expires_at", new Date().toISOString()).limit(5000);

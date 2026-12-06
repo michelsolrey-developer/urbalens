@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { availableDays, DEFAULT_VISIT_SETTINGS, type VisitSettings } from "./visits-core";
 import { canManage, type Membership } from "./service";
+import { enqueue, registerJob } from "@/lib/jobs/queue";
 
 const db = () => createAdminClient();
 
@@ -42,8 +43,8 @@ export async function linkContext(token: string) {
   const asset = one(l.agency_assets as never) as { title: string | null; address: string | null } | null;
   const lead = one(l.agency_leads as never) as { contact_id: string | null; agency_contacts: { full_name: string } | { full_name: string }[] | null } | null;
   const contact = lead ? one(lead.agency_contacts) : null;
-  const { data: booked } = await db().from("agency_visit_bookings").select("starts_at").eq("lead_id", l.lead_id).eq("asset_id", l.asset_id).eq("status", "reservada").gte("starts_at", new Date().toISOString()).limit(1).maybeSingle();
-  return { ...l, agency: ag, asset, contactName: contact?.full_name ?? null, contactId: lead?.contact_id ?? null, expired: new Date(l.expires_at) < new Date(), booked: booked?.starts_at ?? null };
+  const { data: booked } = await db().from("agency_visit_bookings").select("id, starts_at, activity_id").eq("lead_id", l.lead_id).eq("asset_id", l.asset_id).eq("status", "reservada").gte("starts_at", new Date().toISOString()).limit(1).maybeSingle();
+  return { ...l, agency: ag, asset, contactName: contact?.full_name ?? null, contactId: lead?.contact_id ?? null, expired: new Date(l.expires_at) < new Date(), booked: booked?.starts_at ?? null, bookingId: booked?.id ?? null, bookingActivityId: booked?.activity_id ?? null };
 }
 
 export async function slotsFor(agencyId: string, assetId: string, now = new Date()) {
@@ -63,11 +64,49 @@ export async function book(token: string, startsAt: string) {
   const iso = new Date(startsAt).toISOString();
   if (!days.some((d) => d.slots.includes(iso))) throw new Error("Ese hueco ya no está libre. Elige otro.");
   const { data: act } = await db().from("agency_activities").insert({ agency_id: ctx.agency_id, lead_id: ctx.lead_id, contact_id: ctx.contactId, asset_id: ctx.asset_id, kind: "visita", actor: "ia", due_at: iso, body: `Visita con ${ctx.contactName ?? "el interesado"} (reservada por el interesado desde su enlace)` }).select("id").single();
-  const { error } = await db().from("agency_visit_bookings").insert({ agency_id: ctx.agency_id, lead_id: ctx.lead_id, asset_id: ctx.asset_id, starts_at: iso, activity_id: act?.id ?? null });
+  const { data: bk, error } = await db().from("agency_visit_bookings").insert({ agency_id: ctx.agency_id, lead_id: ctx.lead_id, asset_id: ctx.asset_id, starts_at: iso, activity_id: act?.id ?? null }).select("id").single();
   if (error) {
     if (act?.id) await db().from("agency_activities").delete().eq("id", act.id);
     throw new Error(error.code === "23505" ? "Alguien acaba de reservar ese hueco. Elige otro." : error.message);
   }
   await db().from("agency_leads").update({ status: "visita", stage_changed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", ctx.lead_id).in("status", ["nuevo", "contactado"]);
+  // Confirmación ahora y recordatorio el día antes (o 2 h antes si la visita es muy pronto), con el enlace para cambiarla.
+  if (bk) {
+    await enqueue("visit.mail", { bookingId: bk.id, token, kind: "confirmacion" }, { agencyId: ctx.agency_id, dedupeKey: `visit:${bk.id}:confirmacion` });
+    const start = new Date(iso).getTime(), now = Date.now();
+    const remindAt = start - 24 * 3_600_000 > now + 60 * 60_000 ? start - 24 * 3_600_000 : start - 2 * 3_600_000 > now + 15 * 60_000 ? start - 2 * 3_600_000 : null;
+    if (remindAt) await enqueue("visit.mail", { bookingId: bk.id, token, kind: "recordatorio" }, { agencyId: ctx.agency_id, runAt: new Date(remindAt), dedupeKey: `visit:${bk.id}:recordatorio` });
+  }
   return iso;
 }
+
+/** El interesado cancela (o cambia) su visita desde el enlace: se libera el hueco y la agencia lo ve en su agenda. */
+export async function cancelBooking(token: string) {
+  const ctx = await linkContext(token);
+  if (!ctx || !ctx.bookingId) throw new Error("No hay ninguna visita reservada con este enlace.");
+  await db().from("agency_visit_bookings").update({ status: "cancelada" }).eq("id", ctx.bookingId);
+  if (ctx.bookingActivityId) await db().from("agency_activities").update({ done_at: new Date().toISOString(), body: `Visita con ${ctx.contactName ?? "el interesado"} · cancelada por el interesado` }).eq("id", ctx.bookingActivityId);
+  await db().from("agency_activities").insert({ agency_id: ctx.agency_id, lead_id: ctx.lead_id, contact_id: ctx.contactId, asset_id: ctx.asset_id, kind: "nota", actor: "ia", done_at: new Date().toISOString(), body: `${ctx.contactName ?? "El interesado"} ha cancelado la visita del ${fmtLong(ctx.booked!)} desde su enlace. Puede elegir otra hora con el mismo enlace.` });
+  await db().from("agency_leads").update({ status: "contactado", updated_at: new Date().toISOString() }).eq("id", ctx.lead_id).eq("status", "visita");
+}
+
+const fmtLong = (iso: string) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+
+/** Confirmación y recordatorio al interesado, desde el correo de la agencia. Si la visita ya no sigue en pie, no se envía. */
+async function visitMail(bookingId: string, token: string, kind: "confirmacion" | "recordatorio") {
+  const { data: b } = await db().from("agency_visit_bookings").select("status, starts_at, agency_id, lead_id, asset_id").eq("id", bookingId).maybeSingle();
+  if (!b || b.status !== "reservada" || new Date(b.starts_at) < new Date()) return;
+  const ctx = await linkContext(token);
+  const { data: lead } = await db().from("agency_leads").select("contact_id, agency_contacts(email)").eq("id", b.lead_id).maybeSingle();
+  const email = ((Array.isArray(lead?.agency_contacts) ? lead?.agency_contacts[0] : lead?.agency_contacts) as { email: string | null } | null)?.email;
+  if (!ctx || !email) return;
+  const where = ctx.asset?.address || ctx.asset?.title || "el inmueble";
+  const name = ctx.contactName?.split(" ")[0];
+  const subject = kind === "confirmacion" ? `Visita confirmada: ${where}` : `Recordatorio de tu visita: ${where}`;
+  const body = `${name ? `Hola, ${name}:` : "Hola:"}\n\n${kind === "confirmacion" ? "Tu visita está confirmada" : "Te recordamos tu visita"} a ${where} el ${fmtLong(b.starts_at)}.\n\nSi no puedes venir o quieres cambiar la hora, hazlo aquí y liberarás el hueco para otra persona:\n${publicUrl()}/visita/${token}\n\nUn saludo,\n${ctx.agency?.name ?? ""}`;
+  const { sendPlain } = await import("./connections");
+  const r = await sendPlain(b.agency_id, email, subject, body);
+  await db().from("agency_activities").insert({ agency_id: b.agency_id, lead_id: b.lead_id, contact_id: lead?.contact_id ?? null, asset_id: b.asset_id, kind: "email", actor: "ia", done_at: new Date().toISOString(), body: r === true ? `${kind === "confirmacion" ? "Confirmación" : "Recordatorio"} de visita enviado al interesado.` : `No se ha podido enviar el ${kind === "confirmacion" ? "correo de confirmación" : "recordatorio"} de la visita (correo sin conectar o sin permiso para enviar).` });
+}
+
+registerJob("visit.mail", (j) => visitMail(String(j.payload.bookingId), String(j.payload.token), j.payload.kind === "recordatorio" ? "recordatorio" : "confirmacion"));

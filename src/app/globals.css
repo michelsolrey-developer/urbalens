@@ -1375,6 +1375,9 @@ table.tbl.bo-compact { min-width: 0; }
 .vb-done b { display: block; font-size: 17px; margin-bottom: 4px; }
 .vb-done p { margin: 0; font-size: 15px; }
 .vb-done p::first-letter { text-transform: uppercase; }
+.vb-manage { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.vb-manage .btn { min-height: 44px; }
+.vb-note { padding: 12px 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); font-size: 15px; margin: 0 0 16px; }
 .vb-foot { margin-top: 28px; font-size: 13px; color: var(--muted); }
 .vs-form { display: grid; gap: 12px; }
 .vs-days { display: flex; gap: 6px; border: 0; padding: 0; margin: 0; flex-wrap: wrap; }
