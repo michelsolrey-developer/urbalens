@@ -101,5 +101,13 @@ Decidido el 6/12/2026, con maquetas de la sección «Agentes» (`src/app/panel/(
 
 - **Hecho:** base para crecer (cola de trabajos `agent_jobs`, conexiones `agency_connections` con el token cifrado, bandeja `agency_inbox_messages`) y conexión con **Gmail / Google Workspace** (solo lectura): cada correo de un portal o de un interesado crea el contacto, la oportunidad y la nota. Ajustes › Correo de la agencia.
 - **Pendiente (recordar):** **Outlook / Microsoft 365** (Microsoft Graph). El fundador lo ha dejado para más adelante. También la contraseña de aplicación para otros proveedores y el reenvío.
-- **Siguiente:** sección «Agentes» con el agente de cualificación completo (instrucciones, requisitos, solvencia 3 × renta, borradores con aprobación, ensayo).
-- **Para activarlo en producción:** variables en Vercel `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CONNECTIONS_KEY` (y opcionalmente `GOOGLE_PUBSUB_TOPIC` y `PUBSUB_TOKEN` para avisos al instante). Mientras Google no verifique la app, funciona en «modo prueba» con hasta 100 cuentas autorizadas.
+- **Hecho (2):** sección «Agentes» (catálogo por proceso) y agente de cualificación: instrucciones en texto que la IA convierte en reglas («lo que ha entendido»), bloqueo de criterios discriminatorios (Ley 15/2022), autonomía por acción, versiones con vuelta atrás, ensayo con las últimas 10 oportunidades y propuestas por aprobar (decisión + borrador editable) por cada interesado nuevo que llega por correo.
+- **Siguiente:** lectura de documentos adjuntos (nóminas, contratos) para calcular la solvencia real; permiso `gmail.compose` para enviar desde Urbalens lo aprobado o lo marcado como automático; mejoras propuestas por el agente a partir de los casos que salieron bien; reserva de visitas en jornadas.
+- **Para activarlo en producción (lo tiene que hacer el fundador; los secretos nunca en el chat):**
+  1. Google Cloud Console: crear un proyecto y activar la **Gmail API**.
+  2. «Pantalla de consentimiento OAuth»: tipo **Externa**, modo **Prueba**, y añadir como usuarios de prueba los correos de la agencia piloto (hasta 100).
+  3. «Credenciales» → ID de cliente OAuth «Aplicación web» con la URI de redirección `https://urbalens-pied.vercel.app/api/conexiones/google/callback` (cambiarla cuando haya dominio propio).
+  4. Vercel → Environment Variables (Production): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `CONNECTIONS_KEY` (generada con `openssl rand -base64 32`).
+  5. Volver a desplegar y conectar el correo en Ajustes › Correo de la agencia.
+  6. Opcional, avisos al instante: tema de Pub/Sub con permiso de publicación para `gmail-api-push@system.gserviceaccount.com`, suscripción push a `/api/conexiones/google/push?token=…` y variables `GOOGLE_PUBSUB_TOPIC` y `PUBSUB_TOKEN`. Sin esto, los correos se leen al conectar y una vez al día.
+  7. En modo prueba Google pide volver a autorizar cada 7 días; para abrirlo a todas las agencias hace falta dominio y la verificación de Google (auditoría de seguridad anual para leer correo).

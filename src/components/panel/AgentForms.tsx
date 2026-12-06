@@ -1,0 +1,58 @@
+"use client";
+import { useActionState, useState } from "react";
+import { useT } from "@/i18n/client";
+import { decideRunAction, saveInstructionsAction, trialAction } from "@/app/panel/agent-actions";
+import type { ActionState } from "@/app/panel/actions";
+
+/** «Qué hace»: las instrucciones en texto. Al guardar, el agente las convierte en reglas que la agencia revisa. */
+export function InstructionsForm({ initial, updated, canEdit }: { initial: string; updated: string | null; canEdit: boolean }) {
+  const t = useT();
+  const [s, action, busy] = useActionState(saveInstructionsAction, {});
+  return (
+    <form action={action}>
+      <label className="sr" htmlFor="ag-ins">{t("Instrucciones del agente", "Agent instructions")}</label>
+      <textarea id="ag-ins" name="instructions" className="ag-text" defaultValue={initial} readOnly={!canEdit} maxLength={6000} />
+      <div className="ag-under">
+        <span>{updated ?? t("Texto de partida de Urbalens", "Urbalens starter text")}</span>
+        {canEdit && <button className="btn ghost sm" type="submit" disabled={busy}>{busy ? t("Entendiendo…", "Understanding…") : t("Guardar y entender", "Save and understand")}</button>}
+      </div>
+      {s.error && <p className="error" role="alert">{s.error}</p>}
+      {s.ok && <p className="ok-msg" role="status">{s.message}</p>}
+    </form>
+  );
+}
+
+export function TrialButton() {
+  const t = useT();
+  const [s, action, busy] = useActionState<ActionState>(trialAction, {});
+  return (
+    <form action={action} className="ag-inline">
+      <button className="btn acc" type="submit" disabled={busy}>{busy ? t("Probando con tus últimas oportunidades…", "Testing on your latest opportunities…") : t("Probar con las últimas 10 oportunidades", "Test on the last 10 opportunities")}</button>
+      {s.error && <p className="error" role="alert">{s.error}</p>}
+    </form>
+  );
+}
+
+/** Propuesta del agente: decisión, borrador editable, copiar para enviarlo desde tu correo, o descartar. */
+export function RunCard({ id, who, where, decision, draft, action }: { id: string; who: string; where: string | null; decision: string; draft: string | null; action: string }) {
+  const t = useT();
+  const [text, setText] = useState(draft ?? "");
+  const [copied, setCopied] = useState(false);
+  const LABEL: Record<string, [string, string]> = { pedir_documentos: ["Pedir documentos", "Ask for documents"], no_encaja: ["No encaja", "Not a fit"], proponer_visita: ["Proponer visita", "Propose viewing"], revisar: ["Revisar", "Review"] };
+  const tone = action === "no_encaja" ? "no" : action === "proponer_visita" ? "ok" : action === "revisar" ? "warn" : "";
+  async function copy() { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* el texto sigue seleccionable */ } }
+  return (
+    <li className="ag-run">
+      <div className="ag-run-h"><b>{who}</b>{where && <span className="muted t-13">{where}</span>}<span className={`chip ${tone}`}><i />{t(...(LABEL[action] ?? [action, action]))}</span></div>
+      <p className="ag-run-why">{decision}</p>
+      {draft != null && <textarea className="ag-draft" value={text} onChange={(e) => setText(e.target.value)} aria-label={t("Borrador del mensaje", "Message draft")} />}
+      <form action={decideRunAction} className="ag-run-actions">
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="draft" value={text} />
+        {draft != null && <button type="button" className="btn ghost sm" onClick={copy}>{copied ? t("Copiado", "Copied") : t("Copiar", "Copy")}</button>}
+        <button className="btn acc sm" type="submit" name="status" value="enviada">{draft != null ? t("Marcar como enviado", "Mark as sent") : t("Hecho", "Done")}</button>
+        <button className="btn ghost sm" type="submit" name="status" value="descartada">{t("Descartar", "Discard")}</button>
+      </form>
+    </li>
+  );
+}

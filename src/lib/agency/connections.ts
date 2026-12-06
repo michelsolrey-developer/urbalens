@@ -15,6 +15,7 @@ import { enqueue, registerJob } from "@/lib/jobs/queue";
 import { addActivity, leadFromApi } from "./crm";
 import { AGENCY_COLS, type Agency, type Membership } from "./service";
 import { askClaude } from "@/lib/ai/claude";
+import { queueLeadForAgent } from "./agents";
 import { z } from "zod";
 
 export type Connection = { id: string; provider: "google" | "microsoft"; account_email: string; status: "activa" | "revocada" | "error"; last_error: string | null; last_synced_at: string | null; created_at: string };
@@ -118,6 +119,7 @@ async function processMail(connectionId: string, messageId: string) {
     body: `${source === "Correo" ? "Correo" : `Correo de ${source}`}: ${lead.message ? `«${lead.message.slice(0, 500)}»` : mail.subject.slice(0, 200)}`,
   });
   await db().from("agency_inbox_messages").update({ processed_at: new Date().toISOString(), portal: lead.portal, lead_id: res.leadId }).eq("id", ins.id);
+  if (!res.duplicate || asset) await queueLeadForAgent(c.agency_id, res.leadId);
 }
 
 /** Aviso de Gmail por Pub/Sub: encola la sincronización de la conexión de ese correo. */

@@ -16,12 +16,13 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const db = createAdminClient();
   const count = async (f?: (q: ReturnType<typeof base>) => ReturnType<typeof base>) => (await (f ? f(base()) : base())).count ?? 0;
   const base = () => db.from("agency_assets").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id);
-  const [assets, red, pending, superadmin, unread] = await Promise.all([
+  const [assets, red, pending, superadmin, unread, agentRuns] = await Promise.all([
     count(),
     count((q) => q.eq("alert_level", "red")),
     count((q) => q.in("report_status", ["pendiente", "generando"])),
     isSuperadmin(m.userId),
     unreadCount(m.userId),
+    db.from("agency_agent_runs").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id).eq("status", "propuesta").then((r) => r.count ?? 0),
   ]);
   // Revisa si hay avisos nuevos después de responder (como mucho cada 5 minutos por agencia).
   after(() => maybeSyncAgency(m.agency.id));
@@ -33,7 +34,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     : { level: "info" as const, text: t(`Prueba gratuita: ${access.daysLeft === 1 ? "queda 1 día" : `quedan ${access.daysLeft} días`} · ${assets} de ${access.assetLimit} inmuebles activos.`, `Free trial: ${access.daysLeft === 1 ? "1 day left" : `${access.daysLeft} days left`} · ${assets} of ${access.assetLimit} active properties.`) };
   return (
     <Suspense>
-      <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending }} notice={notice} superadmin={superadmin} unread={unread}>{children}</AppChrome>
+      <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending, agentRuns }} notice={notice} superadmin={superadmin} unread={unread}>{children}</AppChrome>
     </Suspense>
   );
 }

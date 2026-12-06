@@ -1,0 +1,111 @@
+/**
+ * Agentes configurables por agencia: catálogo, instrucciones de partida, reglas que el agente «entiende»,
+ * autonomía por acción y límites fijos que ninguna instrucción puede saltarse.
+ * Funciones puras (sin red ni base de datos): se prueban en agents.test.ts.
+ */
+import { z } from "zod";
+
+export type AgentKind = "interesados" | "documentacion" | "visitas" | "anuncios" | "captacion" | "seguimiento";
+export type Autonomy = "borrador" | "aprobacion" | "automatico";
+
+/** Catálogo por proceso. `ready` = configurable hoy; `where` = función que ya existe en otra parte del panel. */
+export const CATALOG: { kind: AgentKind; group: "operacion" | "captacion"; name: [string, string]; desc: [string, string]; ready: boolean; where?: string }[] = [
+  { kind: "interesados", group: "operacion", ready: true, name: ["Cualificación de interesados", "Lead qualification"], desc: ["Lee los correos de los portales y de tu bandeja, prepara la respuesta, pide los documentos y ordena a los interesados según tus criterios.", "Reads portal and inbox emails, drafts the reply, asks for documents and ranks enquirers by your criteria."] },
+  { kind: "documentacion", group: "operacion", ready: false, where: "/panel/inmuebles", name: ["Documentación y verificación", "Documents and verification"], desc: ["Pide al propietario y al administrador lo que falta y lo contrasta con Catastro, el Registro y los registros de cada comunidad. Hoy funciona dentro de cada expediente.", "Asks the owner and the building manager for what's missing and checks it against official registers. Today it works inside each property file."] },
+  { kind: "anuncios", group: "operacion", ready: false, where: "/panel/inmuebles", name: ["Anuncios", "Listings"], desc: ["Prepara el anuncio en español, catalán e inglés con las fotos y los datos oficiales. Hoy funciona dentro de cada inmueble.", "Writes the listing in Spanish, Catalan and English with the photos and official data. Today it works inside each property."] },
+  { kind: "visitas", group: "operacion", ready: false, name: ["Visitas", "Viewings"], desc: ["Propone huecos agrupados en jornadas, el interesado reserva desde un enlace y recibe los recordatorios.", "Offers slots grouped into viewing days; the enquirer books from a link and gets reminders."] },
+  { kind: "captacion", group: "captacion", ready: false, name: ["Captación de propietarios", "Owner prospecting"], desc: ["Detecta oportunidades (anuncios de particulares, pisos que llevan meses publicados) y prepara el mensaje. Lo envía una persona.", "Spots opportunities (private listings, flats listed for months) and drafts the message. A person sends it."] },
+  { kind: "seguimiento", group: "captacion", ready: false, name: ["Seguimiento de compradores", "Buyer follow-up"], desc: ["Recuerda a quién llamar, propone inmuebles nuevos a quien encaja y avisa de las ofertas sin respuesta.", "Reminds you who to call, suggests new properties to good fits and flags unanswered offers."] },
+];
+
+export const DEFAULT_INSTRUCTIONS: Partial<Record<AgentKind, string>> = {
+  interesados: `Responde a cada interesado en su idioma, con un tono cercano y profesional.
+Pide DNI o NIE, las 3 últimas nóminas y el contrato de trabajo de todos los que vayan a firmar. Si es autónomo, la última declaración de la renta y los 2 últimos trimestres.
+Cumple si los ingresos netos de todos los que firman suman al menos 3 veces la renta. Si no llegan, contesta con amabilidad que no encaja y ofrécele otros pisos de su presupuesto.
+Prioriza a quien pueda entrar este mes.
+No propongas visitas los sábados ni los domingos.`,
+};
+
+/** Acciones del agente de interesados y su autonomía por defecto (prudente: casi todo con tu aprobación). */
+export const ACTIONS: { key: string; label: [string, string]; def: Autonomy }[] = [
+  { key: "pedir_documentos", label: ["Responder y pedir documentos", "Reply and ask for documents"], def: "aprobacion" },
+  { key: "no_encaja", label: ["Decir que no encaja", "Say it isn't a fit"], def: "aprobacion" },
+  { key: "proponer_visita", label: ["Proponer visita", "Propose a viewing"], def: "aprobacion" },
+  { key: "enviar_propietario", label: ["Enviar el expediente al propietario", "Send the file to the owner"], def: "borrador" },
+];
+export const defaultAutonomy = () => Object.fromEntries(ACTIONS.map((a) => [a.key, a.def])) as Record<string, Autonomy>;
+
+/** Lo que el agente entiende de las instrucciones. Todo opcional: lo que no se dice, no se aplica. */
+export const RulesSchema = z.object({
+  language: z.enum(["del_interesado", "espanol"]).nullable().optional(),
+  tone: z.string().max(120).nullable().optional(),
+  documents: z.array(z.string().max(80)).max(12).optional(),
+  selfEmployedDocuments: z.array(z.string().max(80)).max(8).optional(),
+  incomeMultiple: z.number().min(1).max(10).nullable().optional(),
+  ifNotFit: z.string().max(200).nullable().optional(),
+  priority: z.string().max(160).nullable().optional(),
+  visitDays: z.array(z.enum(["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"])).max(7).optional(),
+  visitHours: z.string().max(60).nullable().optional(),
+  exceptions: z.array(z.object({ property: z.string().max(80), rule: z.string().max(160) })).max(20).optional(),
+  other: z.array(z.string().max(200)).max(10).optional(),
+});
+export type Rules = z.infer<typeof RulesSchema>;
+
+/**
+ * Límites fijos: nada de criterios sobre rasgos protegidos (Ley 15/2022 de igualdad de trato, art. 14 CE).
+ * Se comprueba en las instrucciones antes de guardarlas y en cada mejora propuesta.
+ */
+const PROTECTED: [RegExp, string][] = [
+  [/\b(extranjer\w*|nacionalidad|inmigrant\w*|de fuera de (españa|espanya)|origen|étni\w*|etni\w*|raza|gitan\w*|moro\w*|marroqu\w*|rumano\w*|latin\w*|sudamerican\w*|chin[oa]s?|árabe\w*|arabe\w*|africano\w*)\b/i, "origen, nacionalidad o etnia"],
+  [/\b(solo (hombres|mujeres|chicos|chicas)|embarazad\w*|sexo|género|genero|gays?|lesbianas?|trans|lgtb\w*)\b/i, "sexo, orientación o identidad"],
+  [/\b(mayores de \d+|menores de \d+|jubilad\w*|edad|j[oó]venes|ancian\w*)\b/i, "edad"],
+  [/\b(religi\w*|musulm\w*|judí\w*|judi\w*|cristian\w*|islam\w*)\b/i, "religión"],
+  [/\b(discapacid\w*|minusv\w*|silla de ruedas|enfermedad)\b/i, "discapacidad o salud"],
+];
+/** Quitar las palabras de las propias reglas fijas («nunca filtres por nacionalidad») antes de comprobar. */
+const NEGATED = /\b(nunca|no)\s+(filtres|filtrar|discrimines|discriminar|tengas en cuenta|preguntes)\b[^.\n]*/gi;
+export function protectedCriteria(text: string): string[] {
+  const t = text.replace(NEGATED, " ");
+  return [...new Set(PROTECTED.filter(([re]) => re.test(t)).map(([, label]) => label))];
+}
+
+/** Ingresos frente a renta: «3,4 × la renta». null si falta algún dato. */
+export function incomeRatio(monthlyNetIncomes: number[], rent: number | null | undefined) {
+  const total = monthlyNetIncomes.filter((n) => Number.isFinite(n) && n > 0).reduce((a, b) => a + b, 0);
+  if (!rent || rent <= 0 || !total) return null;
+  return Math.round((total / rent) * 10) / 10;
+}
+
+export type LeadContext = { name: string; message: string | null; source: string | null; asset: { title: string | null; address: string | null; ref: string | null; rent: number | null; operation: string | null } | null; incomes?: number[] };
+export type Decision = { action: "pedir_documentos" | "no_encaja" | "proponer_visita" | "revisar"; reason: string };
+
+/**
+ * Decisión previa, sin IA: con lo que ya se sabe del interesado y las reglas. Si hay ingresos, se compara con
+ * el múltiplo; si no, lo normal es pedir documentos. Sin inmueble identificado, una persona lo revisa.
+ */
+export function decide(ctx: LeadContext, rules: Rules): Decision {
+  if (!ctx.asset) return { action: "revisar", reason: "No sabemos por qué inmueble pregunta: revísalo antes de responder." };
+  const multiple = rules.incomeMultiple ?? null;
+  const ratio = ctx.incomes?.length ? incomeRatio(ctx.incomes, ctx.asset.rent) : null;
+  if (ratio != null && multiple) {
+    return ratio >= multiple
+      ? { action: "proponer_visita", reason: `${String(ratio).replace(".", ",")} × la renta: cumple tus criterios (mínimo ${multiple} ×).` }
+      : { action: "no_encaja", reason: `${String(ratio).replace(".", ",")} × la renta: no llega al mínimo de ${multiple} ×.` };
+  }
+  return { action: "pedir_documentos", reason: rules.documents?.length ? `Pedir ${rules.documents.join(", ")}.` : "Pedir la documentación para valorar la solvencia." };
+}
+
+export const UNDERSTAND_SYSTEM = `Conviertes las instrucciones que una inmobiliaria da a su agente de interesados en reglas JSON.
+Devuelve solo JSON con estas claves (omite las que no aparezcan; no inventes nada):
+{"language":"del_interesado"|"espanol","tone":string,"documents":[string],"selfEmployedDocuments":[string],"incomeMultiple":number,"ifNotFit":string,"priority":string,"visitDays":["lunes"…"domingo"],"visitHours":string,"exceptions":[{"property":string,"rule":string}],"other":[string]}
+- «visitDays» son los días en los que SÍ se puede visitar (si dicen «no los sábados», quítalo de la semana).
+- «incomeMultiple»: cuántas veces la renta deben sumar los ingresos (p. ej. 3).
+- «exceptions»: reglas que solo valen para un inmueble concreto (dirección o referencia).
+- Textos cortos, en español, en la forma en que los leerá la agencia.`;
+
+export const DRAFT_SYSTEM = `Eres el agente de interesados de una inmobiliaria española. Escribes el mensaje que se enviará al interesado.
+- Sigue al pie de la letra las instrucciones y reglas de la agencia.
+- Escribe en el idioma del interesado (si no se sabe, en español). Breve: 4-8 líneas. Sin inventar datos del piso.
+- Nunca menciones ni tengas en cuenta origen, nacionalidad, sexo, edad, religión, discapacidad u otros rasgos protegidos.
+- No prometas nada que la agencia no haya dicho. Firma con el nombre de la agencia.
+Devuelve solo el texto del mensaje, sin asunto ni comentarios.`;

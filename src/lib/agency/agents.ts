@@ -1,0 +1,153 @@
+import "server-only";
+/**
+ * Agentes de la agencia: configuración (instrucciones, reglas entendidas, autonomía), versiones, ensayo y
+ * propuestas que la agencia aprueba. Hoy, el agente de interesados.
+ */
+import { createAdminClient } from "@/lib/supabase/admin";
+import { askClaude } from "@/lib/ai/claude";
+import { enqueue, registerJob } from "@/lib/jobs/queue";
+import { ACTIONS, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, UNDERSTAND_SYSTEM, decide, defaultAutonomy, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type Rules } from "./agents-core";
+import { canManage, type Membership } from "./service";
+
+export type Agent = { id: string | null; kind: AgentKind; enabled: boolean; instructions: string; rules: Rules; autonomy: Record<string, Autonomy>; version: number; updated_at: string | null; updated_by: string | null };
+export type Run = { id: string; agent_kind: string; agent_version: number; lead_id: string | null; contact_id: string | null; asset_id: string | null; action: string; decision: string; draft: string | null; status: string; created_at: string; decided_at: string | null; agency_contacts?: { full_name: string } | null; agency_assets?: { address: string | null; title: string | null } | null };
+
+const db = () => createAdminClient();
+const COLS = "id, kind, enabled, instructions, rules, autonomy, version, updated_at, updated_by";
+
+export async function getAgent(agencyId: string, kind: AgentKind): Promise<Agent> {
+  const { data } = await db().from("agency_agents").select(COLS).eq("agency_id", agencyId).eq("kind", kind).maybeSingle();
+  if (data) return { ...(data as Agent), rules: RulesSchema.safeParse(data.rules).data ?? {}, autonomy: { ...defaultAutonomy(), ...(data.autonomy as Record<string, Autonomy>) } };
+  return { id: null, kind, enabled: false, instructions: DEFAULT_INSTRUCTIONS[kind] ?? "", rules: {}, autonomy: defaultAutonomy(), version: 0, updated_at: null, updated_by: null };
+}
+
+export async function listAgents(agencyId: string) {
+  const { data } = await db().from("agency_agents").select("kind, enabled, version").eq("agency_id", agencyId);
+  return new Map((data ?? []).map((a) => [a.kind as AgentKind, a as { kind: AgentKind; enabled: boolean; version: number }]));
+}
+
+/** Convierte las instrucciones en reglas (IA, rápido). Lo que no valida el esquema se descarta. */
+export async function understand(instructions: string): Promise<Rules> {
+  const out = await askClaude({ system: UNDERSTAND_SYSTEM, prompt: instructions.slice(0, 6000), effort: "low", maxTokens: 1500 });
+  const j = out.match(/\{[\s\S]*\}/)?.[0];
+  if (!j) return {};
+  try { return RulesSchema.safeParse(JSON.parse(j)).data ?? {}; } catch { return {}; }
+}
+
+/** Guarda una nueva versión del agente (instrucciones, reglas y autonomía), con su nota para el historial. */
+async function saveVersion(m: Membership, kind: AgentKind, next: Pick<Agent, "instructions" | "rules" | "autonomy"> & { enabled?: boolean }, note: string) {
+  if (!canManage(m)) throw new Error("Solo el propietario o un administrador puede cambiar los agentes.");
+  const cur = await getAgent(m.agency.id, kind);
+  const version = cur.version + 1;
+  const row = { agency_id: m.agency.id, kind, instructions: next.instructions, rules: next.rules, autonomy: next.autonomy, enabled: next.enabled ?? cur.enabled, version, updated_by: m.userId, updated_at: new Date().toISOString() };
+  const { data, error } = await db().from("agency_agents").upsert(row, { onConflict: "agency_id,kind" }).select("id").single();
+  if (error) throw new Error(error.message);
+  await db().from("agency_agent_versions").insert({ agent_id: data.id, version, instructions: next.instructions, rules: next.rules, autonomy: next.autonomy, note, created_by: m.userId });
+  return version;
+}
+
+export async function saveInstructions(m: Membership, kind: AgentKind, instructions: string) {
+  const text = instructions.trim().slice(0, 6000);
+  const bad = protectedCriteria(text);
+  if (bad.length) throw new Error(`Las instrucciones no pueden usar criterios sobre ${bad.join(" ni ")}: sería discriminación (Ley 15/2022). Usa criterios de solvencia, documentación o disponibilidad.`);
+  const cur = await getAgent(m.agency.id, kind);
+  const rules = await understand(text);
+  return saveVersion(m, kind, { instructions: text, rules, autonomy: cur.autonomy }, "Instrucciones editadas");
+}
+
+export async function setAutonomy(m: Membership, kind: AgentKind, action: string, value: Autonomy) {
+  if (!ACTIONS.some((a) => a.key === action)) throw new Error("Acción desconocida.");
+  const cur = await getAgent(m.agency.id, kind);
+  const label = ACTIONS.find((a) => a.key === action)!.label[0];
+  const word = { borrador: "solo borrador", aprobacion: "con tu aprobación", automatico: "automático" }[value];
+  return saveVersion(m, kind, { instructions: cur.instructions, rules: cur.rules, autonomy: { ...cur.autonomy, [action]: value } }, `«${label}»: ${word}`);
+}
+
+export async function setEnabled(m: Membership, kind: AgentKind, enabled: boolean) {
+  const cur = await getAgent(m.agency.id, kind);
+  const rules = cur.id ? cur.rules : await understand(cur.instructions);
+  return saveVersion(m, kind, { instructions: cur.instructions, rules, autonomy: cur.autonomy, enabled }, enabled ? "Agente activado" : "Agente pausado");
+}
+
+export async function listVersions(agencyId: string, kind: AgentKind) {
+  const a = await getAgent(agencyId, kind);
+  if (!a.id) return [];
+  const { data } = await db().from("agency_agent_versions").select("version, note, created_at, created_by").eq("agent_id", a.id).order("version", { ascending: false }).limit(30);
+  return data ?? [];
+}
+
+export async function restoreVersion(m: Membership, kind: AgentKind, version: number) {
+  const a = await getAgent(m.agency.id, kind);
+  if (!a.id) return;
+  const { data: v } = await db().from("agency_agent_versions").select("instructions, rules, autonomy").eq("agent_id", a.id).eq("version", version).maybeSingle();
+  if (!v) throw new Error("Esa versión no existe.");
+  return saveVersion(m, kind, { instructions: v.instructions, rules: RulesSchema.safeParse(v.rules).data ?? {}, autonomy: v.autonomy as Record<string, Autonomy> }, `Vuelta a la versión ${version}`);
+}
+
+/* ------------------------------ Trabajo del agente de interesados ------------------------------ */
+
+async function leadContext(agencyId: string, leadId: string): Promise<(LeadContext & { contactId: string; assetId: string | null; agencyName: string }) | null> {
+  const [{ data: l }, { data: act }, { data: ag }] = await Promise.all([
+    db().from("agency_leads").select("id, contact_id, asset_id, source, needs, agency_contacts(full_name), agency_assets(id, title, address, external_ref, price, operation)").eq("id", leadId).eq("agency_id", agencyId).maybeSingle(),
+    db().from("agency_activities").select("body").eq("lead_id", leadId).eq("kind", "email").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    db().from("agencies").select("name").eq("id", agencyId).single(),
+  ]);
+  if (!l) return null;
+  const c = (Array.isArray(l.agency_contacts) ? l.agency_contacts[0] : l.agency_contacts) as { full_name: string } | null;
+  const a = (Array.isArray(l.agency_assets) ? l.agency_assets[0] : l.agency_assets) as { id: string; title: string | null; address: string | null; external_ref: string | null; price: number | null; operation: string | null } | null;
+  const msg = act?.body?.match(/«([\s\S]*)»/)?.[1] ?? l.needs ?? null;
+  return {
+    name: c?.full_name ?? "Interesado", message: msg, source: l.source, contactId: l.contact_id, assetId: a?.id ?? null, agencyName: ag?.name ?? "",
+    asset: a ? { title: a.title, address: a.address, ref: a.external_ref, rent: a.operation?.startsWith("alquiler") && a.price ? Number(a.price) : null, operation: a.operation } : null,
+  };
+}
+
+async function draftFor(agent: Agent, ctx: LeadContext & { agencyName: string }, action: string, reason: string) {
+  if (action === "revisar") return null;
+  return askClaude({
+    system: DRAFT_SYSTEM, effort: "low", maxTokens: 1200,
+    prompt: `Agencia: ${ctx.agencyName}\n\nInstrucciones de la agencia:\n${agent.instructions}\n\nReglas entendidas: ${JSON.stringify(agent.rules)}\n\nInteresado: ${ctx.name} (vía ${ctx.source ?? "correo"})\nSu mensaje: ${ctx.message ?? "(sin mensaje)"}\nInmueble: ${ctx.asset ? [ctx.asset.title, ctx.asset.address, ctx.asset.ref && `ref. ${ctx.asset.ref}`, ctx.asset.rent && `${ctx.asset.rent} €/mes`].filter(Boolean).join(" · ") : "sin identificar"}\n\nLo que hay que hacer: ${action.replace("_", " ")}. Motivo: ${reason}`,
+  });
+}
+
+/** El agente estudia una oportunidad y deja su propuesta (decisión + borrador) para que la agencia la apruebe. */
+export async function runForLead(agencyId: string, leadId: string, o: { trial?: boolean } = {}) {
+  const agent = await getAgent(agencyId, "interesados");
+  if (!o.trial && !agent.enabled) return null;
+  const ctx = await leadContext(agencyId, leadId);
+  if (!ctx) return null;
+  const d = decide(ctx, agent.rules);
+  const draft = await draftFor(agent, ctx, d.action, d.reason).catch(() => null);
+  const row = { agency_id: agencyId, agent_kind: "interesados", agent_version: agent.version, lead_id: leadId, contact_id: ctx.contactId, asset_id: ctx.assetId, action: d.action, decision: d.reason, draft, status: o.trial ? "ensayo" : "propuesta" };
+  const { data, error } = await db().from("agency_agent_runs").insert(row).select("id").single();
+  if (error) throw new Error(error.message);
+  return data.id as string;
+}
+
+/** Ensayo: cómo habría tratado el agente las últimas 10 oportunidades, sin enviar nada. */
+export async function trial(m: Membership) {
+  if (!canManage(m)) throw new Error("Solo el propietario o un administrador puede probar el agente.");
+  const { data: leads } = await db().from("agency_leads").select("id").eq("agency_id", m.agency.id).in("status", ["nuevo", "contactado"]).order("created_at", { ascending: false }).limit(10);
+  await db().from("agency_agent_runs").delete().eq("agency_id", m.agency.id).eq("status", "ensayo");
+  const ids = await Promise.all((leads ?? []).map((l) => runForLead(m.agency.id, l.id, { trial: true }).catch(() => null)));
+  return ids.filter(Boolean).length;
+}
+
+export async function listRuns(agencyId: string, statuses: string[], limit = 30): Promise<Run[]> {
+  const { data } = await db().from("agency_agent_runs").select("id, agent_kind, agent_version, lead_id, contact_id, asset_id, action, decision, draft, status, created_at, decided_at, agency_contacts(full_name), agency_assets(address, title)").eq("agency_id", agencyId).in("status", statuses).order("created_at", { ascending: false }).limit(limit);
+  return (data ?? []).map((r) => ({ ...r, agency_contacts: Array.isArray(r.agency_contacts) ? r.agency_contacts[0] : r.agency_contacts, agency_assets: Array.isArray(r.agency_assets) ? r.agency_assets[0] : r.agency_assets })) as Run[];
+}
+
+/** Aprobar (y marcar como enviada) o descartar una propuesta. Hoy el envío lo hace la persona desde su correo. */
+export async function decideRun(m: Membership, runId: string, status: "enviada" | "descartada", draft?: string | null) {
+  const patch: Record<string, unknown> = { status, decided_by: m.userId, decided_at: new Date().toISOString() };
+  if (draft != null) patch.draft = draft.slice(0, 8000);
+  await db().from("agency_agent_runs").update(patch).eq("id", runId).eq("agency_id", m.agency.id).eq("status", "propuesta");
+}
+
+/** Se llama al crear una oportunidad desde el correo: si el agente está activo, prepara su propuesta. */
+export async function queueLeadForAgent(agencyId: string, leadId: string) {
+  await enqueue("agent.lead", { leadId }, { agencyId, dedupeKey: `agent:interesados:${leadId}` });
+}
+
+registerJob("agent.lead", async (j) => { if (j.agency_id) await runForLead(j.agency_id, String(j.payload.leadId)); });

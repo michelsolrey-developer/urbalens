@@ -8,13 +8,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
 import { UsageBeacon } from "./UsageBeacon";
 import { NotificationBell } from "./NotificationBell";
-import { IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers } from "./Icons";
+import { IcAgent, IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers } from "./Icons";
 import { firstName } from "@/lib/agency/analytics-core";
 
 type Props = {
   agency: { name: string; logo_url: string | null; brand_color: string; plan: string };
   user: { email: string | null; role: string };
-  counts: { assets: number; red: number; pending: number };
+  counts: { assets: number; red: number; pending: number; agentRuns?: number };
   notice?: { level: "info" | "red"; text: string } | null;
   /** Solo los superadmins de Urbalens ven el enlace al backoffice. */
   superadmin?: boolean;
@@ -60,6 +60,7 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
     ["/panel", t("Vista general", "Overview"), IcGrid, path === "/panel"],
     ["/panel/analitica", t("Analítica", "Analytics"), IcChart, path === "/panel/analitica"],
     ["/panel/asistente", t("Asistente", "Assistant"), IcChat, path === "/panel/asistente", <span key="ia" className="badge new">{t("IA", "AI")}</span>],
+    ["/panel/agentes", t("Agentes", "Agents"), IcAgent, path.startsWith("/panel/agentes"), counts.agentRuns ? <span key="ag" className="badge warn">{counts.agentRuns}</span> : null],
     ["/panel/inmuebles", t("Inmuebles", "Properties"), IcHome, path === "/panel/inmuebles" && !nivel, counts.assets ? <span className="badge">{counts.assets}</span> : null],
     ["/panel/inmuebles?nivel=red", t("Alertas", "Alerts"), IcAlert, path === "/panel/inmuebles" && nivel === "red", counts.red ? <span className="badge red">{counts.red}</span> : null],
     ["/panel/inmuebles/nuevo", t("Añadir inmueble", "Add property"), IcPlus, path === "/panel/inmuebles/nuevo"],

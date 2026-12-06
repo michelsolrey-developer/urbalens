@@ -29,3 +29,4 @@ export const IcChart = P(<><path d="M4 20.5h16" /><rect x="5.5" y="12" width="3"
 export const IcShield = P(<><path d="M12 3.5 4.5 6.5v5.2c0 4.3 3.1 7.6 7.5 8.8 4.4-1.2 7.5-4.5 7.5-8.8V6.5Z" /><path d="m9 12 2.2 2.2L15.5 10" /></>);
 export const IcBell = P(<><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></>);
 export const IcMail = P(<><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7 8 6 8-6" /></>);
+export const IcAgent = P(<><rect x="5" y="8" width="14" height="11" rx="3" /><path d="M12 8V4.5M9.5 13h.01M14.5 13h.01M9.5 16h5" /></>);
