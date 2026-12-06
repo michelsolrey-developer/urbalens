@@ -6,21 +6,21 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askClaude } from "@/lib/ai/claude";
 import { enqueue, registerJob } from "@/lib/jobs/queue";
-import { ACTIONS, MAX_SEND_FAILURES, effectiveAutonomy, nextSendTime, wantsNoContact, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, SUGGEST_SYSTEM, SuggestionSchema, UNDERSTAND_SYSTEM, summarizeOutcomes, type OutcomeLead, type OutcomeRun, decideWithDocs, defaultAutonomy, incomesFrom, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type LeadDoc, type Rules } from "./agents-core";
+import { actionsFor, UNDERSTAND_BY_KIND, MAX_SEND_FAILURES, effectiveAutonomy, nextSendTime, wantsNoContact, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, SUGGEST_SYSTEM, SuggestionSchema, UNDERSTAND_SYSTEM, summarizeOutcomes, type OutcomeLead, type OutcomeRun, decideWithDocs, defaultAutonomy, incomesFrom, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type LeadDoc, type Rules } from "./agents-core";
 import { canManage, type Membership } from "./service";
 import { visitLink } from "./visits";
 import { madridParts } from "@/lib/time";
 
 export type Agent = { id: string | null; kind: AgentKind; enabled: boolean; instructions: string; rules: Rules; autonomy: Record<string, Autonomy>; version: number; updated_at: string | null; updated_by: string | null; autonomous: boolean; undo_minutes: number; send_from: string; send_to: string };
-export type Run = { id: string; agent_kind: string; agent_version: number; lead_id: string | null; contact_id: string | null; asset_id: string | null; action: string; decision: string; draft: string | null; status: string; created_at: string; decided_at: string | null; scheduled_send_at: string | null; agency_contacts?: { full_name: string } | null; agency_assets?: { address: string | null; title: string | null } | null };
+export type Run = { id: string; agent_kind: string; agent_version: number; lead_id: string | null; contact_id: string | null; asset_id: string | null; action: string; decision: string; draft: string | null; status: string; created_at: string; decided_at: string | null; scheduled_send_at: string | null; recipient?: string | null; agency_contacts?: { full_name: string } | null; agency_assets?: { address: string | null; title: string | null } | null };
 
 const db = () => createAdminClient();
 const COLS = "id, kind, enabled, instructions, rules, autonomy, version, updated_at, updated_by, autonomous, undo_minutes, send_from, send_to";
 
 export async function getAgent(agencyId: string, kind: AgentKind): Promise<Agent> {
   const { data } = await db().from("agency_agents").select(COLS).eq("agency_id", agencyId).eq("kind", kind).maybeSingle();
-  if (data) return { ...(data as Agent), send_from: String(data.send_from).slice(0, 5), send_to: String(data.send_to).slice(0, 5), rules: RulesSchema.safeParse(data.rules).data ?? {}, autonomy: { ...defaultAutonomy(), ...(data.autonomy as Record<string, Autonomy>) } };
-  return { id: null, kind, enabled: false, instructions: DEFAULT_INSTRUCTIONS[kind] ?? "", rules: {}, autonomy: defaultAutonomy(), version: 0, updated_at: null, updated_by: null, autonomous: false, undo_minutes: 5, send_from: "09:00", send_to: "21:00" };
+  if (data) return { ...(data as Agent), send_from: String(data.send_from).slice(0, 5), send_to: String(data.send_to).slice(0, 5), rules: RulesSchema.safeParse(data.rules).data ?? {}, autonomy: { ...defaultAutonomy(kind), ...(data.autonomy as Record<string, Autonomy>) } };
+  return { id: null, kind, enabled: false, instructions: DEFAULT_INSTRUCTIONS[kind] ?? "", rules: {}, autonomy: defaultAutonomy(kind), version: 0, updated_at: null, updated_by: null, autonomous: false, undo_minutes: 5, send_from: "09:00", send_to: "21:00" };
 }
 
 export async function listAgents(agencyId: string) {
@@ -29,8 +29,8 @@ export async function listAgents(agencyId: string) {
 }
 
 /** Convierte las instrucciones en reglas (IA, rápido). Lo que no valida el esquema se descarta. */
-export async function understand(instructions: string): Promise<Rules> {
-  const out = await askClaude({ system: UNDERSTAND_SYSTEM, prompt: instructions.slice(0, 6000), effort: "low", maxTokens: 1500 });
+export async function understand(instructions: string, kind: AgentKind = "interesados"): Promise<Rules> {
+  const out = await askClaude({ system: UNDERSTAND_BY_KIND[kind] ?? UNDERSTAND_SYSTEM, prompt: instructions.slice(0, 6000), effort: "low", maxTokens: 1500 });
   const j = out.match(/\{[\s\S]*\}/)?.[0];
   if (!j) return {};
   try { return RulesSchema.safeParse(JSON.parse(j)).data ?? {}; } catch { return {}; }
@@ -53,21 +53,22 @@ export async function saveInstructions(m: Membership, kind: AgentKind, instructi
   const bad = protectedCriteria(text);
   if (bad.length) throw new Error(`Las instrucciones no pueden usar criterios sobre ${bad.join(" ni ")}: sería discriminación (Ley 15/2022). Usa criterios de solvencia, documentación o disponibilidad.`);
   const cur = await getAgent(m.agency.id, kind);
-  const rules = await understand(text);
+  const rules = await understand(text, kind);
   return saveVersion(m, kind, { instructions: text, rules, autonomy: cur.autonomy }, "Instrucciones editadas");
 }
 
 export async function setAutonomy(m: Membership, kind: AgentKind, action: string, value: Autonomy) {
-  if (!ACTIONS.some((a) => a.key === action)) throw new Error("Acción desconocida.");
+  const spec = actionsFor(kind).find((a) => a.key === action);
+  if (!spec || (spec.options && !spec.options.includes(value))) throw new Error("Acción desconocida.");
   const cur = await getAgent(m.agency.id, kind);
-  const label = ACTIONS.find((a) => a.key === action)!.label[0];
-  const word = { borrador: "solo borrador", aprobacion: "con tu aprobación", automatico: "automático" }[value];
+  const label = spec.label[0];
+  const word = spec.words?.[value]?.[0].toLowerCase() ?? { borrador: "solo borrador", aprobacion: "con tu aprobación", automatico: "automático" }[value];
   return saveVersion(m, kind, { instructions: cur.instructions, rules: cur.rules, autonomy: { ...cur.autonomy, [action]: value } }, `«${label}»: ${word}`);
 }
 
 export async function setEnabled(m: Membership, kind: AgentKind, enabled: boolean) {
   const cur = await getAgent(m.agency.id, kind);
-  const rules = cur.id ? cur.rules : await understand(cur.instructions);
+  const rules = cur.id ? cur.rules : await understand(cur.instructions, kind);
   return saveVersion(m, kind, { instructions: cur.instructions, rules, autonomy: cur.autonomy, enabled }, enabled ? "Agente activado" : "Agente pausado");
 }
 
@@ -141,13 +142,15 @@ export async function runForLead(agencyId: string, leadId: string, o: { trial?: 
 export async function trial(m: Membership) {
   if (!canManage(m)) throw new Error("Solo el propietario o un administrador puede probar el agente.");
   const { data: leads } = await db().from("agency_leads").select("id").eq("agency_id", m.agency.id).in("status", ["nuevo", "contactado"]).order("created_at", { ascending: false }).limit(10);
-  await db().from("agency_agent_runs").delete().eq("agency_id", m.agency.id).eq("status", "ensayo");
+  await db().from("agency_agent_runs").delete().eq("agency_id", m.agency.id).eq("agent_kind", "interesados").eq("status", "ensayo");
   const ids = await Promise.all((leads ?? []).map((l) => runForLead(m.agency.id, l.id, { trial: true }).catch(() => null)));
   return ids.filter(Boolean).length;
 }
 
-export async function listRuns(agencyId: string, statuses: string[], limit = 30): Promise<Run[]> {
-  const { data } = await db().from("agency_agent_runs").select("id, agent_kind, agent_version, lead_id, contact_id, asset_id, action, decision, draft, status, created_at, decided_at, scheduled_send_at, agency_contacts(full_name), agency_assets(address, title)").eq("agency_id", agencyId).in("status", statuses).order("created_at", { ascending: false }).limit(limit);
+export async function listRuns(agencyId: string, statuses: string[], limit = 30, kind?: AgentKind): Promise<Run[]> {
+  let q = db().from("agency_agent_runs").select("id, agent_kind, agent_version, lead_id, contact_id, asset_id, action, decision, draft, status, created_at, decided_at, scheduled_send_at, recipient, agency_contacts(full_name), agency_assets(address, title)").eq("agency_id", agencyId).in("status", statuses);
+  if (kind) q = q.eq("agent_kind", kind);
+  const { data } = await q.order("created_at", { ascending: false }).limit(limit);
   return (data ?? []).map((r) => ({ ...r, agency_contacts: Array.isArray(r.agency_contacts) ? r.agency_contacts[0] : r.agency_contacts, agency_assets: Array.isArray(r.agency_assets) ? r.agency_assets[0] : r.agency_assets })) as Run[];
 }
 
@@ -238,7 +241,7 @@ export async function agentState(agencyId: string): Promise<AgentState> {
 
 const madridMinutes = (d: Date) => { const p = madridParts(d); return p.h * 60 + p.mi; };
 
-async function schedule(agencyId: string, runId: string, agent: Pick<Agent, "undo_minutes" | "send_from" | "send_to">) {
+export async function schedule(agencyId: string, runId: string, agent: Pick<Agent, "undo_minutes" | "send_from" | "send_to">) {
   const at = nextSendTime(new Date(), { undoMinutes: agent.undo_minutes, from: agent.send_from, to: agent.send_to }, madridMinutes);
   await db().from("agency_agent_runs").update({ status: "programada", scheduled_send_at: at.toISOString() }).eq("id", runId);
   await enqueue("agent.send", { runId }, { agencyId, runAt: at, dedupeKey: `send:${runId}:${at.getTime()}`, maxAttempts: 3 });

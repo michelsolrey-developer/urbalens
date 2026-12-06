@@ -5,11 +5,12 @@ import { decideRunAction, proposeImprovementsAction, saveInstructionsAction, sav
 import type { ActionState } from "@/app/panel/actions";
 
 /** «Qué hace»: las instrucciones en texto. Al guardar, el agente las convierte en reglas que la agencia revisa. */
-export function InstructionsForm({ initial, updated, canEdit }: { initial: string; updated: string | null; canEdit: boolean }) {
+export function InstructionsForm({ initial, updated, canEdit, kind = "interesados" }: { initial: string; updated: string | null; canEdit: boolean; kind?: string }) {
   const t = useT();
   const [s, action, busy] = useActionState(saveInstructionsAction, {});
   return (
     <form action={action}>
+      <input type="hidden" name="kind" value={kind} />
       <label className="sr" htmlFor="ag-ins">{t("Instrucciones del agente", "Agent instructions")}</label>
       <textarea id="ag-ins" name="instructions" className="ag-text" defaultValue={initial} readOnly={!canEdit} maxLength={6000} />
       <div className="ag-under">
@@ -22,12 +23,13 @@ export function InstructionsForm({ initial, updated, canEdit }: { initial: strin
   );
 }
 
-export function TrialButton() {
+export function TrialButton({ kind = "interesados", label, busyLabel }: { kind?: string; label?: string; busyLabel?: string }) {
   const t = useT();
-  const [s, action, busy] = useActionState<ActionState>(trialAction, {});
+  const [s, action, busy] = useActionState<ActionState, FormData>(trialAction, {});
   return (
     <form action={action} className="ag-inline">
-      <button className="btn acc" type="submit" disabled={busy}>{busy ? t("Probando con tus últimas oportunidades…", "Testing on your latest opportunities…") : t("Probar con las últimas 10 oportunidades", "Test on the last 10 opportunities")}</button>
+      <input type="hidden" name="kind" value={kind} />
+      <button className="btn acc" type="submit" disabled={busy}>{busy ? busyLabel ?? t("Probando con tus últimas oportunidades…", "Testing on your latest opportunities…") : label ?? t("Probar con las últimas 10 oportunidades", "Test on the last 10 opportunities")}</button>
       {s.error && <p className="error" role="alert">{s.error}</p>}
     </form>
   );
@@ -51,7 +53,7 @@ export function RunCard({ id, who, where, decision, draft, action, canSend }: { 
   const [text, setText] = useState(draft ?? "");
   const [copied, setCopied] = useState(false);
   const [s, act, busy] = useActionState(decideRunAction, {});
-  const LABEL: Record<string, [string, string]> = { pedir_documentos: ["Pedir documentos", "Ask for documents"], no_encaja: ["No encaja", "Not a fit"], proponer_visita: ["Proponer visita", "Propose viewing"], revisar: ["Revisar", "Review"] };
+  const LABEL: Record<string, [string, string]> = { pedir_documentos: ["Pedir documentos", "Ask for documents"], no_encaja: ["No encaja", "Not a fit"], proponer_visita: ["Proponer visita", "Propose viewing"], revisar: ["Revisar", "Review"], recordar_propietario: ["Recordatorio al propietario", "Owner reminder"], recordar_administrador: ["Recordatorio al administrador", "Manager reminder"], tras_visita: ["Tras la visita", "After the viewing"], retomar: ["Retomar", "Follow up"] };
   const tone = action === "no_encaja" ? "no" : action === "proponer_visita" ? "ok" : action === "revisar" ? "warn" : "";
   async function copy() { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* el texto sigue seleccionable */ } }
   return (

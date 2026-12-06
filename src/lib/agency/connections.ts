@@ -178,11 +178,12 @@ async function processDocuments(connectionId: string, messageId: string, leadId:
  * directamente; si vino de un portal, un correo nuevo a su email. Devuelve false si no se puede enviar.
  */
 export async function sendReply(agencyId: string, runId: string, text: string, userId: string | null): Promise<boolean | "limite"> {
-  const { data: run } = await db().from("agency_agent_runs").select("id, lead_id, contact_id, asset_id, inbox_message_id, agency_contacts(email), agency_inbox_messages(connection_id, thread_id, rfc_message_id, subject, from_email)").eq("id", runId).eq("agency_id", agencyId).maybeSingle();
+  const { data: run } = await db().from("agency_agent_runs").select("id, agent_kind, lead_id, contact_id, asset_id, inbox_message_id, subject, recipient, agency_contacts(email), agency_inbox_messages(connection_id, thread_id, rfc_message_id, subject, from_email)").eq("id", runId).eq("agency_id", agencyId).maybeSingle();
   if (!run) return false;
   const contact = (Array.isArray(run.agency_contacts) ? run.agency_contacts[0] : run.agency_contacts) as { email: string | null } | null;
   const msg = (Array.isArray(run.agency_inbox_messages) ? run.agency_inbox_messages[0] : run.agency_inbox_messages) as { connection_id: string; thread_id: string | null; rfc_message_id: string | null; subject: string | null; from_email: string | null } | null;
-  if (!contact?.email) return false;
+  const to = run.recipient ?? contact?.email;
+  if (!to) return false;
   const { data: conns } = await db().from("agency_connections").select(`${PUBLIC_COLS}, agency_id, secret_enc, sync_cursor`).eq("agency_id", agencyId).eq("provider", "google").eq("status", "activa");
   const c = ((conns ?? []) as Conn[]).filter(canSend).sort((x, y) => (x.id === msg?.connection_id ? -1 : y.id === msg?.connection_id ? 1 : 0))[0];
   if (!c) return false;
@@ -193,11 +194,11 @@ export async function sendReply(agencyId: string, runId: string, text: string, u
   if (!token) return false;
   const { data: ag } = await db().from("agencies").select("name").eq("id", agencyId).single();
   const sameThread = !!msg && msg.connection_id === c.id && !portalOf(msg.from_email);
-  const raw = buildRaw({ to: contact.email, subject: replySubject(msg?.subject ?? ""), body: text, fromName: ag?.name ?? null, inReplyTo: sameThread ? msg?.rfc_message_id : null });
+  const raw = buildRaw({ to, subject: run.subject ?? replySubject(msg?.subject ?? ""), body: text, fromName: ag?.name ?? null, inReplyTo: sameThread ? msg?.rfc_message_id : null });
   await gmail.send(token, raw, sameThread ? msg?.thread_id : null);
   await db().from("agency_agent_runs").update({ status: "enviada", sent_via: "gmail", sent_connection_id: c.id, scheduled_send_at: null, draft: text, decided_by: userId, decided_at: new Date().toISOString() }).eq("id", runId);
-  await addActivity({ agency: { id: agencyId } as Agency, userId: userId as string }, { contact_id: run.contact_id, asset_id: run.asset_id, lead_id: run.lead_id, kind: "email", actor: userId ? "persona" : "ia", body: `Respuesta enviada${userId ? "" : " por el agente (automático)"}: «${text.slice(0, 400)}»` });
-  await db().from("agency_leads").update({ status: "contactado", updated_at: new Date().toISOString() }).eq("id", run.lead_id).eq("status", "nuevo");
+  await addActivity({ agency: { id: agencyId } as Agency, userId: userId as string }, { contact_id: run.contact_id, asset_id: run.asset_id, lead_id: run.lead_id, kind: "email", actor: userId ? "persona" : "ia", body: `${{ documentacion: "Recordatorio de documentación enviado", seguimiento: "Seguimiento enviado" }[run.agent_kind as string] ?? "Respuesta enviada"}${userId ? "" : " por el agente (automático)"}: «${text.slice(0, 400)}»` });
+  if (run.lead_id) await db().from("agency_leads").update({ status: "contactado", updated_at: new Date().toISOString() }).eq("id", run.lead_id).eq("status", "nuevo");
   return true;
 }
 

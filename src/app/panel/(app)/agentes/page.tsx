@@ -49,9 +49,9 @@ export default async function AgentsPage() {
                 return (
                   <div className="ag-row" key={c.kind}>
                     <div><b>{t(...c.name)}</b><p>{t(...c.desc)}</p></div>
-                    <span className={`ag-state${on ? " on" : ""}`}><i />{c.ready ? (on ? t("Activo", "Active") : t("Sin activar", "Not active")) : c.where ? t("Dentro de cada inmueble", "Inside each property") : t("Próximamente", "Coming soon")}</span>
+                    <span className={`ag-state${on ? " on" : ""}`}><i />{c.ready ? (on ? t("Activo", "Active") : t("Sin activar", "Not active")) : c.where ? t("Incluido en interesados", "Part of lead qualification") : t("Próximamente", "Coming soon")}</span>
                     {c.ready ? <Link className={`btn ${on ? "ghost" : "acc"} sm`} href={`/panel/agentes/${c.kind}`}>{on ? t("Configurar", "Configure") : t("Configurar y activar", "Set up and activate")}</Link>
-                      : c.where ? <Link className="btn ghost sm" href={c.where}>{t("Ir a Inmuebles", "Go to Properties")}</Link> : <span />}
+                      : c.where ? <Link className="btn ghost sm" href={c.where}>{t("Configurar en interesados", "Set up in lead qualification")}</Link> : <span />}
                   </div>
                 );
               })}

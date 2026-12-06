@@ -56,7 +56,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     // Documentos rechazados por el agente (última semana) y archivos subidos en la última hora (lo que se está leyendo).
     db.from("agency_activities").select("id, asset_id, body, created_at").eq("agency_id", m.agency.id).like("body", "Documento rechazado%").gte("created_at", new Date(now.getTime() - 7 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(20),
     db.from("agency_files").select("asset_id, name, status, created_at").eq("agency_id", m.agency.id).not("asset_id", "is", null).neq("category", "foto").gte("created_at", new Date(now.getTime() - 3600_000).toISOString()).limit(200),
-    db.from("agency_agent_runs").select("id, action, decision, created_at, asset_id, agency_contacts(full_name)").eq("agency_id", m.agency.id).eq("status", "propuesta").order("created_at", { ascending: false }).limit(20)
+    db.from("agency_agent_runs").select("id, agent_kind, action, decision, created_at, asset_id, recipient, agency_contacts(full_name)").eq("agency_id", m.agency.id).eq("status", "propuesta").order("created_at", { ascending: false }).limit(20)
   ]);
   const list = (assets ?? []) as A[];
   const name = (a: A) => a.title || a.address || a.ref_catastral || (en ? "Property" : "Inmueble");
@@ -123,10 +123,12 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     rejections: rejections ?? [],
   }, now);
   // Propuestas del agente de interesados (respuestas por aprobar), junto a las demás.
-  const ACT: Record<string, string> = { pedir_documentos: "Pedir documentos", no_encaja: "No encaja", proponer_visita: "Proponer visita", revisar: "Revisar" };
+  const ACT: Record<string, string> = { pedir_documentos: "Pedir documentos", no_encaja: "No encaja", proponer_visita: "Proponer visita", revisar: "Revisar", recordar_propietario: "Recordatorio de documentos", recordar_administrador: "Recordatorio al administrador", tras_visita: "Tras la visita", retomar: "Retomar" };
+  const AGENT: Record<string, string> = { interesados: "Agente de interesados", documentacion: "Agente de documentación", seguimiento: "Agente de seguimiento" };
   for (const r of agentRuns ?? []) {
-    const who = ((Array.isArray(r.agency_contacts) ? r.agency_contacts[0] : r.agency_contacts) as { full_name: string } | null)?.full_name ?? "Interesado";
-    allApprovals.push({ key: `run:${r.id}`, kind: "interesado", level: r.action === "revisar" ? "red" : "amber", assetId: r.asset_id ?? "", asset: r.asset_id ? refs.get(r.asset_id)?.label ?? "" : "", title: `${ACT[r.action] ?? r.action}: ${who}`, text: r.decision, agent: "Agente de interesados", at: r.created_at, review: "/panel/agentes/interesados?v=propuestas", primary: { label: r.action === "revisar" ? "Revisar" : "Revisar y enviar", href: "/panel/agentes/interesados?v=propuestas" } });
+    const who = ((Array.isArray(r.agency_contacts) ? r.agency_contacts[0] : r.agency_contacts) as { full_name: string } | null)?.full_name ?? r.recipient ?? "Interesado";
+    const href = `/panel/agentes/${r.agent_kind}?v=propuestas`;
+    allApprovals.push({ key: `run:${r.id}`, kind: "interesado", level: r.action === "revisar" ? "red" : "amber", assetId: r.asset_id ?? "", asset: r.asset_id ? refs.get(r.asset_id)?.label ?? "" : "", title: `${ACT[r.action] ?? r.action}: ${who}`, text: r.decision, agent: AGENT[r.agent_kind] ?? "Agente", at: r.created_at, review: href, primary: { label: r.action === "revisar" ? "Revisar" : "Revisar y enviar", href } });
   }
   allApprovals.sort((a, b) => b.at.localeCompare(a.at));
   const working = buildWorking({

@@ -3,27 +3,32 @@ import { revalidatePath } from "next/cache";
 import { requireMembership, type Membership } from "@/lib/agency/service";
 import { cancelScheduled, decideRun, decideSuggestion, pauseAgents, proposeImprovements, restoreVersion, resumeAgents, saveInstructions, setAutonomous, setAutonomy, setEnabled, setSendSettings, trial } from "@/lib/agency/agents";
 import type { ActionState } from "./actions";
-import type { Autonomy } from "@/lib/agency/agents-core";
+import type { AgentKind, Autonomy } from "@/lib/agency/agents-core";
+import { trialKind } from "@/lib/agency/agents-ops";
 import { saveVisitSettings } from "@/lib/agency/visits";
 
 const PATH = "/panel/agentes/interesados";
-const done = () => { revalidatePath(PATH); revalidatePath("/panel/agentes"); };
+const KINDS: AgentKind[] = ["interesados", "documentacion", "anuncios", "seguimiento"];
+/** El agente del formulario (campo oculto «kind»); por defecto, el de interesados. */
+const kindOf = (fd?: FormData | null): AgentKind => { const k = String(fd?.get("kind") ?? "interesados") as AgentKind; return KINDS.includes(k) ? k : "interesados"; };
+const done = () => { revalidatePath("/panel/agentes", "layout"); };
 async function guard(fn: (m: Membership) => Promise<unknown>, ok?: string): Promise<ActionState> {
   const m = await requireMembership(PATH);
   try { await fn(m); done(); return { ok: true, message: ok }; } catch (e) { return { error: e instanceof Error ? e.message : String(e) }; }
 }
 
 export async function saveInstructionsAction(_: ActionState, fd: FormData) {
-  return guard((m) => saveInstructions(m, "interesados", String(fd.get("instructions") ?? "")), "Guardado. Revisa «Lo que ha entendido».");
+  return guard((m) => saveInstructions(m, kindOf(fd), String(fd.get("instructions") ?? "")), "Guardado. Revisa «Lo que ha entendido».");
 }
 export async function setAutonomyAction(fd: FormData) {
-  await guard((m) => setAutonomy(m, "interesados", String(fd.get("action")), String(fd.get("value")) as Autonomy));
+  await guard((m) => setAutonomy(m, kindOf(fd), String(fd.get("action")), String(fd.get("value")) as Autonomy));
 }
 export async function toggleAgentAction(fd: FormData) {
-  await guard((m) => setEnabled(m, "interesados", fd.get("on") === "1"));
+  await guard((m) => setEnabled(m, kindOf(fd), fd.get("on") === "1"));
 }
-export async function trialAction(): Promise<ActionState> {
-  return guard((m) => trial(m), "Ensayo listo.");
+export async function trialAction(_?: ActionState, fd?: FormData): Promise<ActionState> {
+  const kind = kindOf(fd);
+  return guard(async (m) => { const n = kind === "interesados" ? await trial(m) : await trialKind(m, kind); if (!n && kind !== "interesados") throw new Error(kind === "documentacion" ? "Ahora mismo no habría que recordar nada: no hay enlaces de subida activos con documentos pendientes y un correo al que escribir." : "Ahora mismo no habría que hacer seguimiento a nadie: no hay visitas recientes ni interesados sin respuesta con correo."); }, "Ensayo listo.");
 }
 export async function decideRunAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const draft = fd.get("draft");
@@ -31,7 +36,7 @@ export async function decideRunAction(_: ActionState, fd: FormData): Promise<Act
   return guard((m) => decideRun(m, String(fd.get("id")), st === "enviar" ? "enviar" : st === "enviada" ? "enviada" : "descartada", draft == null ? null : String(draft)), st === "enviar" ? "Enviado." : undefined);
 }
 export async function restoreVersionAction(fd: FormData) {
-  await guard((m) => restoreVersion(m, "interesados", Number(fd.get("version"))));
+  await guard((m) => restoreVersion(m, kindOf(fd), Number(fd.get("version"))));
 }
 export async function decideSuggestionAction(fd: FormData) {
   await guard((m) => decideSuggestion(m, String(fd.get("id")), fd.get("accept") === "1"));

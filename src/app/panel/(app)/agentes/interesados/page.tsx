@@ -49,15 +49,15 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
   const v = (await searchParams).v ?? "config";
   const [agent, pending, trialRuns, done, versions, conns, suggestions, visit, state, scheduled] = await Promise.all([
     getAgent(m.agency.id, "interesados"),
-    listRuns(m.agency.id, ["propuesta"]),
-    v === "ensayo" ? listRuns(m.agency.id, ["ensayo"], 10) : Promise.resolve([]),
-    v === "historial" ? listRuns(m.agency.id, ["enviada", "descartada"], 30) : Promise.resolve([]),
+    listRuns(m.agency.id, ["propuesta"], 30, "interesados"),
+    v === "ensayo" ? listRuns(m.agency.id, ["ensayo"], 10, "interesados") : Promise.resolve([]),
+    v === "historial" ? listRuns(m.agency.id, ["enviada", "descartada"], 30, "interesados") : Promise.resolve([]),
     v === "historial" ? listVersions(m.agency.id, "interesados") : Promise.resolve([]),
     listConnections(m.agency.id),
     listSuggestions(m.agency.id),
     getVisitSettings(m.agency.id),
     agentState(m.agency.id),
-    listRuns(m.agency.id, ["programada"], 50),
+    listRuns(m.agency.id, ["programada"], 50, "interesados"),
   ]);
   const admin = canManage(m);
   const inbox = conns.find((c) => c.status === "activa");

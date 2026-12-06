@@ -113,3 +113,40 @@ describe("modo autónomo", () => {
     expect(gmailDailyLimit("alquiler@finquesgracia.es")).toBe(1800);
   });
 });
+
+import { actionsFor, followPolicy, followUpDue, reminderDue, reminderPolicy, RulesSchema as RS2 } from "./agents-core";
+describe("documentación, anuncios y seguimiento", () => {
+  const now = new Date("2026-12-10T10:00:00Z");
+  const ago = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
+  it("todos se pueden configurar y cada uno tiene sus acciones", () => {
+    for (const k of ["documentacion", "anuncios", "seguimiento"] as const) {
+      expect(CATALOG.find((c) => c.kind === k)?.ready).toBe(true);
+      expect(DEFAULT_INSTRUCTIONS[k]).toBeTruthy();
+      expect(protectedCriteria(DEFAULT_INSTRUCTIONS[k]!)).toEqual([]);
+    }
+    expect(defaultAutonomy("documentacion")).toEqual({ recordar_propietario: "aprobacion", recordar_administrador: "aprobacion" });
+    expect(actionsFor("anuncios")[0].options).toEqual(["borrador", "automatico"]);
+  });
+  it("recordatorios: espera los días marcados y no pasa del máximo", () => {
+    const p = reminderPolicy({});
+    expect(p).toEqual({ every: 3, max: 3 });
+    expect(reminderDue({ linkCreatedAt: ago(1), lastReminderAt: null, sent: 0, now }, p)).toBe(false);
+    expect(reminderDue({ linkCreatedAt: ago(4), lastReminderAt: null, sent: 0, now }, p)).toBe(true);
+    expect(reminderDue({ linkCreatedAt: ago(10), lastReminderAt: ago(2), sent: 1, now }, p)).toBe(false);
+    expect(reminderDue({ linkCreatedAt: ago(10), lastReminderAt: ago(3), sent: 2, now }, p)).toBe(true);
+    expect(reminderDue({ linkCreatedAt: ago(20), lastReminderAt: ago(5), sent: 3, now }, p)).toBe(false);
+    expect(reminderPolicy({ reminderDays: 7, maxReminders: 1 })).toEqual({ every: 7, max: 1 });
+  });
+  it("seguimiento: retoma tras los días sin respuesta, sin insistir de más", () => {
+    const p = followPolicy({});
+    expect(p).toEqual({ afterVisitHours: 24, staleDays: 5, max: 2 });
+    expect(followUpDue({ lastActivityAt: ago(3), lastFollowUpAt: null, sent: 0, now }, p)).toBe(false);
+    expect(followUpDue({ lastActivityAt: ago(6), lastFollowUpAt: null, sent: 0, now }, p)).toBe(true);
+    expect(followUpDue({ lastActivityAt: ago(6), lastFollowUpAt: ago(6), sent: 2, now }, p)).toBe(false);
+  });
+  it("valida las reglas de los nuevos agentes", () => {
+    expect(RS2.safeParse({ reminderDays: 3, maxReminders: 3, signature: "Marta · Finques Gràcia" }).success).toBe(true);
+    expect(RS2.safeParse({ words: 150, mustMention: ["metro"], avoid: ["ganga"] }).success).toBe(true);
+    expect(RS2.safeParse({ staleDays: 0 }).success).toBe(false);
+  });
+});

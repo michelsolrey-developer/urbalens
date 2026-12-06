@@ -7,6 +7,7 @@ import { agencyAccess } from "@/lib/accounts-core";
 import { getT } from "@/i18n/server";
 import { isSuperadmin } from "@/lib/backoffice/server";
 import { maybeSyncAgency, unreadCount } from "@/lib/agency/notify";
+import { kickQueue } from "@/lib/jobs/all";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   ]);
   // Revisa si hay avisos nuevos después de responder (como mucho cada 5 minutos por agencia).
   after(() => maybeSyncAgency(m.agency.id));
+  // Envíos programados y recordatorios que ya tocan (como mucho una vez por minuto).
+  kickQueue();
   // Aviso de la prueba gratuita: días que quedan y activos usados, o solo lectura si ha terminado.
   const access = agencyAccess(m.agency);
   const t = await getT();
