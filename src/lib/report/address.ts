@@ -69,3 +69,27 @@ export function readableAddress(raw: string | null | undefined, lang: Lang = "es
   const place = town ? [cp, town].filter(Boolean).join(" ") + (province && province.toLowerCase() !== town.toLowerCase() ? ` (${province})` : "") : null;
   return { line: bits.length ? `${street}, ${bits.join(" ")}` : street, place };
 }
+
+const NAMED: Record<string, string> = { Bajos: "BJ", Principal: "PR", Entresuelo: "EN", Ático: "AT", Sobreático: "SA", Sótano: "ST", Semisótano: "SS" };
+
+/**
+ * La etiqueta de un inmueble del Catastro («Escalera 1 · Planta 3 · Puerta 2», «Planta 02, puerta 01») como la diría
+ * una persona: «escalera 1 · 3.º 2.ª». Si no se reconoce, se devuelve tal cual.
+ */
+export function unitPlain(label: string, lang: Lang = "es"): string {
+  if (/^Inmueble único/i.test(label)) return lang === "en" ? "Single unit in the building" : "Único inmueble de la finca";
+  let stair: string | null = null, floor: string | null = null, door: string | null = null;
+  for (const raw of label.split(/\s*[·,]\s*/)) {
+    const p = raw.trim();
+    let m: RegExpExecArray | null;
+    if ((m = /^escalera\s+(.+)$/i.exec(p))) stair = m[1];
+    else if ((m = /^planta\s+(.+)$/i.exec(p))) floor = floorLabel(m[1].replace(/^0+(?=\d)/, ""), lang);
+    else if ((m = /^sótano\s+(\d+)$/i.exec(p))) floor = lang === "en" ? `basement ${m[1]}` : `sótano ${m[1]}`;
+    else if ((m = /^puerta\s+(.+)$/i.exec(p))) door = doorLabel(m[1].replace(/^0+(?=\d)/, ""), lang);
+    else if (NAMED[p]) floor = floorLabel(NAMED[p], lang) === NAMED[p] ? p.toLowerCase() : floorLabel(NAMED[p], lang);
+    else return label;
+  }
+  const where = [floor, door].filter(Boolean).join(" ");
+  const out = [stair && (lang === "en" ? `staircase ${stair}` : `escalera ${stair}`), where].filter(Boolean).join(" · ");
+  return out ? out.charAt(0).toUpperCase() + out.slice(1) : label;
+}

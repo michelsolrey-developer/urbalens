@@ -1625,3 +1625,14 @@ table.tbl.bo-compact { min-width: 0; }
 .pbar-nums { align-items: end; }
 @media (max-width: 380px) { .pbar-nums { gap: 8px; } .pbar-nums small { font-size: 12px; } }
 .rp-go-more { margin: 8px 0 0; font-size: 14px; color: var(--body-ink); }
+
+/* Buscador: precio a la vista, pregunta de confirmación y referencia plegada */
+.sf-price { flex: 0 1 150px; display: flex; }
+.sf-price > .input { width: 100%; font-size: 16px; padding: 14px 14px; }
+.sf-ask { margin: 0; font-size: 15px; }
+.sf-ref { font-size: 15px; }
+.sf-ref > summary { cursor: pointer; color: var(--muted); width: fit-content; }
+.sf-ref[open] > summary { margin-bottom: 8px; }
+.sf-ref code { display: block; font-family: var(--f-mono); font-size: 16px; letter-spacing: .04em; word-break: break-all; margin-bottom: 6px; }
+.sf-ref a { color: var(--accent); }
+.sf-unit small { font-size: 15px; }

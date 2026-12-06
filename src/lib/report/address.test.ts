@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readableAddress, titleCase } from "./address";
+import { readableAddress, titleCase, unitPlain } from "./address";
 
 describe("dirección legible", () => {
   it("piso con planta y puerta", () => {
@@ -24,5 +24,21 @@ describe("dirección legible", () => {
     const a = readableAddress("CL DE SANT JOAN DE LA SALLE 1234B Es:A Pl:SA Pt:IZ 08960 SANT JUST DESVERN (BARCELONA)");
     expect(a.line).toBe("Calle de Sant Joan de la Salle 1234B, escalera A sobreático izquierda");
     expect(a.place).toBe("08960 Sant Just Desvern (Barcelona)");
+  });
+});
+
+describe("inmueble en lenguaje normal", () => {
+  it("planta y puerta como se dicen", () => {
+    expect(unitPlain("Planta 3 · Puerta 2")).toBe("3.º 2.ª");
+    expect(unitPlain("Planta 02, puerta 01")).toBe("2.º 1.ª");
+    expect(unitPlain("Escalera 1 · Bajos · Puerta 1")).toBe("Escalera 1 · bajos 1.ª");
+    expect(unitPlain("Ático · Puerta 2")).toBe("Ático 2.ª");
+    expect(unitPlain("Sótano 1")).toBe("Sótano 1");
+    expect(unitPlain("Planta 4 · Puerta IZ")).toBe("4.º izquierda");
+    expect(unitPlain("Inmueble único de la finca")).toBe("Único inmueble de la finca");
+    expect(unitPlain("Planta 3 · Puerta 2", "en")).toBe("Floor 3 door 2");
+  });
+  it("lo que no reconoce lo deja igual", () => {
+    expect(unitPlain("Local A")).toBe("Local A");
   });
 });

@@ -5,14 +5,20 @@ import { useLRouter as useRouter } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/lib/agency/assistant-core";
 import { useLang, useT } from "@/i18n/client";
-import { tr, trUnit, trUse } from "@/i18n/dict";
+import { tr, trUse } from "@/i18n/dict";
 import { useDictation } from "@/components/panel/useDictation";
-import { readableAddress } from "@/lib/report/address";
+import { readableAddress, unitPlain } from "@/lib/report/address";
 import { miles } from "@/lib/sources/valor-tasado";
 import { describe, needsHelp, parseRequest, type ParsedRequest } from "@/lib/report/request-parse";
 
 type Found = { address: string | null; parcelRef: string; candidates: Candidate[]; suggestedRef: string | null };
 
+/** Uso del Catastro dicho como lo diría una persona. */
+const USE_PLAIN: Record<string, [string, string]> = {
+  Residencial: ["vivienda", "home"], Comercial: ["local", "shop"], Oficinas: ["oficina", "office"],
+  "Almacén-Estacionamiento": ["trastero o parking", "storage or parking"], "Almacén - Estacionamiento": ["trastero o parking", "storage or parking"],
+};
+const digits = (v: string) => v.replace(/\D/g, "");
 const fmtRc = (rc: string) => rc.length === 20 ? `${rc.slice(0, 7)} ${rc.slice(7, 14)} ${rc.slice(14, 18)} ${rc.slice(18)}` : rc;
 
 type Fields = { floor: string; door: string; price: string; advertisedM2: string };
@@ -32,7 +38,6 @@ export function SearchForm() {
   const [noPhoto, setNoPhoto] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [found, setFound] = useState<Found | null>(null);
-  const [extra, setExtra] = useState<{ price?: string; advertisedM2?: string }>({});
   const [text, setText] = useState("");
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [more, setMore] = useState(false);
@@ -40,10 +45,11 @@ export function SearchForm() {
   const [ask, setAsk] = useState<string | null>(null);
   const dict = useDictation(lang, (said) => { setText((v) => (v ? `${v} ${said}` : said)); setFound(null); });
   const [ref, setRef] = useState<string | null>(null);
-  const [ok, setOk] = useState(false);
   const [kind, setKind] = useState<"compra" | "alquiler">("compra");
   const [filter, setFilter] = useState("");
   const box = useRef<HTMLDivElement>(null);
+  const extra = { price: digits(fields.price) || undefined, advertisedM2: digits(fields.advertisedM2) || undefined };
+  const setField = (k: keyof Fields, v: string) => { setFields((f) => ({ ...f, [k]: v })); setHeard([]); };
   // La vivienda que coincide con planta y puerta puede quedar abajo en la lista: la mostramos.
   useEffect(() => {
     const el = box.current?.querySelector<HTMLElement>(".sf-unit.on");
@@ -65,7 +71,7 @@ export function SearchForm() {
   async function locate(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (dict.listening) dict.stop();
-    setBusy("locate"); setError(null); setFound(null); setOk(false);
+    setBusy("locate"); setError(null); setFound(null);
     try {
       const p = await understand(text.trim());
       const f: Fields = { floor: p.floor ?? fields.floor, door: p.door ?? fields.door, price: p.price ?? fields.price, advertisedM2: p.advertisedM2 ?? fields.advertisedM2 };
@@ -73,8 +79,7 @@ export function SearchForm() {
       setFields(f);
       setHeard(describe({ ...p, ...f, kind: p.kind }, lang));
       if (p.query !== text.trim()) setText(p.query);
-      if (Object.values(f).some(Boolean)) setMore(true);
-      setExtra({ price: f.price || undefined, advertisedM2: f.advertisedM2 || undefined });
+      if (f.floor || f.door || f.advertisedM2) setMore(true);
       if (p.query.length < 5) throw new Error(t("Falta la dirección: calle y número, o la referencia catastral.", "The address is missing: street and number, or the cadastral reference."));
       const res = await fetch("/api/reports/locate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: p.query, floor: f.floor || undefined, door: f.door || undefined }) });
       const json = await res.json();
@@ -110,7 +115,8 @@ export function SearchForm() {
     }
   }
 
-  const list = found?.candidates.filter((c) => !filter || `${c.label} ${c.ref}`.toLowerCase().includes(filter.toLowerCase())) ?? [];
+  const unitLine = (c: Candidate) => [unitPlain(c.label, lang), c.use ? (USE_PLAIN[c.use]?.[lang === "en" ? 1 : 0] ?? trUse(c.use, lang).toLowerCase()) : null, c.builtM2 ? `${c.builtM2} m²` : null].filter(Boolean).join(" · ");
+  const list = found?.candidates.filter((c) => !filter || `${c.label} ${unitPlain(c.label, lang)} ${c.ref}`.toLowerCase().includes(filter.toLowerCase())) ?? [];
   const sede = found ? `https://www1.sedecatastro.gob.es/CYCBienInmueble/OVCListaBienes.aspx?rc1=${found.parcelRef.slice(0, 7)}&rc2=${found.parcelRef.slice(7, 14)}` : "";
 
   return (
@@ -122,7 +128,7 @@ export function SearchForm() {
         <div className="row">
           <div className={`sf-say${dict.listening ? " on" : ""}`}>
             <input className="input" name="query" required minLength={5} autoComplete="street-address" value={dict.listening && dict.interim ? `${text} ${dict.interim}`.trim() : text}
-              placeholder={t("Escribe o dicta: Mallorca 220, Barcelona, 3º 1ª, 389.000 €", "Type or speak: Mallorca 220, Barcelona, 3rd 1st, €389,000")} aria-label={t("Dirección o referencia catastral, con planta, puerta y precio si quieres", "Address or cadastral reference, with floor, door and price if you like")}
+              placeholder={t("Ej.: Mallorca 220, Barcelona, 3.º 1.ª", "E.g. Mallorca 220, Barcelona, 3rd 1st")} aria-label={t("Dirección o referencia catastral, con planta y puerta si quieres", "Address or cadastral reference, with floor and door if you like")}
               onChange={(e) => { setText(e.target.value); if (found) setFound(null); }} />
             {dict.supported && (
               <button type="button" className="sf-mic" onClick={dict.listening ? dict.stop : dict.start} aria-pressed={dict.listening} aria-label={dict.listening ? t("Dejar de escuchar", "Stop listening") : t("Dictar la dirección", "Speak the address")} title={dict.listening ? t("Dejar de escuchar", "Stop listening") : t("Dictar", "Speak")}>
@@ -132,6 +138,10 @@ export function SearchForm() {
               </button>
             )}
           </div>
+          <label className="sf-price">
+            <span className="rp-sr">{kind === "alquiler" ? t("Renta al mes, en euros", "Monthly rent, in euros") : t("Precio que piden, en euros", "Asking price, in euros")}</span>
+            <input className="input" name="price" inputMode="numeric" autoComplete="off" placeholder={kind === "alquiler" ? t("Renta €/mes", "Rent €/month") : t("Precio €", "Price €")} value={digits(fields.price) ? miles(+digits(fields.price), lang === "en" ? "," : ".") : ""} onChange={(e) => setField("price", digits(e.target.value))} />
+          </label>
           <button className="btn acc" type="submit" disabled={!!busy}>{busy === "locate" ? t("Buscando en el Catastro…", "Searching the Cadastre…") : t("Conocer este piso", "Check this flat")}</button>
         </div>
         {dict.listening && <p className="sf-hint" role="status">{t("Te escuchamos. Di la calle, el número, la planta y la puerta; si quieres, el precio.", "Listening. Say the street, number, floor and door, and the price if you like.")}</p>}
@@ -139,10 +149,10 @@ export function SearchForm() {
         {!!heard.length && !dict.listening && <p className="sf-heard"><span>{t("Entendido:", "Understood:")}</span> {heard.map((h) => <b key={h}>{h}</b>)}</p>}
         {ask && <p className="sf-hint" role="status">{ask}</p>}
         <details open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
-          <summary>{t("Afinar: planta, puerta, precio y metros del anuncio", "Refine: floor, door, price and advertised floor area")}</summary>
+          <summary>{t("Afinar: planta, puerta y metros del anuncio", "Refine: floor, door and advertised floor area")}</summary>
           <div className="extra">
-            {([["floor", t("Planta", "Floor"), "3", "text"], ["door", t("Puerta", "Door"), "1", "text"], ["price", kind === "alquiler" ? t("Renta (€/mes)", "Rent (€/month)") : t("Precio (€)", "Price (€)"), kind === "alquiler" ? "1200" : "389000", "numeric"], ["advertisedM2", t("m² del anuncio", "Advertised m²"), "75", "numeric"]] as const).map(([k, label, ph, mode]) => (
-              <label key={k} className="field">{label}<input className="input" name={k} placeholder={ph} inputMode={mode} value={fields[k]} onChange={(e) => { setFields((f) => ({ ...f, [k]: e.target.value })); setHeard([]); }} /></label>
+            {([["floor", t("Planta", "Floor"), "3", "text"], ["door", t("Puerta", "Door"), "1", "text"], ["advertisedM2", t("m² del anuncio", "Advertised m²"), "75", "numeric"]] as const).map(([k, label, ph, mode]) => (
+              <label key={k} className="field">{label}<input className="input" name={k} placeholder={ph} inputMode={mode} value={fields[k]} onChange={(e) => setField(k, e.target.value)} /></label>
             ))}
           </div>
         </details>
@@ -172,9 +182,9 @@ export function SearchForm() {
               <div ref={box} className="sf-units" role="radiogroup" aria-label={t("Elige la vivienda", "Choose the home")}>
                 {list.map((c) => (
                   <label key={c.ref} className={`sf-unit${ref === c.ref ? " on" : ""}`}>
-                    <input type="radio" name="unit" checked={ref === c.ref} onChange={() => { setRef(c.ref); setOk(false); }} />
-                    <span><b>{trUnit(c.label, lang)}</b><small>{[trUse(c.use, lang), c.builtM2 ? `${c.builtM2} m²` : null, c.yearBuilt].filter(Boolean).join(" · ")}</small></span>
-                    {c.ref === found.suggestedRef && <em>{t("coincide", "match")}</em>}
+                    <input type="radio" name="unit" checked={ref === c.ref} onChange={() => setRef(c.ref)} />
+                    <span><b>{unitLine(c)}</b>{c.yearBuilt && <small>{t(`Edificio de ${c.yearBuilt}`, `Built in ${c.yearBuilt}`)}</small>}</span>
+                    {c.ref === found.suggestedRef && <em>{t("coincide con lo que escribiste", "matches what you typed")}</em>}
                   </label>
                 ))}
               </div>
@@ -182,26 +192,25 @@ export function SearchForm() {
           )}
           {ref ? (
             <div className="sf-rc">
-              <span className="eyebrow">{t("Referencia catastral", "Cadastral reference")}</span>
-              <code>{fmtRc(ref)}</code>
               <p className="sf-recap">
                 <span>{t("Vas a pedir el informe de", "You're requesting the report on")}</span>
                 <b>{[
-                  found.candidates.find((c) => c.ref === ref) ? trUnit(found.candidates.find((c) => c.ref === ref)!.label, lang) : null,
+                  found.candidates.find((c) => c.ref === ref) ? unitLine(found.candidates.find((c) => c.ref === ref)!) : null,
                   kind === "compra" ? t("para comprar", "to buy") : t("para alquilar", "to rent"),
                   extra.price ? (kind === "alquiler" ? t(`${miles(+extra.price)} € al mes`, `€${miles(+extra.price, ",")} a month`) : t(`${miles(+extra.price)} €`, `€${miles(+extra.price, ",")}`)) : null,
                   extra.advertisedM2 ? t(`${extra.advertisedM2} m² en el anuncio`, `${extra.advertisedM2} m² advertised`) : null,
                 ].filter(Boolean).join(" · ")}</b>
-                {!extra.price && <small>{t("Sin precio no podemos decirte si es caro ni cuánto te costará. Añádelo en «Afinar».", "Without a price we can't tell you whether it's expensive or what it will cost. Add it under \"Refine\".")}</small>}
+                {!extra.price && <small>{t("Sin precio no podemos decirte si es caro ni cuánto te costará. Añádelo arriba, junto a la dirección.", "Without a price we can't tell you whether it's expensive or what it will cost. Add it above, next to the address.")}</small>}
               </p>
-              <label className="sf-check">
-                <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
-                <span>{t("He comprobado que es la vivienda que busco (anuncio, nota simple o ficha del Catastro).", "I have checked this is the home I'm looking for (listing, registry extract or Cadastre record).")}</span>
-              </label>
+              <p className="sf-ask">{t("¿Es este piso? Compáralo con el anuncio: planta, puerta y metros.", "Is this the flat? Compare it with the listing: floor, door and size.")}</p>
               <div className="sf-actions">
-                <button className="btn acc" type="button" disabled={!ok || !!busy} onClick={generate}>{busy === "report" ? t("Consultando más de 20 fuentes…", "Checking 20+ sources…") : t("Ver el informe", "See the report")}</button>
-                <a className="btn ghost" href={sede} target="_blank" rel="noreferrer">{t("Ver en la Sede del Catastro", "View on the Cadastre website")}</a>
+                <button className="btn acc" type="button" disabled={!!busy} onClick={generate}>{busy === "report" ? t("Consultando más de 20 fuentes…", "Checking 20+ sources…") : t("Sí, es este piso: ver el informe", "Yes, this is the flat: see the report")}</button>
               </div>
+              <details className="sf-ref">
+                <summary>{t("Ver la referencia catastral", "See the cadastral reference")}</summary>
+                <code>{fmtRc(ref)}</code>
+                <a href={sede} target="_blank" rel="noreferrer">{t("Ver la ficha en la Sede del Catastro", "View the record on the Cadastre website")}</a>
+              </details>
               {busy === "report" && <GenProgress done={ready} />}
             </div>
           ) : <p className="muted" style={{ margin: 0 }}>{t("Elige la vivienda para ver su referencia catastral.", "Choose the home to see its cadastral reference.")}</p>}

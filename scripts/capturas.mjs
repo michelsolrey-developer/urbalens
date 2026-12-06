@@ -29,9 +29,9 @@ const ACT = path.join(DIR, "actual"), REF = path.join(DIR, "referencia"), DIFF =
 
 // Respuestas simuladas del buscador: así la captura no depende del Catastro.
 const LOCATE = { address: "CL TAULAT 57 08005 BARCELONA (BARCELONA)", parcelRef: "9822403DF3892D", suggestedRef: "9822403DF3892D0004LL", candidates: [
-  { ref: "9822403DF3892D0001DD", label: "Planta BJ, puerta 01", use: "Comercial", builtM2: 120, yearBuilt: 1900 },
-  { ref: "9822403DF3892D0004LL", label: "Planta 02, puerta 01", use: "Residencial", builtM2: 82, yearBuilt: 1900 },
-  { ref: "9822403DF3892D0005BB", label: "Planta 02, puerta 02", use: "Residencial", builtM2: 78, yearBuilt: 1900 }] };
+  { ref: "9822403DF3892D0001DD", label: "Bajos · Puerta 1", use: "Comercial", builtM2: 120, yearBuilt: 1900 },
+  { ref: "9822403DF3892D0004LL", label: "Planta 2 · Puerta 1", use: "Residencial", builtM2: 82, yearBuilt: 1900 },
+  { ref: "9822403DF3892D0005BB", label: "Planta 2 · Puerta 2", use: "Residencial", builtM2: 78, yearBuilt: 1900 }] };
 const FACADE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8sPfffwAH7gNHM7l8swAAAABJRU5ErkJggg==", "base64");
 
 const VIEWPORTS = { escritorio: { width: 1366, height: 900 }, movil: { width: 390, height: 844 } };
