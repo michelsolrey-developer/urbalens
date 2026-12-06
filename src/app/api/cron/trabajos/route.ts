@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
-import { dailyConnections } from "@/lib/agency/connections";
+import { dailyConnections, purgeLeadDocuments } from "@/lib/agency/connections";
 import { runDue } from "@/lib/jobs/queue";
 
 export const maxDuration = 300;
 
-/** Tarea programada (vercel.json): renueva los avisos de Gmail y ejecuta los trabajos pendientes de la cola. */
+/** Tarea programada (vercel.json): renueva los avisos de Gmail, borra los documentos caducados y ejecuta la cola. */
 export async function GET(req: Request) {
   if (req.headers.get("authorization") !== `Bearer ${env.cronSecret()}`) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   await dailyConnections().catch((e) => console.error("conexiones", e));
+  const purged = await purgeLeadDocuments().catch((e) => { console.error("documentos", e); return 0; });
   const r = await runDue({ budgetMs: 270_000, limit: 20 });
-  return NextResponse.json({ ok: true, ...r });
+  return NextResponse.json({ ok: true, purged, ...r });
 }

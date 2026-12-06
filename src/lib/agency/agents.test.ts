@@ -41,3 +41,30 @@ describe("catálogo y reglas", () => {
     expect(RulesSchema.safeParse({ visitDays: ["festivos"] }).success).toBe(false);
   });
 });
+
+import { decideWithDocs, incomesFrom, missingKinds, requiredKinds, DocExtractSchema, type LeadDoc } from "./agents-core";
+describe("documentos y solvencia", () => {
+  const rules = { documents: ["DNI o NIE", "3 últimas nóminas", "contrato de trabajo"], incomeMultiple: 3 };
+  const d = (kind: LeadDoc["kind"], holder: string | null, net: number | null = null): LeadDoc => ({ kind, holder, net_monthly: net });
+  it("deduce los tipos que pide la agencia", () => {
+    expect(requiredKinds(rules)).toEqual(["dni", "nomina", "contrato"]);
+  });
+  it("ingreso por persona: media de nóminas, o renta/12 si es autónomo", () => {
+    expect(incomesFrom([d("nomina", "Laura Gómez", 2300), d("nomina", "laura gomez", 2280), d("nomina", "Marc Ribas", 2290), d("dni", "Laura Gómez")])).toEqual([2290, 2290]);
+    expect(incomesFrom([d("renta", "Ana Pons", 2100)])).toEqual([2100]);
+  });
+  it("pide lo que falta y, completo, decide con el múltiplo", () => {
+    const ctx = { name: "Laura", message: null, source: "Idealista", asset: { title: null, address: "Sant Magí 24", ref: "P-2041", rent: 1350, operation: "alquiler" } };
+    expect(decideWithDocs(ctx, rules, [d("nomina", "Laura", 2300)])).toMatchObject({ action: "pedir_documentos", reason: "Ha enviado 1 documento. Falta: DNI/NIE, contrato de trabajo." });
+    const full = [d("dni", "Laura"), d("contrato", "Laura"), d("nomina", "Laura", 2300), d("nomina", "Marc", 2290), d("dni", "Marc")];
+    expect(decideWithDocs(ctx, rules, full)).toMatchObject({ action: "proponer_visita" });
+    expect(decideWithDocs(ctx, rules, [d("dni", "Laura"), d("contrato", "Laura"), d("nomina", "Laura", 2300)])).toMatchObject({ action: "no_encaja" });
+  });
+  it("un autónomo no necesita nóminas ni contrato", () => {
+    expect(missingKinds(["dni", "nomina", "contrato"], [d("dni", "Ana"), d("renta", "Ana", 2100)])).toEqual([]);
+  });
+  it("valida lo extraído de un documento", () => {
+    expect(DocExtractSchema.safeParse({ kind: "nomina", holder: "Laura Gómez", net_monthly: 2300, period: "oct 2026", employer: "Acme SL", contract_type: "indefinido" }).success).toBe(true);
+    expect(DocExtractSchema.safeParse({ kind: "factura", holder: null, net_monthly: null, period: null, employer: null, contract_type: null }).success).toBe(false);
+  });
+});

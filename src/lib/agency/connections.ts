@@ -10,11 +10,12 @@ import { env } from "@/lib/env";
 import { open, seal } from "@/lib/crypto/secret-box";
 import * as gmail from "@/lib/google/gmail";
 import { GoogleError } from "@/lib/google/gmail";
-import { classify, extractLead, parseGmail, type Mail } from "@/lib/mail/parse-core";
+import { classify, extractLead, parseGmail, portalOf, type Mail } from "@/lib/mail/parse-core";
 import { enqueue, registerJob } from "@/lib/jobs/queue";
 import { addActivity, leadFromApi } from "./crm";
 import { AGENCY_COLS, type Agency, type Membership } from "./service";
-import { askClaude } from "@/lib/ai/claude";
+import { askClaude, askClaudeWith } from "@/lib/ai/claude";
+import { DOC_EXTRACT_SYSTEM, DocExtractSchema } from "./agents-core";
 import { queueLeadForAgent } from "./agents";
 import { z } from "zod";
 
@@ -88,6 +89,17 @@ async function extractWithAI(mail: Mail) {
   return j ? Extracted.safeParse(JSON.parse(j)).data ?? null : null;
 }
 
+/** ¿Escribe alguien que ya es interesado (oportunidad abierta)? Entonces es una respuesta: no se crea otra. */
+async function openLeadOf(agencyId: string, email: string | null) {
+  if (!email) return null;
+  const { data: cs } = await db().from("agency_contacts").select("id").eq("agency_id", agencyId).ilike("email", email).limit(5);
+  if (!cs?.length) return null;
+  const { data: l } = await db().from("agency_leads").select("id, contact_id, asset_id").eq("agency_id", agencyId).in("contact_id", cs.map((c) => c.id)).not("status", "in", "(ganado,perdido)").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+  return l as { id: string; contact_id: string; asset_id: string | null } | null;
+}
+
+const READABLE = /^(application\/pdf|image\/(jpeg|png|gif|webp))$/;
+
 async function processMail(connectionId: string, messageId: string) {
   const c = await loadConn(connectionId);
   if (!c || c.status !== "activa") return;
@@ -96,30 +108,74 @@ async function processMail(connectionId: string, messageId: string) {
   const mail = parseGmail(await gmail.message(token, messageId));
   const { data: assets } = await db().from("agency_assets").select("id, external_ref, operation").eq("agency_id", c.agency_id).not("external_ref", "is", null).limit(5000);
   const refs = (assets ?? []).map((a) => a.external_ref as string);
-  const kind = classify(mail, refs);
-  const row = { agency_id: c.agency_id, connection_id: connectionId, provider_id: messageId, thread_id: mail.threadId, from_email: mail.from.email, from_name: mail.from.name, subject: mail.subject.slice(0, 300), received_at: mail.date, kind };
+  const sender = mail.replyTo && !portalOf(mail.replyTo) ? mail.replyTo : mail.from.email;
+  const existing = portalOf(mail.from.email) ? null : await openLeadOf(c.agency_id, sender);
+  const kind = existing ? "interesado" : classify(mail, refs);
+  const row = { agency_id: c.agency_id, connection_id: connectionId, provider_id: messageId, thread_id: mail.threadId, rfc_message_id: mail.messageId, from_email: mail.from.email, from_name: mail.from.name, subject: mail.subject.slice(0, 300), received_at: mail.date, kind };
   const { data: ins, error } = await db().from("agency_inbox_messages").insert(row).select("id").single();
   if (error) { if (error.code === "23505") return; throw new Error(error.message); } // ya procesado
-  if (kind === "otro") { await db().from("agency_inbox_messages").update({ processed_at: new Date().toISOString() }).eq("id", ins.id); return; }
+  const finish = (patch: Record<string, unknown> = {}) => db().from("agency_inbox_messages").update({ processed_at: new Date().toISOString(), ...patch }).eq("id", ins.id);
+  if (kind === "otro") { await finish(); return; }
+  const { data: ag } = await db().from("agencies").select(AGENCY_COLS).eq("id", c.agency_id).single();
+  const sys = { agency: ag as Agency, userId: null as unknown as string };
+  const docs = mail.attachments.filter((x) => READABLE.test(x.mime));
+
+  // Respuesta de un interesado que ya conocemos (p. ej. con sus nóminas): se añade a su oportunidad.
+  if (existing) {
+    await addActivity(sys, { contact_id: existing.contact_id, asset_id: existing.asset_id, lead_id: existing.id, kind: "email", actor: "ia", body: `Correo del interesado: ${mail.subject.slice(0, 200)}${docs.length ? ` · ${docs.length} adjunto${docs.length === 1 ? "" : "s"}` : ""}` });
+    await finish({ lead_id: existing.id });
+    if (docs.length) await enqueue("mail.documents", { connectionId, messageId, leadId: existing.id, inboxId: ins.id }, { agencyId: c.agency_id, dedupeKey: `docs:${connectionId}:${messageId}` });
+    else await queueLeadForAgent(c.agency_id, existing.id, ins.id);
+    return;
+  }
 
   let lead = extractLead(mail, refs);
   if (!lead.complete) {
     const ai = await extractWithAI(mail).catch(() => null);
     if (ai) lead = { ...lead, name: lead.name ?? ai.name, email: lead.email ?? ai.email?.toLowerCase() ?? null, phone: lead.phone ?? ai.phone, message: lead.message ?? ai.message, ref: lead.ref ?? ai.ref };
   }
-  if (!lead.email && !lead.phone) { await db().from("agency_inbox_messages").update({ processed_at: new Date().toISOString(), portal: lead.portal }).eq("id", ins.id); return; }
+  if (!lead.email && !lead.phone) { await finish({ portal: lead.portal }); return; }
 
-  const { data: ag } = await db().from("agencies").select(AGENCY_COLS).eq("id", c.agency_id).single();
   const asset = (assets ?? []).find((a) => a.external_ref === lead.ref);
   const rental = asset ? String(asset.operation).startsWith("alquiler") : /alquil|rent|renta/i.test(`${mail.subject} ${mail.text.slice(0, 2000)}`);
   const source = lead.portal ?? "Correo";
   const res = await leadFromApi(ag as Agency, { name: lead.name || lead.email || lead.phone || "Interesado", email: lead.email, phone: lead.phone, message: null, asset_ref: asset ? lead.ref : null, kind: rental ? "inquilino" : "comprador", source });
-  await addActivity({ agency: ag as Agency, userId: null as unknown as string }, {
+  await addActivity(sys, {
     contact_id: res.contactId, asset_id: asset?.id ?? null, lead_id: res.leadId, kind: "email", actor: "ia",
     body: `${source === "Correo" ? "Correo" : `Correo de ${source}`}: ${lead.message ? `«${lead.message.slice(0, 500)}»` : mail.subject.slice(0, 200)}`,
   });
-  await db().from("agency_inbox_messages").update({ processed_at: new Date().toISOString(), portal: lead.portal, lead_id: res.leadId }).eq("id", ins.id);
-  if (!res.duplicate || asset) await queueLeadForAgent(c.agency_id, res.leadId);
+  await finish({ portal: lead.portal, lead_id: res.leadId });
+  if (docs.length && !lead.portal) await enqueue("mail.documents", { connectionId, messageId, leadId: res.leadId, inboxId: ins.id }, { agencyId: c.agency_id, dedupeKey: `docs:${connectionId}:${messageId}` });
+  else await queueLeadForAgent(c.agency_id, res.leadId, ins.id);
+}
+
+/** Lee los adjuntos de un interesado (nóminas, contratos…), guarda solo los datos de solvencia y vuelve a decidir. */
+async function processDocuments(connectionId: string, messageId: string, leadId: string, inboxId: string | null) {
+  const c = await loadConn(connectionId);
+  if (!c || c.status !== "activa") return;
+  const token = await tokenFor(c);
+  if (!token) return;
+  const mail = parseGmail(await gmail.message(token, messageId));
+  for (const a of mail.attachments.filter((x) => READABLE.test(x.mime)).slice(0, 8)) {
+    const file = await gmail.attachment(token, messageId, a.id);
+    if (file.size > 8_000_000) continue;
+    const block = a.mime === "application/pdf"
+      ? { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: file.base64 } }
+      : { type: "image" as const, source: { type: "base64" as const, media_type: a.mime as "image/jpeg" | "image/png" | "image/gif" | "image/webp", data: file.base64 } };
+    const out = await askClaudeWith({ system: DOC_EXTRACT_SYSTEM, effort: "low", maxTokens: 1000, content: [block, { type: "text", text: `Archivo: ${a.name}` }] }).catch(() => "");
+    const j = out.match(/\{[\s\S]*\}/)?.[0];
+    const x = j ? (() => { try { return DocExtractSchema.safeParse(JSON.parse(j)).data ?? null; } catch { return null; } })() : null;
+    await db().from("agency_lead_documents").insert({ agency_id: c.agency_id, lead_id: leadId, kind: x?.kind ?? "otro", holder: x?.holder ?? null, net_monthly: x?.net_monthly ?? null, period: x?.period ?? null, employer: x?.employer ?? null, contract_type: x?.contract_type ?? null, file_name: a.name.slice(0, 200), provider_message_id: messageId });
+  }
+  await queueLeadForAgent(c.agency_id, leadId, inboxId, messageId);
+}
+
+/** Borra los datos de documentos caducados (30 días) de interesados que no han seguido adelante. */
+export async function purgeLeadDocuments() {
+  const { data } = await db().from("agency_lead_documents").select("id, agency_leads(status)").lt("expires_at", new Date().toISOString()).limit(5000);
+  const ids = (data ?? []).filter((d) => { const l = (Array.isArray(d.agency_leads) ? d.agency_leads[0] : d.agency_leads) as { status: string } | null; return l?.status !== "ganado"; }).map((d) => d.id);
+  for (let i = 0; i < ids.length; i += 500) await db().from("agency_lead_documents").delete().in("id", ids.slice(i, i + 500));
+  return ids.length;
 }
 
 /** Aviso de Gmail por Pub/Sub: encola la sincronización de la conexión de ese correo. */
@@ -146,3 +202,4 @@ export async function dailyConnections() {
 
 registerJob("gmail.sync", (j) => syncGoogle(String(j.payload.connectionId)));
 registerJob("mail.process", (j) => processMail(String(j.payload.connectionId), String(j.payload.messageId)));
+registerJob("mail.documents", (j) => processDocuments(String(j.payload.connectionId), String(j.payload.messageId), String(j.payload.leadId), j.payload.inboxId ? String(j.payload.inboxId) : null));

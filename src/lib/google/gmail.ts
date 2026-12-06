@@ -74,6 +74,12 @@ export async function recentMessageIds(token: string, query = "in:inbox newer_th
 
 export const message = (token: string, id: string) => get<GmailMessage>(token, `/messages/${id}?format=full`);
 
+/** Contenido de un adjunto (base64 estándar, listo para enviarlo a la IA). */
+export async function attachment(token: string, messageId: string, attachmentId: string) {
+  const r = await get<{ data: string; size: number }>(token, `/messages/${messageId}/attachments/${attachmentId}`);
+  return { base64: r.data.replace(/-/g, "+").replace(/_/g, "/"), size: r.size };
+}
+
 /** Pide a Gmail que avise por Pub/Sub de cada correo nuevo (caduca a los 7 días: se renueva a diario). */
 export async function watch(token: string, topic: string) {
   const res = await fetch(`${API}/watch`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ topicName: topic, labelIds: ["INBOX"], labelFilterBehavior: "INCLUDE" }) });

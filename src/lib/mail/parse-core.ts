@@ -6,7 +6,7 @@
 export type GmailPart = { mimeType?: string; filename?: string; headers?: { name: string; value: string }[]; body?: { data?: string; size?: number; attachmentId?: string }; parts?: GmailPart[] };
 export type GmailMessage = { id: string; threadId?: string; internalDate?: string; snippet?: string; labelIds?: string[]; payload?: GmailPart };
 
-export type Mail = { id: string; threadId: string | null; from: { name: string | null; email: string | null }; replyTo: string | null; subject: string; date: string | null; text: string; attachments: { name: string; mime: string; id: string }[] };
+export type Mail = { id: string; threadId: string | null; messageId: string | null; from: { name: string | null; email: string | null }; replyTo: string | null; subject: string; date: string | null; text: string; attachments: { name: string; mime: string; id: string }[] };
 
 const b64 = (s: string) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
 
@@ -43,7 +43,7 @@ export function parseGmail(m: GmailMessage): Mail {
   };
   walk(m.payload);
   return {
-    id: m.id, threadId: m.threadId ?? null,
+    id: m.id, threadId: m.threadId ?? null, messageId: headers.get("message-id") ?? null,
     from: parseAddress(headers.get("from")), replyTo: parseAddress(headers.get("reply-to")).email,
     subject: headers.get("subject") ?? "", date: m.internalDate ? new Date(Number(m.internalDate)).toISOString() : null,
     text: (plain || htmlToText(html) || m.snippet || "").slice(0, 20000), attachments,

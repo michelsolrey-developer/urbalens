@@ -6,7 +6,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askClaude } from "@/lib/ai/claude";
 import { enqueue, registerJob } from "@/lib/jobs/queue";
-import { ACTIONS, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, UNDERSTAND_SYSTEM, decide, defaultAutonomy, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type Rules } from "./agents-core";
+import { ACTIONS, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, UNDERSTAND_SYSTEM, decideWithDocs, defaultAutonomy, incomesFrom, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type LeadDoc, type Rules } from "./agents-core";
 import { canManage, type Membership } from "./service";
 
 export type Agent = { id: string | null; kind: AgentKind; enabled: boolean; instructions: string; rules: Rules; autonomy: Record<string, Autonomy>; version: number; updated_at: string | null; updated_by: string | null };
@@ -111,14 +111,21 @@ async function draftFor(agent: Agent, ctx: LeadContext & { agencyName: string },
 }
 
 /** El agente estudia una oportunidad y deja su propuesta (decisión + borrador) para que la agencia la apruebe. */
-export async function runForLead(agencyId: string, leadId: string, o: { trial?: boolean } = {}) {
+export async function leadDocs(leadId: string): Promise<LeadDoc[]> {
+  const { data } = await db().from("agency_lead_documents").select("kind, holder, net_monthly, contract_type").eq("lead_id", leadId);
+  return (data ?? []).map((d) => ({ ...d, net_monthly: d.net_monthly == null ? null : Number(d.net_monthly) })) as LeadDoc[];
+}
+
+export async function runForLead(agencyId: string, leadId: string, o: { trial?: boolean; inboxId?: string | null } = {}) {
   const agent = await getAgent(agencyId, "interesados");
   if (!o.trial && !agent.enabled) return null;
-  const ctx = await leadContext(agencyId, leadId);
+  const [ctx, docs] = await Promise.all([leadContext(agencyId, leadId), leadDocs(leadId)]);
   if (!ctx) return null;
-  const d = decide(ctx, agent.rules);
+  const d = decideWithDocs({ ...ctx, incomes: incomesFrom(docs) }, agent.rules, docs);
   const draft = await draftFor(agent, ctx, d.action, d.reason).catch(() => null);
-  const row = { agency_id: agencyId, agent_kind: "interesados", agent_version: agent.version, lead_id: leadId, contact_id: ctx.contactId, asset_id: ctx.assetId, action: d.action, decision: d.reason, draft, status: o.trial ? "ensayo" : "propuesta" };
+  // Una propuesta abierta por oportunidad: la nueva sustituye a la anterior que nadie había decidido.
+  if (!o.trial) await db().from("agency_agent_runs").delete().eq("lead_id", leadId).eq("status", "propuesta");
+  const row = { agency_id: agencyId, agent_kind: "interesados", agent_version: agent.version, lead_id: leadId, contact_id: ctx.contactId, asset_id: ctx.assetId, inbox_message_id: o.inboxId ?? null, action: d.action, decision: d.reason, draft, draft_original: draft, status: o.trial ? "ensayo" : "propuesta" };
   const { data, error } = await db().from("agency_agent_runs").insert(row).select("id").single();
   if (error) throw new Error(error.message);
   return data.id as string;
@@ -146,8 +153,8 @@ export async function decideRun(m: Membership, runId: string, status: "enviada" 
 }
 
 /** Se llama al crear una oportunidad desde el correo: si el agente está activo, prepara su propuesta. */
-export async function queueLeadForAgent(agencyId: string, leadId: string) {
-  await enqueue("agent.lead", { leadId }, { agencyId, dedupeKey: `agent:interesados:${leadId}` });
+export async function queueLeadForAgent(agencyId: string, leadId: string, inboxId: string | null = null, messageId?: string) {
+  await enqueue("agent.lead", { leadId, inboxId }, { agencyId, dedupeKey: `agent:interesados:${leadId}:${messageId ?? inboxId ?? "inicio"}` });
 }
 
-registerJob("agent.lead", async (j) => { if (j.agency_id) await runForLead(j.agency_id, String(j.payload.leadId)); });
+registerJob("agent.lead", async (j) => { if (j.agency_id) await runForLead(j.agency_id, String(j.payload.leadId), { inboxId: j.payload.inboxId ? String(j.payload.inboxId) : null }); });

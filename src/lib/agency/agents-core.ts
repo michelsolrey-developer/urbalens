@@ -109,3 +109,70 @@ export const DRAFT_SYSTEM = `Eres el agente de interesados de una inmobiliaria e
 - Nunca menciones ni tengas en cuenta origen, nacionalidad, sexo, edad, religión, discapacidad u otros rasgos protegidos.
 - No prometas nada que la agencia no haya dicho. Firma con el nombre de la agencia.
 Devuelve solo el texto del mensaje, sin asunto ni comentarios.`;
+
+/* ------------------------------ Documentos del interesado y solvencia ------------------------------ */
+
+export type DocKind = "dni" | "nomina" | "contrato" | "renta" | "trimestre" | "vida_laboral" | "otro";
+export type LeadDoc = { kind: DocKind; holder: string | null; net_monthly: number | null; contract_type?: string | null };
+export const DOC_LABEL: Record<DocKind, string> = { dni: "DNI/NIE", nomina: "nóminas", contrato: "contrato de trabajo", renta: "declaración de la renta", trimestre: "trimestres", vida_laboral: "vida laboral", otro: "otro documento" };
+
+/** Qué tipos de documento pide la agencia, a partir de las reglas entendidas («DNI o NIE», «3 nóminas»…). */
+export function requiredKinds(rules: Rules): DocKind[] {
+  const text = (rules.documents ?? []).join(" · ").toLowerCase();
+  const out: DocKind[] = [];
+  if (/dni|nie|pasaporte|identidad/.test(text)) out.push("dni");
+  if (/n[oó]mina/.test(text)) out.push("nomina");
+  if (/contrato/.test(text)) out.push("contrato");
+  if (/vida laboral/.test(text)) out.push("vida_laboral");
+  return out;
+}
+
+const norm = (s: string | null) => (s ?? "").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/\s+/g, " ").trim();
+
+/** Ingreso neto mensual por persona: media de sus nóminas; si es autónomo, la renta anual / 12. */
+export function incomesFrom(docs: LeadDoc[]): number[] {
+  const by = new Map<string, { nominas: number[]; renta: number[] }>();
+  for (const d of docs) {
+    if (!d.net_monthly || d.net_monthly <= 0 || (d.kind !== "nomina" && d.kind !== "renta" && d.kind !== "trimestre")) continue;
+    const k = norm(d.holder) || "?";
+    const p = by.get(k) ?? { nominas: [], renta: [] };
+    (d.kind === "nomina" ? p.nominas : p.renta).push(Number(d.net_monthly));
+    by.set(k, p);
+  }
+  const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+  return [...by.values()].map((p) => Math.round(p.nominas.length ? avg(p.nominas) : avg(p.renta)));
+}
+
+export function missingKinds(required: DocKind[], docs: LeadDoc[]): DocKind[] {
+  const have = new Set(docs.map((d) => d.kind));
+  const selfEmployed = have.has("renta") || have.has("trimestre");
+  return required.filter((k) => !have.has(k) && !(selfEmployed && (k === "nomina" || k === "contrato")));
+}
+
+/** Decisión con documentos: lo que falta primero; con ingresos, el múltiplo. Sin documentos, la decisión de siempre. */
+export function decideWithDocs(ctx: LeadContext, rules: Rules, docs: LeadDoc[]): Decision {
+  if (!docs.length) return decide(ctx, rules);
+  if (!ctx.asset) return decide(ctx, rules);
+  const missing = missingKinds(requiredKinds(rules), docs);
+  const incomes = incomesFrom(docs);
+  if (missing.length) return { action: "pedir_documentos", reason: `Ha enviado ${docs.length} documento${docs.length === 1 ? "" : "s"}. Falta: ${missing.map((k) => DOC_LABEL[k]).join(", ")}.` };
+  return decide({ ...ctx, incomes }, rules);
+}
+
+export const DocExtractSchema = z.object({
+  kind: z.enum(["dni", "nomina", "contrato", "renta", "trimestre", "vida_laboral", "otro"]),
+  holder: z.string().max(120).nullable(),
+  net_monthly: z.number().min(0).max(1_000_000).nullable(),
+  period: z.string().max(60).nullable(),
+  employer: z.string().max(160).nullable(),
+  contract_type: z.enum(["indefinido", "temporal", "autonomo", "otro"]).nullable(),
+});
+export type DocExtract = z.infer<typeof DocExtractSchema>;
+
+export const DOC_EXTRACT_SYSTEM = `Lees un documento que un interesado en alquilar o comprar un piso ha enviado a una inmobiliaria española.
+Devuelve solo JSON: {"kind":"dni"|"nomina"|"contrato"|"renta"|"trimestre"|"vida_laboral"|"otro","holder":string|null,"net_monthly":number|null,"period":string|null,"employer":string|null,"contract_type":"indefinido"|"temporal"|"autonomo"|"otro"|null}
+- holder: nombre y apellidos del titular. Nunca copies números de DNI, NIE, cuentas ni direcciones.
+- net_monthly: en una nómina, el líquido a percibir del mes (con pagas extra prorrateadas si aparecen). En la renta o los trimestres, el rendimiento neto anual / 12. En otros documentos, null.
+- period: mes o año al que se refiere. employer: empresa (o «autónomo»).
+- contract_type: en contratos y nóminas, si es indefinido o temporal; en renta o trimestres, «autonomo».
+- Si no es legible o no es uno de estos documentos, kind = "otro" y el resto null. No inventes nada.`;
