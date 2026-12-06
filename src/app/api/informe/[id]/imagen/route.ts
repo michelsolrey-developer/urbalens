@@ -29,7 +29,10 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     // Los WMS devuelven los errores como XML con estado 200: solo pasan imágenes de verdad.
     if (!res.ok || !type.startsWith("image/")) return new NextResponse(null, { status: 404, headers: { "cache-control": "public, s-maxage=3600" } });
     const buf = await res.arrayBuffer();
-    if (buf.byteLength < 1500) return new NextResponse(null, { status: 404, headers: { "cache-control": "public, s-maxage=3600" } }); // imagen vacía o «sin foto»
+    // Imagen vacía: la fachada «sin foto» del Catastro pesa poco, y una vista aérea en blanco (el servicio no cubre ese
+    // punto o ese año) pesa unos pocos KB frente a los más de 50 KB de una de verdad. Las lindes son PNG transparentes ligeros.
+    const min = kind === "fachada" ? 1500 : layer === "lineas" ? 1000 : 15_000;
+    if (buf.byteLength < min) return new NextResponse(null, { status: 404, headers: { "cache-control": "public, s-maxage=86400" } });
     return new NextResponse(buf, { headers: { "content-type": type, "cache-control": "public, max-age=86400, s-maxage=2592000, immutable" } });
   } catch {
     return new NextResponse(null, { status: 404, headers: { "cache-control": "public, s-maxage=600" } });
