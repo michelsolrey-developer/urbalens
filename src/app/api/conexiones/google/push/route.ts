@@ -1,7 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { env } from "@/lib/env";
 import { onGmailPush } from "@/lib/agency/connections";
-import { runDue } from "@/lib/jobs/queue";
+import { runDue } from "@/lib/jobs/all";
 
 export const maxDuration = 60;
 

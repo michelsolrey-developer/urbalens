@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { dailyConnections, purgeLeadDocuments } from "@/lib/agency/connections";
-import { runDue } from "@/lib/jobs/queue";
+import { runDue } from "@/lib/jobs/all";
 import { weeklyImprovements } from "@/lib/agency/agents";
 
 export const maxDuration = 300;

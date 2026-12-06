@@ -45,7 +45,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
   const db = createAdminClient();
   const anaP = overviewAnalytics(m.agency.id, now);
-  const [{ data: assets }, { data: docs }, { data: shares }, { data: agenda }, { data: openContracts }, { data: reviewDocs }, { data: rejections }, { data: recentFiles }] = await Promise.all([
+  const [{ data: assets }, { data: docs }, { data: shares }, { data: agenda }, { data: openContracts }, { data: reviewDocs }, { data: rejections }, { data: recentFiles }, { data: agentRuns }] = await Promise.all([
     db.from("agency_assets").select("id, title, address, ref_catastral, report_status, alert_level, alerts, created_at, updated_at, listing_generated:listing->>generated_at, listing_approved:listing->>approved_at, listing_warnings:listing->warnings").eq("agency_id", m.agency.id).order("updated_at", { ascending: false }).limit(2000),
     db.from("agency_documents").select("asset_id, kind, expires_at, created_at").eq("agency_id", m.agency.id).gte("expires_at", from).lt("expires_at", to).order("created_at", { ascending: false }),
     db.from("agency_shares").select("views").eq("agency_id", m.agency.id).is("revoked_at", null),
@@ -56,6 +56,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     // Documentos rechazados por el agente (última semana) y archivos subidos en la última hora (lo que se está leyendo).
     db.from("agency_activities").select("id, asset_id, body, created_at").eq("agency_id", m.agency.id).like("body", "Documento rechazado%").gte("created_at", new Date(now.getTime() - 7 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(20),
     db.from("agency_files").select("asset_id, name, status, created_at").eq("agency_id", m.agency.id).not("asset_id", "is", null).neq("category", "foto").gte("created_at", new Date(now.getTime() - 3600_000).toISOString()).limit(200),
+    db.from("agency_agent_runs").select("id, action, decision, created_at, asset_id, agency_contacts(full_name)").eq("agency_id", m.agency.id).eq("status", "propuesta").order("created_at", { ascending: false }).limit(20)
   ]);
   const list = (assets ?? []) as A[];
   const name = (a: A) => a.title || a.address || a.ref_catastral || (en ? "Property" : "Inmueble");
@@ -121,6 +122,13 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
     docs: (reviewDocs ?? []).map((d) => ({ id: d.id, asset_id: d.asset_id, label: DOC_LABEL[d.kind as DocKind] ?? d.kind, created_at: d.created_at })),
     rejections: rejections ?? [],
   }, now);
+  // Propuestas del agente de interesados (respuestas por aprobar), junto a las demás.
+  const ACT: Record<string, string> = { pedir_documentos: "Pedir documentos", no_encaja: "No encaja", proponer_visita: "Proponer visita", revisar: "Revisar" };
+  for (const r of agentRuns ?? []) {
+    const who = ((Array.isArray(r.agency_contacts) ? r.agency_contacts[0] : r.agency_contacts) as { full_name: string } | null)?.full_name ?? "Interesado";
+    allApprovals.push({ key: `run:${r.id}`, kind: "interesado", level: r.action === "revisar" ? "red" : "amber", assetId: r.asset_id ?? "", asset: r.asset_id ? refs.get(r.asset_id)?.label ?? "" : "", title: `${ACT[r.action] ?? r.action}: ${who}`, text: r.decision, agent: "Agente de interesados", at: r.created_at, review: "/panel/agentes/interesados?v=propuestas", primary: { label: r.action === "revisar" ? "Revisar" : "Revisar y enviar", href: "/panel/agentes/interesados?v=propuestas" } });
+  }
+  allApprovals.sort((a, b) => b.at.localeCompare(a.at));
   const working = buildWorking({
     assets: refs,
     reports: list.filter((a) => a.report_status === "pendiente" || a.report_status === "generando").map((a) => ({ id: a.id, status: a.report_status })),

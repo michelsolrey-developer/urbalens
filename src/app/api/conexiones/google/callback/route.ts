@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 import { readState, GOOGLE_SCOPES } from "@/lib/google/oauth-core";
 import { exchangeCode, profile } from "@/lib/google/gmail";
 import { saveGoogleConnection } from "@/lib/agency/connections";
-import { runDue } from "@/lib/jobs/queue";
+import { runDue } from "@/lib/jobs/all";
 
 export const maxDuration = 60;
 

@@ -1,7 +1,7 @@
 /* Vista general: lo pendiente de aprobar y lo que los agentes están haciendo ahora (puro: tiene tests). */
 import { parseRejection } from "./doc-verify";
 
-export type ApprovalKind = "anuncio" | "contrato" | "documento" | "rechazo";
+export type ApprovalKind = "anuncio" | "contrato" | "documento" | "rechazo" | "interesado";
 export type Approval = {
   key: string; kind: ApprovalKind; level: "amber" | "info" | "red";
   assetId: string; asset: string; title: string; text: string; agent: string; at: string;
