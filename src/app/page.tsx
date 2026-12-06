@@ -33,7 +33,7 @@ const content = (t: T) => ({
     ["bien", t("La renta está un 4 % por debajo del índice.", "The rent is 4% below the reference index."), "Agència de l’Habitatge de Catalunya"],
   ] as [Lv, string, string][],
   QS: [
-    [t("¿Lo visito?", "Should I view it?"), t("Lo que puede hacer que lo descartes, antes de perder una tarde.", "What could make you rule it out, before you lose an afternoon."), "atencion", t("Sí, con dos dudas", "Yes, with two doubts")],
+    [t("¿Sigo adelante?", "Should I go ahead?"), t("Lo que puede hacer que lo descartes, antes de perder una tarde.", "What could make you rule it out, before you lose an afternoon."), "atencion", t("Adelante, pero aclara dos cosas", "Go ahead, but clear up two things")],
     [t("¿Es buen precio?", "Is it a good price?"), t("Comparado con la zona y con el límite legal en zona tensionada.", "Compared with the area and with the legal cap in rent-controlled areas."), "bien", t("4 % bajo el índice", "4% below the index")],
     [t("¿Cuánto me costará?", "What will it cost me?"), t("Al mes y para entrar: renta o hipoteca, suministros, fianza e impuestos.", "Monthly and up front: rent or mortgage, utilities, deposit and taxes."), "bien", t("1.465 € al mes", "€1,465 a month")],
     [t("¿Qué pregunto en la visita?", "What do I ask at the viewing?"), t("Lo que no sale en el anuncio, en una lista para llevar.", "What the listing doesn't say, in a list to take with you."), "atencion", t("4 preguntas", "4 questions")],
@@ -70,12 +70,12 @@ export default async function Home() {
             <h1>{t("El informe de un piso antes de visitarlo.", "The report on a flat before you view it.")}</h1>
             <p className="hm-lead">{t("Escribe la dirección del piso que te interesa. En un minuto sabes si merece la visita, cuánto te costará al mes y qué preguntar, con datos de registros oficiales y la fuente de cada uno.", "Enter the address of the flat you like. In a minute you know whether it's worth viewing, what it will cost you each month and what to ask, with data from official registers and the source of each figure.")}</p>
             <div className="hm-search"><SearchForm /></div>
-            <p className="hm-note">{t("Vista previa gratis, sin registrarte. Informe completo: 9,99 €. Más de 20 fuentes en Barcelona; en el resto de España, las estatales.", "Free preview, no sign-up. Full report: €9.99. More than 20 sources in Barcelona; national sources across the rest of Spain.")}</p>
+            <p className="hm-note">{t("Vista previa gratis, sin registrarte. Con tu cuenta gratuita, los 3 primeros informes completos no cuestan nada; después, 9,99 € por piso. Más de 20 fuentes en Barcelona; en el resto de España, las estatales.", "Free preview, no sign-up. With your free account, your first 3 full reports cost nothing; after that, €9.99 per flat. More than 20 sources in Barcelona; national sources across the rest of Spain.")}</p>
           </div>
           <div className="hm-demo" role="img" aria-label={t("Informe de ejemplo: sí, merece la visita, con dos avisos y un punto a favor, cada uno con su fuente", "Sample report: yes, worth viewing, with two warnings and one point in favour, each with its source")}>
             <div className="hm-demo-h"><b>Carrer de Verdi, Gràcia</b><span>{t("Informe de ejemplo · alquiler, 1.350 € al mes", "Sample report · rent, €1,350 a month")}</span></div>
-            <p className="hm-qh">{t("¿Lo visito?", "Should I view it?")}</p>
-            <p className="hm-a">{t("Sí. Merece la visita, pero aclara dos cosas antes de decidir.", "Yes. It's worth viewing, but clear up two things before you decide.")}</p>
+            <p className="hm-qh">{t("¿Sigo adelante?", "Should I go ahead?")}</p>
+            <p className="hm-a">{t("Adelante, pero aclara dos cosas antes de decidir.", "Go ahead, but clear up two things before you decide.")}</p>
             <ul className="hm-fs">
               {FINDINGS.map(([lv, text, src]) => (
                 <li key={text} className={lv}><span className="hm-mk"><Mark lv={lv} /></span><div><p><b>{LV[lv]}.</b> {text}</p><small>{src}</small></div></li>
@@ -128,7 +128,7 @@ export default async function Home() {
         <div className="wrap wide hm-split">
           <div>
             <h2 id="h-precio">{t("Precios del informe", "Report pricing")}</h2>
-            <p className="hm-sub">{t("La vista previa es gratis. Pagas el informe completo cuando un piso te interesa de verdad, sin permanencia. IVA incluido.", "The preview is free. You pay for the full report when a flat really interests you, no commitment. VAT included.")}</p>
+            <p className="hm-sub">{t("La vista previa es gratis. Con tu cuenta gratuita, los 3 primeros informes completos no cuestan nada; después pagas solo cuando un piso te interesa de verdad, sin permanencia. IVA incluido.", "The preview is free. With your free account, your first 3 full reports cost nothing; after that you only pay when a flat really interests you, no commitment. VAT included.")}</p>
             <a className="btn acc hm-cta" href="#informe">{t("Ver el informe", "See the report")}</a>
             <p className="hm-free">{t("Gratis y sin registro:", "Free, no sign-up:")} <Link href="/explorar">{t("encuentra tu zona", "find your area")}</Link> · <Link href="/alquiler">{t("¿es legal mi alquiler?", "is my rent legal?")}</Link></p>
           </div>

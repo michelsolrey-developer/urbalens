@@ -11,6 +11,7 @@ import { ReportGallery, ReportTimeline } from "@/components/ReportMedia";
 import { ListingPhotos } from "@/components/ListingPhotos";
 import { regionOfSections } from "@/lib/region";
 import { eur } from "@/lib/format";
+import { readableAddress } from "@/lib/report/address";
 import { locale, makeT, type Lang } from "@/i18n/core";
 
 const SCOPE: Record<NonNullable<FutureItem["scope"]>, [string, string]> = { parcela: ["En tu parcela", "On your plot"], punto: ["Cerca", "Nearby"], distrito: ["En el distrito", "In the district"], ciudad: ["En la ciudad", "In the city"] };
@@ -77,8 +78,11 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
       </li>
     );
   };
+  const region = regionOfSections(s);
+  const isBcn = /^barcelona$/i.test(s.zona?.municipality ?? "");
+  const addr = p?.address ? readableAddress(p.address, lang) : { line: input.query, place: null };
   const facts = [
-    s.zona?.barri ? `${s.zona.barri}${s.zona.municipality ? `, ${s.zona.municipality}` : s.zona.district ? `, ${s.zona.district}` : ""}` : s.zona?.municipality ?? null,
+    s.zona?.barri ? `${s.zona.barri}, ${addr.place ?? s.zona.municipality ?? s.zona.district ?? ""}`.replace(/, $/, "") : addr.place ?? s.zona?.municipality ?? null,
     input.price ? (input.kind === "alquiler" ? t(`alquiler de ${e(input.price)} al mes`, `rent of ${e(input.price)} a month`) : t(`venta por ${e(input.price)}`, `for sale at ${e(input.price)}`)) : input.kind === "alquiler" ? t("alquiler", "rental") : t("compra", "purchase"),
     p?.built_m2 ? `${p.built_m2} m² ${t("construidos", "built")}` : null,
     p?.year_built ? t(`edificio de ${p.year_built}`, `built in ${p.year_built}`) : null,
@@ -88,7 +92,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
     <div className="rp">
       <header className="rp-head">
         <div className="wrap rp-head-in">
-          <h1>{p?.address ?? input.query}</h1>
+          <h1>{addr.line}</h1>
           <p className="rp-meta">{facts.join(" · ")}</p>
           <p className="rp-date">{t("Datos consultados el", "Data checked on")} {new Date(r.created_at).toLocaleDateString(locale(lang))}<span className="rp-ref"> · {t("Ref. catastral", "Cadastral ref.")} {p?.ref_catastral}</span></p>
           {!!media.length && <ReportGallery reportId={r.id} items={media} />}
@@ -104,6 +108,9 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
             ))}
           </ol>
           {!!fuentes.length && <p className="rp-toc-src">{t(`Cruzado con ${ok} fuentes oficiales.`, `Cross-checked with ${ok} official sources.`)} <a href="#fuentes">{t("Ver todas", "See all")}</a></p>}
+          {!isBcn && <p className="rp-toc-src">{region === "cataluna"
+            ? t("Fuera de Barcelona ciudad usamos las fuentes estatales y las de la Generalitat. Lo que sale «Sin datos» no es que esté bien: es que no hay registro público conectado y te decimos dónde mirarlo.", "Outside the city of Barcelona we use national and Catalan sources. \"No data\" doesn't mean it's fine: there's no connected public register, and we tell you where to check.")
+            : t("Fuera de Barcelona usamos las fuentes estatales. Lo que sale «Sin datos» no es que esté bien: es que no hay registro público conectado y te decimos dónde mirarlo.", "Outside Barcelona we use national sources. \"No data\" doesn't mean it's fine: there's no connected public register, and we tell you where to check.")}</p>}
         </nav>
 
         <div className="rp-col">

@@ -8,6 +8,7 @@ import { currentUser } from "@/lib/agency/service";
 import { AGENCY_ONLY, claimAccountType, reportsLeft } from "@/lib/accounts";
 import { FREE_REPORTS } from "@/lib/accounts-core";
 import type { ReportSummary } from "@/lib/report/types";
+import { readableAddress } from "@/lib/report/address";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -51,7 +52,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             return (
               <Link key={r.id} href={`/informe/${r.id}`} className="card acc-item">
                 <div>
-                  <b>{p?.address ?? p?.ref_catastral ?? t("Informe", "Report")}</b>
+                  <b>{p?.address ? readableAddress(p.address, lang).line : p?.ref_catastral ?? t("Informe", "Report")}</b>
                   <span className="muted">{t("Datos del", "Data from")} {new Date(r.created_at).toLocaleDateString(locale(lang))} · {r.unlocked_at ? t("Completo", "Full") : t("Vista previa", "Preview")}</span>
                 </div>
                 {s && <span className="acc-lights"><i className="r">{s.red}</i><i className="a">{s.amber}</i><i className="g">{s.green}</i></span>}

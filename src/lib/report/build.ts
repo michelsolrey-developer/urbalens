@@ -214,7 +214,7 @@ async function buildingChecks(p: ResolvedProperty, input: ReportInput, run: Run,
   }
 
   if (p.unit?.use && !/residencial|vivienda/i.test(p.unit.use)) {
-    checks.push({ id: "uso", title: "Uso catastral", level: "red", detail: `El Catastro lo registra como «${p.unit.use}», no como vivienda.`, source: "Catastro", ask: "Pregunta en el Ayuntamiento si tiene licencia de primera ocupación como vivienda." });
+    checks.push({ id: "uso", title: "Uso catastral", level: "red", detail: `El Catastro lo registra como «${p.unit.use}», no como vivienda. Para vivir en él hace falta que el Ayuntamiento autorice el cambio de uso; sin eso, no se puede empadronar ni pedir la cédula de habitabilidad.`, source: "Catastro", ask: "Pregunta en el Ayuntamiento si tiene licencia de primera ocupación como vivienda." });
   }
 
   // Edificio según Catastro INSPIRE

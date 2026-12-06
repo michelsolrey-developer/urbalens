@@ -15,6 +15,7 @@ import { getLang } from "@/i18n/server";
 import { locale, makeT, type Lang } from "@/i18n/core";
 import { tr } from "@/i18n/dict";
 import { reportContent, translateReport } from "@/lib/report/translate";
+import { readableAddress } from "@/lib/report/address";
 import { PARTICULAR_STARTERS_EN } from "@/lib/agency/assistant-core";
 
 export const dynamic = "force-dynamic";
@@ -80,13 +81,15 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
   const GO = { adelante: "bien", aclara: "atencion", para: "problema", descarta: "problema", sin_datos: "sin_datos" } as const;
   const type = userId ? await getAccountType(userId) : null;
   const left = userId && type !== "agencia" ? await reportsLeft(userId) : 0;
+  const addr = p?.address ? readableAddress(p.address, lang) : { line: input.query, place: null };
   const foreign = !!userId && !!r.user_id && r.user_id !== userId;
 
   return (
     <div className="rp">
       <header className="rp-head">
         <div className="wrap rp-head-in">
-          <h1>{p?.address ?? input.query}</h1>
+          <h1>{addr.line}</h1>
+          {addr.place && <p className="rp-meta">{addr.place}</p>}
           <p className="rp-date">{t("Vista previa · datos consultados el", "Preview · data checked on")} {new Date(r.created_at).toLocaleDateString(locale(lang))} · {t("Ref. catastral", "Cadastral ref.")} {p?.ref_catastral}</p>
         </div>
       </header>
@@ -97,9 +100,12 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
         <p className="rp-go-v"><span className="rp-mk"><ToneMark tone={GO[go.level]} size={30} /></span><span>{go.title}</span></p>
         <p className="rp-go-line">{go.line}</p>
         {!!go.against.length && (
-          <ul className="rp-fs">{go.against.map((x) => (
-            <li key={x.id} className={`rp-f ${x.tone}`}><span className="rp-mk"><ToneMark tone={x.tone} /></span><div><p>{x.text.split(":")[0]}</p><small>{x.source}</small></div></li>
-          ))}</ul>
+          <>
+            <h3>{t("Por qué", "Why")}</h3>
+            <ul className="rp-fs">{go.against.map((x) => (
+              <li key={x.id} className={`rp-f ${x.tone}`}><span className="rp-mk"><ToneMark tone={x.tone} /></span><div><p>{x.text}</p><small>{x.source}</small></div></li>
+            ))}</ul>
+          </>
         )}
       </section>
 
@@ -112,7 +118,7 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
           {!userId ? (
             <>
               <Link className="btn acc" href={`/login?next=/informe/${r.id}`}>{t("Crear mi cuenta gratis", "Create my free account")}</Link>
-              <span className="muted t-13">{t(`La cuenta de prueba incluye ${FREE_REPORTS} informes completos. ¿Ya tienes cuenta?`, `The trial account includes ${FREE_REPORTS} full reports. Already have an account?`)} <Link href={`/login?next=/informe/${r.id}`}>{t("Entra", "Log in")}</Link>.</span>
+              <span className="muted t-13">{t(`Tus ${FREE_REPORTS} primeros informes completos son gratis; después, 9,99 € por piso. ¿Ya tienes cuenta?`, `Your first ${FREE_REPORTS} full reports are free; after that, €9.99 per flat. Already have an account?`)} <Link href={`/login?next=/informe/${r.id}`}>{t("Entra", "Log in")}</Link>.</span>
             </>
           ) : type === "agencia" ? (
             <p className="muted" style={{ margin: 0 }}>{tr(PARTICULAR_ONLY, lang)} <Link href="/panel">{t("Ir al panel", "Go to the dashboard")}</Link></p>
