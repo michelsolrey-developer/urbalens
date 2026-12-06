@@ -247,7 +247,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
             <h2>{Q[3].q}</h2>
             <p className="rp-a">{ask.answer}</p>
             {!!ask.items.length && (
-              <VisitList reportId={r.id} list="visita" lang={lang} items={ask.items.map((c) => ({ id: c.id, title: c.ask ?? c.title, sub: `${c.title} · ${c.source}` }))} />
+              <VisitList reportId={r.id} list="visita" lang={lang} account={signedIn} items={ask.items.map((c) => ({ id: c.id, title: c.ask ?? c.title, sub: `${c.title} · ${c.source}` }))} />
             )}
           </section>
 
@@ -284,7 +284,7 @@ export function ReportView({ r, signedIn, shared = false, owner = true, before, 
           <section id="firmar" className="rp-q">
             <h2>{Q[5].q}</h2>
             <p className="rp-a">{sign.answer}</p>
-            <VisitList reportId={r.id} list="firma" lang={lang} items={sign.docs.map((d) => ({ id: d.id, title: d.title, sub: d.why }))} />
+            <VisitList reportId={r.id} list="firma" lang={lang} account={signedIn} items={sign.docs.map((d) => ({ id: d.id, title: d.title, sub: d.why }))} />
             {!shared && owner && (
               <div className="rp-reader no-print">
                 <h3>{t("¿Ya tienes alguno? Súbelo y lo revisamos", "Already have one? Upload it and we'll check it")}</h3>

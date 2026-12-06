@@ -28,8 +28,8 @@ export function ReportTools() {
         <button type="button" className="btn ghost sm" onClick={() => { track("pdf"); document.querySelectorAll("details").forEach((d) => { d.open = true; }); window.print(); }}>{t("Imprimir o guardar PDF", "Print or save as PDF")}</button>
       </div>
       <p className="rep-tools-note">{t(
-        "Quien abra el enlace verá este informe completo, sin necesidad de cuenta. Tus casillas y notas de la visita no se comparten: se quedan en este dispositivo.",
-        "Anyone with the link sees this full report, no account needed. Your viewing ticks and notes aren't shared: they stay on this device.",
+        "Quien abra el enlace verá este informe completo, sin necesidad de cuenta. Tus casillas y notas de la visita no se comparten: son solo tuyas.",
+        "Anyone with the link sees this full report, no account needed. Your viewing ticks and notes aren't shared: they are yours only.",
       )}</p>
     </div>
   );

@@ -20,6 +20,7 @@ export const LIMITS = {
   photos: { limit: 10, window: 3600 },           // análisis de fotos del anuncio (particulares), por persona
   understand: { limit: 40, window: 3600 },       // entender una petición de informe dictada o escrita, por IP
   funnel: { limit: 300, window: 3600 },          // pasos del embudo de particulares, por IP
+  checklist: { limit: 600, window: 3600 },       // guardar listas de visita y firma, por persona
 } as const;
 
 export const RATE_LIMITED = "Has hecho muchas peticiones seguidas. Espera unos minutos y vuelve a intentarlo.";
