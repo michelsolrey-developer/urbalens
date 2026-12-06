@@ -7,3 +7,8 @@ out
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+
+# Capturas: solo se guarda la referencia
+/tests/capturas/actual/
+/tests/capturas/diferencias/
+/tests/capturas/resumen.md

@@ -35,6 +35,7 @@ export function VisitList({ reportId, list, items, lang = "es" }: { reportId: st
   };
   const patch = (id: string, v: { done?: boolean; note?: string }) => save({ ...state, [id]: { ...state[id], ...v } });
   const done = items.filter((i) => state[i.id]?.done).length;
+  if (!items.length) return null;
 
   return (
     <div className="ck">

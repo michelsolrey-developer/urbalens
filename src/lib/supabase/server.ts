@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { env } from "@/lib/env";
 
 /** Cliente con la sesión del usuario (respeta RLS). Para Server Components, acciones y rutas. */
-export async function createClient() {
+const real = async () => {
   const cookieStore = await cookies();
   return createServerClient(env.supabaseUrl(), env.supabasePublishableKey(), {
     cookies: {
@@ -17,4 +17,13 @@ export async function createClient() {
       },
     },
   });
+};
+
+export async function createClient(): Promise<Awaited<ReturnType<typeof real>>> {
+  // Datos de prueba en local (UL_FIXTURES=1): nunca en producción.
+  if (process.env.NODE_ENV !== "production" && process.env.UL_FIXTURES === "1") {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require("@/lib/dev/fixtures/fake").fakeClient() as Awaited<ReturnType<typeof real>>;
+  }
+  return real();
 }

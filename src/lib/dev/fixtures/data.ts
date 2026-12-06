@@ -1,0 +1,85 @@
+import { REPORT } from "./report";
+/* Datos de prueba ficticios del panel (correos en dominios example). demo = datos amables; worst = peor caso realista. */
+const now = Date.now();
+const ago = (d: number) => new Date(now - d * 86400000).toISOString();
+const ahead = (d: number) => new Date(now + d * 86400000).toISOString();
+const AG = "ag1";
+const U = (p: string, i: number | string) => `${p}-0000-4000-8000-${String(i).padStart(12, "0")}`;
+
+const agency = { id: AG, name: "Finques Gràcia", slug: "finques-gracia", brand_color: "#0F5B57", logo_url: null, contact_email: "hola@example.com", contact_phone: "932 000 000", website: "https://example.com", plan: "pro", trial_ends_at: null, legal_name: "Finques Gràcia SL", tax_id: "B00000000" };
+const agencyWorst = { ...agency, name: "Administració de Finques i Serveis Immobiliaris Sant Gervasi-Galvany", plan: "prueba", trial_ends_at: ahead(1), website: "https://example.com" };
+
+type A = Record<string, unknown>;
+const asset = (i: number, o: A): A => ({
+  id: U("aaaaaaaa", i), agency_id: AG, external_ref: `P-20${40 + i}`, title: null, address: "Carrer de Verdi 34", ref_catastral: "0738606DF2803G0001XA", floor: "3", door: "1",
+  operation: "venta", price: 385000, m2: 75, report_status: "listo", alert_level: "green", alerts: [], created_at: ago(20 + i), updated_at: ago(i),
+  property_type: "piso", bedrooms: 2, bathrooms: 1, market_status: "disponible", publish_portals: false, portals: [], listing: null, agent_id: "u1", property_id: null, report_id: null, ...o,
+});
+
+const alertsRed = [{ level: "red", code: "doc-cee", text: "Falta el certificado energético: es obligatorio para anunciar.", doc: "cee" }, { level: "amber", code: "doc-nota_simple", text: "Pide la nota simple antes de comprometer la venta.", doc: "nota_simple" }];
+const alertsAmber = [{ level: "amber", code: "ite", text: "La ITE vence en 3 meses.", doc: "ite" }];
+
+const demoAssets = [
+  asset(1, { alert_level: "red", alerts: alertsRed, price: 420000 }),
+  asset(2, { address: "Carrer del Torrent de l'Olla 112", ref_catastral: "0941207DF2804A0012QW", operation: "alquiler", price: 1350, alert_level: "amber", alerts: alertsAmber, publish_portals: true, portals: ["fotocasa"] }),
+  asset(3, { address: "Passeig de Sant Joan 58", ref_catastral: "1236805DF3813E0007LM", price: 610000, m2: 102, bedrooms: 3 }),
+  asset(4, { address: "Carrer de Sants 210", ref_catastral: "", report_status: "generando", alert_level: "unknown" }),
+];
+
+const longAddr = "Carrer de Sant Antoni Maria Claret 318-320, Escalera B, Ático 2.ª, 08041 Barcelona";
+const worstAssets = [
+  asset(1, { address: longAddr, title: "Ático dúplex con terraza de 60 m² y vistas a la Sagrada Família, totalmente reformado, con plaza de aparcamiento y trastero incluidos", external_ref: "FINQ-SANTGERVASI-2026-000184-B", ref_catastral: "9872023VH5797S0001WX", floor: "Ático", door: "2.ª", price: 12500000, m2: 1240, bedrooms: 12, bathrooms: 9, alert_level: "red", alerts: [...alertsRed, { level: "red", code: "cedula", text: "La cédula de habitabilidad está caducada desde el 14 de marzo de 2019 y hay que renovarla antes de firmar las arras con el comprador.", doc: "cedula" }, { level: "amber", code: "x1", text: "Revisa el acta de la última junta." }, { level: "amber", code: "x2", text: "Derrama aprobada pendiente." }], publish_portals: true, portals: ["fotocasa", "pisoscom", "yaencontre", "kyero", "thinkspain"] }),
+  asset(2, { address: "C/ Sants 1", ref_catastral: null, floor: null, door: null, price: null, m2: null, bedrooms: null, bathrooms: null, operation: "alquiler_temporada", report_status: "error", alert_level: "unknown", external_ref: null }),
+  asset(3, { address: "Avinguda Diagonal 640", price: 0, operation: "alquiler", alert_level: "amber", alerts: alertsAmber, market_status: "reservado" }),
+  ...Array.from({ length: 60 }, (_, k) => asset(10 + k, { address: `Carrer de Mallorca ${100 + k}`, external_ref: `P-${1000 + k}`, alert_level: k % 3 === 0 ? "red" : k % 3 === 1 ? "amber" : "green", alerts: k % 3 === 0 ? alertsRed : k % 3 === 1 ? alertsAmber : [] })),
+];
+
+const contact = (i: number, o: A): A => ({ id: U("cccccccc", i), agency_id: AG, full_name: "Laura Gómez", email: "laura.gomez@example.com", phone: "612 345 678", address: null, roles: ["comprador"], notes: null, source: "Idealista", legal_basis: "precontractual", marketing_consent: false, id_doc: null, created_at: ago(10 + i), updated_at: ago(i), ...o });
+const demoContacts = [contact(1, {}), contact(2, { full_name: "Marc Ribas", email: "marc.ribas@example.com", roles: ["propietario"] }), contact(3, { full_name: "Elena Torres", roles: ["inquilino"], phone: null })];
+const worstContacts = [
+  contact(1, { full_name: "Aleksandra Wiśniewska-Kowalczyk de los Santos Montgomery III", email: "bartholomew.fitzgerald@example.com", phone: "+44 7700 900123 ext. 4567", roles: ["comprador", "propietario", "inquilino"], notes: "Prefiere WhatsApp. Busca ático con terraza en Sant Gervasi, Sarrià o Pedralbes; presupuesto flexible si hay parking para dos coches." }),
+  contact(2, { full_name: "Jo", email: null, phone: null, roles: [], source: null }),
+  contact(3, { full_name: "王小明 (Wang Xiaoming)", email: "wang.xiaoming@example.com", roles: ["comprador"] }),
+  contact(4, { full_name: "🏠 Nguyễn Thị Hương", email: "huong.nguyen@example.vn", roles: ["inquilino"] }),
+  ...Array.from({ length: 40 }, (_, k) => contact(10 + k, { full_name: `Contacto ${k + 1} Pérez`, email: `contacto${k}@example.com` })),
+];
+
+const lead = (i: number, o: A): A => ({ id: U("bbbbbbbb", i), agency_id: AG, contact_id: U("cccccccc", 1), asset_id: U("aaaaaaaa", 1), kind: "comprador", status: "nuevo", budget: 400000, zone: "Gràcia", needs: "2 habitaciones, ascensor", source: "Idealista", lost_reason: null, assigned_to: "u1", created_at: ago(5 + i), updated_at: ago(i), stage_changed_at: ago(i), agency_contacts: { id: U("cccccccc", 1), full_name: "Laura Gómez", phone: "612 345 678", email: "laura.gomez@example.com", notes: null }, agency_assets: { id: U("aaaaaaaa", 1), address: "Carrer de Verdi 34", title: null, operation: "venta" }, ...o });
+const demoLeads = [lead(1, {}), lead(2, { status: "visita", agency_contacts: { id: U("cccccccc", 2), full_name: "Marc Ribas" } }), lead(3, { status: "oferta", kind: "inquilino", budget: 1400 })];
+const worstLeads = [
+  lead(1, { budget: 12500000, zone: "Sant Gervasi - Galvany, Sarrià - Sant Gervasi, Pedralbes, Les Tres Torres", needs: "Ático con terraza de más de 40 m², plaza de parking doble, trastero, orientación sur, edificio con conserje y piscina comunitaria", agency_contacts: { id: U("cccccccc", 1), full_name: "Aleksandra Wiśniewska-Kowalczyk de los Santos Montgomery III", email: "bartholomew.fitzgerald@example.com", phone: "+44 7700 900123" }, agency_assets: { id: U("aaaaaaaa", 1), address: longAddr, title: null } }),
+  lead(2, { budget: null, zone: null, needs: null, source: null, agency_contacts: { id: U("cccccccc", 2), full_name: "Jo" }, agency_assets: null, asset_id: null }),
+  lead(3, { status: "perdido", lost_reason: "No le encaja el precio después de la segunda visita y ha encontrado otro piso en el mismo barrio a través de otra agencia", agency_contacts: { id: U("cccccccc", 3), full_name: "王小明 (Wang Xiaoming)" } }),
+  ...Array.from({ length: 30 }, (_, k) => lead(10 + k, { status: ["nuevo", "contactado", "visita", "oferta", "ganado"][k % 5] })),
+];
+
+const act = (i: number, o: A): A => ({ id: U("dddddddd", i), agency_id: AG, kind: "nota", body: "Llamada con la propietaria: acepta bajar el precio a 410.000 €.", actor: "persona", created_by: "u1", due_at: null, done_at: null, section: null, created_at: ago(i), contact_id: U("cccccccc", 1), asset_id: U("aaaaaaaa", 1), lead_id: null, agency_contacts: { full_name: "Laura Gómez" }, agency_assets: { address: "Carrer de Verdi 34", title: null }, ...o });
+const demoActs = [act(1, {}), act(2, { kind: "tarea", body: "Pedir la cédula a la propiedad", due_at: ahead(1) }), act(3, { kind: "visita", body: "Visita con Marc Ribas", due_at: ahead(2) })];
+const worstActs = [
+  act(1, { body: "Llamada larguísima con la propietaria, que explica con detalle toda la historia de la herencia, la división entre los cinco hermanos, el usufructo de la madre y por qué no pueden firmar hasta que el notario de Granollers tenga la escritura de aceptación inscrita en el Registro número 15 de Barcelona. https://www.registradores.org/actualidad/portal-estadistico-registral/estadisticas-de-propiedad", agency_contacts: { full_name: "Aleksandra Wiśniewska-Kowalczyk de los Santos Montgomery III" }, agency_assets: { address: longAddr, title: null } }),
+  act(2, { kind: "tarea", body: "Llamar", due_at: ago(12), agency_contacts: null, agency_assets: null, contact_id: null, asset_id: null }),
+  act(3, { kind: "sistema", actor: "ia", body: "Informe listo: 3 alertas rojas, 2 ámbar.", agency_contacts: null }),
+  ...Array.from({ length: 25 }, (_, k) => act(10 + k, { kind: "tarea", body: `Tarea ${k + 1}: revisar documentación`, due_at: ahead(k % 4) })),
+];
+
+const notif = (i: number, o: A): A => ({ id: U("eeeeeeee", i), user_id: "u1", agency_id: AG, kind: "caducidad", level: "amber", title: "La ITE de Carrer de Verdi 34 vence en 30 días", body: "Pide la nueva inspección a la comunidad.", href: "/panel/inmuebles/as1", created_at: ago(i), read_at: null, ...o });
+const demoNotifs = [notif(1, {}), notif(2, { kind: "bloqueante", level: "red", title: "Falta el certificado energético en Carrer de Sants 210" })];
+const worstNotifs = [notif(1, { title: `Falta el certificado energético en ${longAddr} y no se puede publicar en los portales hasta que lo subas`, body: "El certificado energético es obligatorio para anunciar y vender el inmueble (RD 390/2021). Sin él, Fotocasa, pisos.com, yaencontre, Kyero y thinkspain rechazarán el anuncio." }), ...Array.from({ length: 120 }, (_, k) => notif(10 + k, { read_at: k > 5 ? ago(1) : null }))];
+
+const RUNS = [
+  { id: 'r0', agency_id: AG, agent_kind: 'interesados', agent_version: 3, lead_id: null, contact_id: null, asset_id: null, action: 'proponer_visita', decision: '3,4 × la renta: cumple tus criterios (mínimo 3 ×).', draft: 'Hola Marc,\n\nGracias por la documentación: está completa. Puedes elegir la hora de la visita aquí: https://urbalens-pied.vercel.app/visita/…\n\nUn saludo,\nFinques Gràcia', status: 'programada', scheduled_send_at: ahead(0.003), created_at: ago(0.001), decided_at: null, agency_contacts: { full_name: 'Marc Ribas' }, agency_assets: { address: 'Carrer de Sant Magí 24', title: null } },
+  { id: 'r1', agency_id: AG, agent_kind: 'interesados', agent_version: 2, lead_id: null, contact_id: null, asset_id: null, action: 'pedir_documentos', decision: 'Pedir DNI/NIE, 3 nóminas, contrato.', draft: 'Hola Laura,\n\nGracias por tu interés en el piso de Sant Magí 24. Para valorar la solicitud necesitamos de cada persona que vaya a firmar: DNI o NIE, las 3 últimas nóminas y el contrato de trabajo.\n\nEn cuanto los tengamos te proponemos una visita.\n\nUn saludo,\nFinques Gràcia', status: 'propuesta', created_at: ago(0.1), decided_at: null, agency_contacts: { full_name: 'Laura Gómez' }, agency_assets: { address: 'Carrer de Sant Magí 24', title: null } },
+  { id: 'r2', agency_id: AG, agent_kind: 'interesados', agent_version: 2, lead_id: null, contact_id: null, asset_id: null, action: 'revisar', decision: 'No sabemos por qué inmueble pregunta: revísalo antes de responder.', draft: null, status: 'propuesta', created_at: ago(0.2), decided_at: null, agency_contacts: { full_name: 'Tomeu Riera' }, agency_assets: null },
+  { id: 'r3', agency_id: AG, agent_kind: 'documentacion', agent_version: 1, lead_id: null, contact_id: 'c9', asset_id: null, action: 'recordar_propietario', decision: 'Falta: Certificado energético, Recibo del IBI. Recordatorio 2 de 3; el último, hace 3 días.', recipient: 'joan.puig@example.com', subject: 'Recordatorio: documentación de Carrer de Verdi 34', draft: 'Hola, Joan:\n\nTe recuerdo que para el expediente de Carrer de Verdi 34 nos falta:\n- Certificado energético\n- Recibo del IBI\n\nPuedes subirlos aquí, sin registrarte: https://urbalens-pied.vercel.app/subir/…\n\nGracias,\nFinques Gràcia', status: 'propuesta', created_at: ago(0.05), decided_at: null, agency_contacts: { full_name: 'Joan Puig' }, agency_assets: { address: 'Carrer de Verdi 34', title: null } },
+  { id: 'r4', agency_id: AG, agent_kind: 'seguimiento', agent_version: 1, lead_id: 'l1', contact_id: 'c1', asset_id: null, action: 'tras_visita', decision: 'Visitó Carrer de Sant Magí 24, Palma el viernes, 4 de diciembre.', recipient: 'laura@example.com', subject: 'Tu visita a Carrer de Sant Magí 24', draft: 'Hola, Laura:\n\n¿Qué te pareció el piso de Sant Magí? Si te encaja, el siguiente paso es enviarnos la documentación y te preparamos la reserva.\n\nUn saludo,\nFinques Gràcia', status: 'propuesta', created_at: ago(0.03), decided_at: null, agency_contacts: { full_name: 'Laura Gómez' }, agency_assets: { address: 'Carrer de Sant Magí 24, Palma', title: null } },
+];
+const base = { agency_connections: [{ id: 'cn1', agency_id: AG, provider: 'google', account_email: 'alquiler@example.com', status: 'activa', last_error: null, last_synced_at: ago(0.01), created_at: ago(3), scopes: ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/gmail.send'] }], agency_visit_links: [{ token: 'tokendeprueba1234567890ab', agency_id: AG, lead_id: 'l1', asset_id: 'as-v', expires_at: ahead(10), agencies: agency, agency_assets: { title: null, address: 'Carrer de Sant Magí 24, Palma' }, agency_leads: { contact_id: 'c1', agency_contacts: { full_name: 'Laura Gómez' } } }], agency_visit_bookings: [{ starts_at: ahead(2), asset_id: 'as-v', agency_id: AG, status: 'reservada', lead_id: 'otro' }, { id: 'bk1', starts_at: ahead(3), asset_id: 'as-v', agency_id: AG, status: 'reservada', lead_id: 'l1', activity_id: null }], agency_agent_runs: RUNS, agency_agents: [{ id: 'g2', agency_id: AG, kind: 'documentacion', enabled: true, instructions: 'Recuérdaselo cada 3 días, como mucho 3 veces.\nTono cordial y breve.\nFirma: Marta, de Finques Gràcia.', rules: { reminderDays: 3, maxReminders: 3, tone: 'Cordial y breve', signature: 'Marta, de Finques Gràcia' }, autonomy: { recordar_propietario: 'automatico' }, autonomous: false, undo_minutes: 5, send_from: '09:00', send_to: '21:00', version: 1, updated_at: ago(1), updated_by: 'u1' }, { id: 'g1', agency_id: AG, kind: 'interesados', enabled: true, instructions: 'Responde en el idioma del interesado.\nPide DNI o NIE, 3 nóminas y contrato.\nCumple si los ingresos suman 3 veces la renta.\nNo aceptamos mascotas en Sant Magí 24.\nNo hay visitas los fines de semana.', rules: { language: 'del_interesado', documents: ['DNI/NIE', '3 nóminas', 'contrato'], incomeMultiple: 3, visitDays: ['lunes','martes','miercoles','jueves','viernes'], exceptions: [{ property: 'Sant Magí 24', rule: 'Sin mascotas' }] }, autonomy: { pedir_documentos: 'automatico' }, autonomous: true, undo_minutes: 5, send_from: '09:00', send_to: '21:00', version: 2, updated_at: ago(1), updated_by: 'u1' }], agencies: [agency], agency_members: [{ user_id: "u1", role: "owner", created_at: ago(90), agency_id: AG, agencies: agency }], profiles: [{ id: "u1", account_type: "agencia" }], platform_roles: [], agency_files: [], agency_documents: [], agency_shares: [], agency_portals: [], agency_lead_stages: [], agency_chats: [], agency_contracts: [], agency_powers: [], agency_procedures: [], agency_upload_links: [], agency_api_keys: [], agency_invites: [], notification_prefs: [], reports: [REPORT], report_chats: [] };
+
+const SETS: Record<string, Record<string, unknown[]>> = {
+  demo: { ...base, agency_assets: demoAssets, agency_contacts: demoContacts, agency_leads: demoLeads, agency_activities: demoActs, agency_notifications: demoNotifs, agency_asset_contacts: [{ asset_id: U("aaaaaaaa", 1), contact_id: U("cccccccc", 2), role: "propietario", agency_contacts: demoContacts[1], agency_assets: demoAssets[0] }] },
+  worst: { ...base, agencies: [agencyWorst], agency_members: [{ user_id: "u1", role: "owner", created_at: ago(90), agency_id: AG, agencies: agencyWorst }], agency_assets: worstAssets, agency_contacts: worstContacts, agency_leads: worstLeads, agency_activities: worstActs, agency_notifications: worstNotifs, agency_asset_contacts: [{ asset_id: U("aaaaaaaa", 1), contact_id: U("cccccccc", 1), role: "propietario", agency_contacts: worstContacts[0], agency_assets: worstAssets[0] }] },
+  empty: { ...base, agency_assets: [], agency_contacts: [], agency_leads: [], agency_activities: [], agency_notifications: [], agency_asset_contacts: [] },
+  one: { ...base, agency_assets: [demoAssets[0]], agency_contacts: [demoContacts[0]], agency_leads: [demoLeads[0]], agency_activities: [demoActs[1]], agency_notifications: [demoNotifs[0]], agency_asset_contacts: [] },
+};
+
+export const dataset = (name: string) => SETS[name] ?? SETS.demo;
