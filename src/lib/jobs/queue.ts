@@ -13,6 +13,11 @@ const handlers = new Map<string, Handler>();
 
 export function registerJob(kind: string, fn: Handler) { handlers.set(kind, fn); }
 
+const int = (v: string | undefined, def: number) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : def; };
+/** Trabajos simultáneos que admite el sistema (según los workers activos) y por agencia, para no saturar BD ni APIs. */
+export const workers = () => int(process.env.AGENT_WORKERS, 10);
+export const perAgency = () => int(process.env.AGENT_WORKERS_PER_AGENCY, 3);
+
 /** Encola un trabajo. Si ya existe otro con la misma dedupe_key, no se duplica. */
 export async function enqueue(kind: string, payload: Record<string, unknown>, o: { agencyId?: string | null; dedupeKey?: string; runAt?: Date; maxAttempts?: number } = {}) {
   const row = { kind, payload, agency_id: o.agencyId ?? null, dedupe_key: o.dedupeKey ?? null, run_at: (o.runAt ?? new Date()).toISOString(), max_attempts: o.maxAttempts ?? 5 };
@@ -26,7 +31,8 @@ export async function runDue(o: { limit?: number; budgetMs?: number } = {}) {
   const until = Date.now() + (o.budgetMs ?? 50_000);
   let done = 0, failed = 0;
   while (Date.now() < until) {
-    const { data, error } = await db.rpc("claim_agent_jobs", { p_limit: o.limit ?? 10 });
+    // Capacidad: como mucho AGENT_WORKERS trabajos a la vez en total y AGENT_WORKERS_PER_AGENCY por agencia.
+    const { data, error } = await db.rpc("claim_agent_jobs", { p_limit: o.limit ?? 10, p_max_running: workers(), p_per_agency: perAgency() });
     if (error) throw new Error(error.message);
     const jobs = (data ?? []) as Job[];
     if (!jobs.length) break;

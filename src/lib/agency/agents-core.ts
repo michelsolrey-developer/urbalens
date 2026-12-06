@@ -211,3 +211,37 @@ Devuelve solo JSON: [{"title":…,"evidence":…,"instruction":…}]
 - instruction: la frase exacta que se añadiría a las instrucciones.
 - Solo criterios de solvencia, documentación, tono, rapidez o disponibilidad. Nunca origen, nacionalidad, sexo, edad, religión, discapacidad u otros rasgos protegidos.
 - Si los datos no justifican ninguna mejora, devuelve [].`;
+
+/* ------------------------------ Modo autónomo ------------------------------ */
+
+/** Con el modo autónomo, todas las acciones son automáticas (salvo «revisar», que siempre va a una persona). */
+export function effectiveAutonomy(a: { autonomous?: boolean; autonomy: Record<string, Autonomy> }, action: string): Autonomy {
+  if (action === "revisar") return "aprobacion";
+  return a.autonomous ? "automatico" : a.autonomy[action] ?? "aprobacion";
+}
+
+/** El interesado pide no ser contactado o está molesto: nunca se le responde en automático. */
+const OPT_OUT = /\b(no (me )?(escrib|contact|llam)\w*|dejad de|deja de (escribir|llamar)|darme de baja|baja de (la )?lista|unsubscribe|stop (emailing|contacting)|spam|denunci\w*|acoso)\b/i;
+export const wantsNoContact = (text: string | null | undefined) => !!text && OPT_OUT.test(text);
+
+/**
+ * Cuándo sale un envío automático: tras el plazo para deshacer y dentro del horario de envío (hora de Madrid).
+ * `madridMinutes(d)` devuelve los minutos desde las 00:00 en Madrid del instante d (se inyecta para poder probarlo).
+ */
+export function nextSendTime(now: Date, o: { undoMinutes: number; from: string; to: string }, madridMinutes: (d: Date) => number): Date {
+  const m = (t: string) => { const [h, mi] = t.slice(0, 5).split(":").map(Number); return h * 60 + mi; };
+  const from = m(o.from), to = m(o.to);
+  let at = new Date(now.getTime() + o.undoMinutes * 60_000);
+  const cur = madridMinutes(at);
+  if (cur < from) at = new Date(at.getTime() + (from - cur) * 60_000);
+  else if (cur >= to) at = new Date(at.getTime() + (24 * 60 - cur + from) * 60_000);
+  return at;
+}
+
+/** Límite de envío diario de Google por cuenta (Gmail personal 500, Workspace 2.000), con margen del 10 %. */
+export function gmailDailyLimit(email: string) {
+  return Math.floor((/@(gmail|googlemail)\.com$/i.test(email) ? 500 : 2000) * 0.9);
+}
+
+/** Tras cuántos errores seguidos de Google se paran los agentes solos. */
+export const MAX_SEND_FAILURES = 3;

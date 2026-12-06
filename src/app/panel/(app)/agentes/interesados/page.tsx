@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "@/i18n/Link";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { canManage, requireMembership } from "@/lib/agency/service";
-import { getAgent, listRuns, listSuggestions, listVersions, type Run } from "@/lib/agency/agents";
+import { agentState, getAgent, listRuns, listSuggestions, listVersions, type Run } from "@/lib/agency/agents";
 import { ACTIONS, type Autonomy, type Rules } from "@/lib/agency/agents-core";
 import { canSend, listConnections } from "@/lib/agency/connections";
-import { ImproveButton, InstructionsForm, RunCard, TrialButton, VisitSettingsForm } from "@/components/panel/AgentForms";
+import { ImproveButton, InstructionsForm, RunCard, SendSettingsForm, TrialButton, VisitSettingsForm } from "@/components/panel/AgentForms";
 import { getVisitSettings } from "@/lib/agency/visits";
-import { decideSuggestionAction, restoreVersionAction, setAutonomyAction, toggleAgentAction } from "@/app/panel/agent-actions";
+import { cancelScheduledAction, decideSuggestionAction, restoreVersionAction, setAutonomousAction, setAutonomyAction, toggleAgentAction } from "@/app/panel/agent-actions";
 import { getLang } from "@/i18n/server";
 import { locale, makeT, type T } from "@/i18n/core";
 
@@ -47,7 +47,7 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
   const lang = await getLang();
   const t = makeT(lang);
   const v = (await searchParams).v ?? "config";
-  const [agent, pending, trialRuns, done, versions, conns, suggestions, visit] = await Promise.all([
+  const [agent, pending, trialRuns, done, versions, conns, suggestions, visit, state, scheduled] = await Promise.all([
     getAgent(m.agency.id, "interesados"),
     listRuns(m.agency.id, ["propuesta"]),
     v === "ensayo" ? listRuns(m.agency.id, ["ensayo"], 10) : Promise.resolve([]),
@@ -56,11 +56,13 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
     listConnections(m.agency.id),
     listSuggestions(m.agency.id),
     getVisitSettings(m.agency.id),
+    agentState(m.agency.id),
+    listRuns(m.agency.id, ["programada"], 50),
   ]);
   const admin = canManage(m);
   const inbox = conns.find((c) => c.status === "activa");
   const send = conns.some(canSend);
-  const TABS: [string, string][] = [["config", t("Configurar", "Configure")], ["propuestas", t(`Por aprobar${pending.length ? ` (${pending.length})` : ""}`, `To approve${pending.length ? ` (${pending.length})` : ""}`)], ["ensayo", t("Ensayo", "Trial")], ["mejoras", t(`Mejoras${suggestions.filter((x) => x.status === "pendiente").length ? ` (${suggestions.filter((x) => x.status === "pendiente").length})` : ""}`, `Improvements${suggestions.filter((x) => x.status === "pendiente").length ? ` (${suggestions.filter((x) => x.status === "pendiente").length})` : ""}`)], ["historial", t("Historial", "History")]];
+  const TABS: [string, string][] = [["config", t("Configurar", "Configure")], ...(scheduled.length ? [["programados", t(`Programados (${scheduled.length})`, `Scheduled (${scheduled.length})`)] as [string, string]] : []), ["propuestas", t(`Por aprobar${pending.length ? ` (${pending.length})` : ""}`, `To approve${pending.length ? ` (${pending.length})` : ""}`)], ["ensayo", t("Ensayo", "Trial")], ["mejoras", t(`Mejoras${suggestions.filter((x) => x.status === "pendiente").length ? ` (${suggestions.filter((x) => x.status === "pendiente").length})` : ""}`, `Improvements${suggestions.filter((x) => x.status === "pendiente").length ? ` (${suggestions.filter((x) => x.status === "pendiente").length})` : ""}`)], ["historial", t("Historial", "History")]];
   const W: Record<Autonomy, string> = { borrador: t("Solo borrador", "Draft only"), aprobacion: t("Con tu aprobación", "With your approval"), automatico: t("Automático", "Automatic") };
   return (
     <PanelShell m={m} current="/panel/agentes" title={t("Cualificación de interesados", "Lead qualification")} sub={t("Lee a los interesados, prepara la respuesta, pide los documentos y los ordena según tus criterios.", "Reads enquiries, drafts the reply, asks for documents and ranks them by your criteria.")}
@@ -68,6 +70,17 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
       <div className="ag">
         <p className="ag-status"><span className={`ag-state${agent.enabled ? " on" : ""}`}><i />{agent.enabled ? t("Activo: prepara una propuesta por cada interesado nuevo", "Active: drafts a proposal for each new enquirer") : t("Sin activar", "Not active")}</span>
           <span className="muted t-13">{inbox ? t(`Lee ${inbox.account_email}`, `Reads ${inbox.account_email}`) : <>{t("Sin correo conectado.", "No email connected.")} <Link href="/panel/ajustes/correo">{t("Conectar", "Connect")}</Link></>}</span></p>
+        <section className={`ag-auto-card${agent.autonomous ? " on" : ""}`}>
+          <div className="ag-auto-top">
+            <div>
+              <h2>{t("Modo autónomo", "Autonomous mode")}{agent.autonomous && <span className="chip ok" style={{ marginLeft: 10 }}><i />{state.paused ? t("Parado", "Stopped") : t("Activo", "On")}</span>}</h2>
+              <p>{t("El agente responde, pide documentos, valora la solvencia, propone visita con el enlace de reserva y dice «no encaja» sin esperar a nadie. Lo que no tiene claro, o quien pide no ser contactado, sigue yendo a una persona. Puedes pararlo en cualquier momento con «Parar agentes», arriba.", "The agent replies, asks for documents, checks solvency, proposes a viewing with the booking link and says «not a fit» without waiting. Anything unclear, or anyone asking not to be contacted, still goes to a person. Stop it any time with «Stop agents» at the top.")}</p>
+            </div>
+            {admin && <form action={setAutonomousAction}><input type="hidden" name="on" value={agent.autonomous ? "0" : "1"} /><button className={`btn ${agent.autonomous ? "ghost" : "acc"}`} type="submit" disabled={!send && !agent.autonomous} title={!send ? t("Conecta el correo con permiso para enviar", "Connect email with permission to send") : undefined}>{agent.autonomous ? t("Desactivar el modo autónomo", "Turn off autonomous mode") : t("Activar el modo autónomo", "Turn on autonomous mode")}</button></form>}
+          </div>
+          <SendSettingsForm undo={agent.undo_minutes} from={agent.send_from} to={agent.send_to} canEdit={admin} />
+          {!send && <p className="muted t-13" style={{ margin: 0 }}>{t("Para activarlo, conecta el correo de la agencia con permiso para enviar.", "To turn it on, connect the agency email with permission to send.")} <Link href="/panel/ajustes/correo">{t("Correo de la agencia", "Agency email")}</Link></p>}
+        </section>
         <nav className="ag-tabs" aria-label={t("Secciones del agente", "Agent sections")}>{TABS.map(([k, l]) => <Link key={k} href={`/panel/agentes/interesados?v=${k}`} className={k === v ? "on" : undefined} aria-current={k === v ? "page" : undefined}>{l}</Link>)}</nav>
 
         {v === "config" && (
@@ -81,6 +94,7 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
               <section className="ag-box">
                 <h2>{t("Qué hace solo y qué te pregunta", "What it does alone and what it asks")}</h2>
                 <p className="ag-help">{send ? t("«Automático» envía la respuesta desde tu correo en cuanto llega el interesado. «Con tu aprobación» la deja en «Por aprobar».", "«Automatic» sends the reply from your email as soon as the enquiry arrives. «With your approval» leaves it in «To approve».") : <>{t("Para que el agente envíe desde tu correo, vuelve a conectarlo con permiso para enviar. Mientras tanto, «automático» deja el mensaje listo para copiar.", "For the agent to send from your email, reconnect it with permission to send. Until then, «automatic» leaves the message ready to copy.")} <Link href="/panel/ajustes/correo">{t("Correo de la agencia", "Agency email")}</Link></>}</p>
+                {agent.autonomous && <p className="ok-msg" style={{ marginTop: 0 }}>{t("Con el modo autónomo activado, todas estas acciones son automáticas.", "With autonomous mode on, all these actions are automatic.")}</p>}
                 <table className="ag-auto"><tbody>{ACTIONS.map((a) => (
                   <tr key={a.key}><td>{t(...a.label)}</td><td style={{ textAlign: "right" }}>
                     <form action={setAutonomyAction} className="ag-seg" role="group" aria-label={t(...a.label)}>
@@ -114,6 +128,17 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
               {admin && <div className="ag-actions"><Link className="btn acc" href="/panel/agentes/interesados?v=ensayo">{t("Probar antes de activar", "Test before activating")}</Link></div>}
             </div>
           </div>
+        )}
+
+        {v === "programados" && (
+          <ul className="ag-runs">{scheduled.map((r) => (
+            <li key={r.id} className="ag-run">
+              <div className="ag-run-h"><b>{r.agency_contacts?.full_name ?? t("Interesado", "Enquirer")}</b><span className="muted t-13">{r.agency_assets?.title || r.agency_assets?.address}</span><span className="chip"><i />{t("Sale", "Sends")} {r.scheduled_send_at ? new Date(r.scheduled_send_at).toLocaleString(locale(lang), { dateStyle: "short", timeStyle: "short" }) : ""}</span></div>
+              <p className="ag-run-why">{r.decision}</p>
+              {r.draft && <details><summary>{t("Ver el mensaje", "See the message")}</summary><p className="ag-draft-ro">{r.draft}</p></details>}
+              <form action={cancelScheduledAction} className="ag-run-actions"><input type="hidden" name="id" value={r.id} /><button className="btn ghost sm" type="submit">{t("Cancelar envío", "Cancel send")}</button></form>
+            </li>
+          ))}</ul>
         )}
 
         {v === "propuestas" && (pending.length ? <Runs runs={pending} t={t} lang={lang} send={send} /> : <p className="ag-note">{agent.enabled ? t("Nada pendiente. Cuando llegue un interesado nuevo, aquí tendrás su respuesta preparada.", "Nothing pending. When a new enquirer arrives, their reply will be ready here.") : t("Activa el agente para que prepare una propuesta por cada interesado nuevo.", "Activate the agent so it drafts a proposal for each new enquirer.")}</p>)}

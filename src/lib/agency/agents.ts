@@ -6,20 +6,21 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { askClaude } from "@/lib/ai/claude";
 import { enqueue, registerJob } from "@/lib/jobs/queue";
-import { ACTIONS, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, SUGGEST_SYSTEM, SuggestionSchema, UNDERSTAND_SYSTEM, summarizeOutcomes, type OutcomeLead, type OutcomeRun, decideWithDocs, defaultAutonomy, incomesFrom, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type LeadDoc, type Rules } from "./agents-core";
+import { ACTIONS, MAX_SEND_FAILURES, effectiveAutonomy, nextSendTime, wantsNoContact, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, SUGGEST_SYSTEM, SuggestionSchema, UNDERSTAND_SYSTEM, summarizeOutcomes, type OutcomeLead, type OutcomeRun, decideWithDocs, defaultAutonomy, incomesFrom, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type LeadDoc, type Rules } from "./agents-core";
 import { canManage, type Membership } from "./service";
 import { visitLink } from "./visits";
+import { madridParts } from "@/lib/time";
 
-export type Agent = { id: string | null; kind: AgentKind; enabled: boolean; instructions: string; rules: Rules; autonomy: Record<string, Autonomy>; version: number; updated_at: string | null; updated_by: string | null };
-export type Run = { id: string; agent_kind: string; agent_version: number; lead_id: string | null; contact_id: string | null; asset_id: string | null; action: string; decision: string; draft: string | null; status: string; created_at: string; decided_at: string | null; agency_contacts?: { full_name: string } | null; agency_assets?: { address: string | null; title: string | null } | null };
+export type Agent = { id: string | null; kind: AgentKind; enabled: boolean; instructions: string; rules: Rules; autonomy: Record<string, Autonomy>; version: number; updated_at: string | null; updated_by: string | null; autonomous: boolean; undo_minutes: number; send_from: string; send_to: string };
+export type Run = { id: string; agent_kind: string; agent_version: number; lead_id: string | null; contact_id: string | null; asset_id: string | null; action: string; decision: string; draft: string | null; status: string; created_at: string; decided_at: string | null; scheduled_send_at: string | null; agency_contacts?: { full_name: string } | null; agency_assets?: { address: string | null; title: string | null } | null };
 
 const db = () => createAdminClient();
-const COLS = "id, kind, enabled, instructions, rules, autonomy, version, updated_at, updated_by";
+const COLS = "id, kind, enabled, instructions, rules, autonomy, version, updated_at, updated_by, autonomous, undo_minutes, send_from, send_to";
 
 export async function getAgent(agencyId: string, kind: AgentKind): Promise<Agent> {
   const { data } = await db().from("agency_agents").select(COLS).eq("agency_id", agencyId).eq("kind", kind).maybeSingle();
-  if (data) return { ...(data as Agent), rules: RulesSchema.safeParse(data.rules).data ?? {}, autonomy: { ...defaultAutonomy(), ...(data.autonomy as Record<string, Autonomy>) } };
-  return { id: null, kind, enabled: false, instructions: DEFAULT_INSTRUCTIONS[kind] ?? "", rules: {}, autonomy: defaultAutonomy(), version: 0, updated_at: null, updated_by: null };
+  if (data) return { ...(data as Agent), send_from: String(data.send_from).slice(0, 5), send_to: String(data.send_to).slice(0, 5), rules: RulesSchema.safeParse(data.rules).data ?? {}, autonomy: { ...defaultAutonomy(), ...(data.autonomy as Record<string, Autonomy>) } };
+  return { id: null, kind, enabled: false, instructions: DEFAULT_INSTRUCTIONS[kind] ?? "", rules: {}, autonomy: defaultAutonomy(), version: 0, updated_at: null, updated_by: null, autonomous: false, undo_minutes: 5, send_from: "09:00", send_to: "21:00" };
 }
 
 export async function listAgents(agencyId: string) {
@@ -122,19 +123,17 @@ export async function runForLead(agencyId: string, leadId: string, o: { trial?: 
   if (!o.trial && !agent.enabled) return null;
   const [ctx, docs] = await Promise.all([leadContext(agencyId, leadId), leadDocs(leadId)]);
   if (!ctx) return null;
-  const d = decideWithDocs({ ...ctx, incomes: incomesFrom(docs) }, agent.rules, docs);
+  const d0 = decideWithDocs({ ...ctx, incomes: incomesFrom(docs) }, agent.rules, docs);
+  const d = wantsNoContact(ctx.message) ? { action: "revisar" as const, reason: "Pide no ser contactado o está molesto: respóndele tú, si procede." } : d0;
   const bookingUrl = d.action === "proponer_visita" && ctx.assetId && !o.trial ? await visitLink(agencyId, leadId, ctx.assetId).catch(() => null) : null;
   const draft = await draftFor(agent, ctx, d.action, d.reason, bookingUrl).catch(() => null);
   // Una propuesta abierta por oportunidad: la nueva sustituye a la anterior que nadie había decidido.
-  if (!o.trial) await db().from("agency_agent_runs").delete().eq("lead_id", leadId).eq("status", "propuesta");
+  if (!o.trial) await db().from("agency_agent_runs").delete().eq("lead_id", leadId).in("status", ["propuesta", "programada"]);
   const row = { agency_id: agencyId, agent_kind: "interesados", agent_version: agent.version, lead_id: leadId, contact_id: ctx.contactId, asset_id: ctx.assetId, inbox_message_id: o.inboxId ?? null, action: d.action, decision: d.reason, draft, draft_original: draft, status: o.trial ? "ensayo" : "propuesta" };
   const { data, error } = await db().from("agency_agent_runs").insert(row).select("id").single();
   if (error) throw new Error(error.message);
-  // «Automático»: si la conexión puede enviar, se envía ya; si no, queda por aprobar.
-  if (!o.trial && draft && d.action !== "revisar" && agent.autonomy[d.action] === "automatico") {
-    const { sendReply } = await import("./connections");
-    await sendReply(agencyId, data.id, draft, null).catch((e) => console.error("envío automático", e));
-  }
+  // «Automático» (o modo autónomo): se programa tras el plazo para deshacer y dentro del horario, salvo si está parado.
+  if (!o.trial && draft && effectiveAutonomy(agent, d.action) === "automatico" && !(await agentState(agencyId)).paused) await schedule(agencyId, data.id, agent);
   return data.id as string;
 }
 
@@ -148,7 +147,7 @@ export async function trial(m: Membership) {
 }
 
 export async function listRuns(agencyId: string, statuses: string[], limit = 30): Promise<Run[]> {
-  const { data } = await db().from("agency_agent_runs").select("id, agent_kind, agent_version, lead_id, contact_id, asset_id, action, decision, draft, status, created_at, decided_at, agency_contacts(full_name), agency_assets(address, title)").eq("agency_id", agencyId).in("status", statuses).order("created_at", { ascending: false }).limit(limit);
+  const { data } = await db().from("agency_agent_runs").select("id, agent_kind, agent_version, lead_id, contact_id, asset_id, action, decision, draft, status, created_at, decided_at, scheduled_send_at, agency_contacts(full_name), agency_assets(address, title)").eq("agency_id", agencyId).in("status", statuses).order("created_at", { ascending: false }).limit(limit);
   return (data ?? []).map((r) => ({ ...r, agency_contacts: Array.isArray(r.agency_contacts) ? r.agency_contacts[0] : r.agency_contacts, agency_assets: Array.isArray(r.agency_assets) ? r.agency_assets[0] : r.agency_assets })) as Run[];
 }
 
@@ -157,6 +156,7 @@ export async function decideRun(m: Membership, runId: string, status: "enviada" 
   if (status === "enviar") {
     const { sendReply } = await import("./connections");
     const ok = await sendReply(m.agency.id, runId, (draft ?? "").trim(), m.userId);
+    if (ok === "limite") throw new Error("Esta cuenta ha llegado al límite diario de envíos de Google. Se podrá enviar mañana.");
     if (!ok) throw new Error("No se ha podido enviar desde Urbalens: vuelve a conectar el correo con permiso para enviar, o copia el texto y márcalo como enviado.");
     return;
   }
@@ -227,6 +227,75 @@ export async function weeklyImprovements() {
   }
   return made;
 }
+
+/* ------------------------------ Modo autónomo y parada ------------------------------ */
+
+export type AgentState = { paused: boolean; paused_reason: string | null; paused_at: string | null; paused_by: string | null };
+export async function agentState(agencyId: string): Promise<AgentState> {
+  const { data } = await db().from("agency_agent_state").select("paused, paused_reason, paused_at, paused_by").eq("agency_id", agencyId).maybeSingle();
+  return (data as AgentState | null) ?? { paused: false, paused_reason: null, paused_at: null, paused_by: null };
+}
+
+const madridMinutes = (d: Date) => { const p = madridParts(d); return p.h * 60 + p.mi; };
+
+async function schedule(agencyId: string, runId: string, agent: Pick<Agent, "undo_minutes" | "send_from" | "send_to">) {
+  const at = nextSendTime(new Date(), { undoMinutes: agent.undo_minutes, from: agent.send_from, to: agent.send_to }, madridMinutes);
+  await db().from("agency_agent_runs").update({ status: "programada", scheduled_send_at: at.toISOString() }).eq("id", runId);
+  await enqueue("agent.send", { runId }, { agencyId, runAt: at, dedupeKey: `send:${runId}:${at.getTime()}`, maxAttempts: 3 });
+}
+
+/** Parar todos los agentes de la agencia: nada más sale y lo programado vuelve a «Por aprobar». */
+export async function pauseAgents(agencyId: string, by: string | null, reason: string) {
+  await db().from("agency_agent_state").upsert({ agency_id: agencyId, paused: true, paused_reason: reason, paused_at: new Date().toISOString(), paused_by: by });
+  await db().from("agency_agent_runs").update({ status: "propuesta", scheduled_send_at: null }).eq("agency_id", agencyId).eq("status", "programada");
+}
+
+export async function resumeAgents(m: Membership) {
+  await db().from("agency_agent_state").upsert({ agency_id: m.agency.id, paused: false, paused_reason: null, resumed_at: new Date().toISOString(), resumed_by: m.userId });
+}
+
+export async function setAutonomous(m: Membership, on: boolean) {
+  const cur = await getAgent(m.agency.id, "interesados");
+  if (!canManage(m)) throw new Error("Solo el propietario o un administrador puede activar el modo autónomo.");
+  await saveVersion(m, "interesados", { instructions: cur.instructions, rules: cur.id ? cur.rules : await understand(cur.instructions), autonomy: cur.autonomy, enabled: on ? true : cur.enabled }, on ? "Modo autónomo activado" : "Modo autónomo desactivado");
+  await db().from("agency_agents").update({ autonomous: on }).eq("agency_id", m.agency.id).eq("kind", "interesados");
+}
+
+export async function setSendSettings(m: Membership, s: { undo_minutes: number; send_from: string; send_to: string }) {
+  if (!canManage(m)) throw new Error("Solo el propietario o un administrador puede cambiar el horario de envío.");
+  if (!(s.send_from < s.send_to)) throw new Error("La hora de fin debe ser posterior a la de inicio.");
+  const cur = await getAgent(m.agency.id, "interesados");
+  if (!cur.id) await setEnabled(m, "interesados", cur.enabled);
+  await db().from("agency_agents").update({ undo_minutes: Math.min(60, Math.max(0, Math.round(s.undo_minutes))), send_from: s.send_from, send_to: s.send_to }).eq("agency_id", m.agency.id).eq("kind", "interesados");
+}
+
+/** Cancelar un envío programado: vuelve a «Por aprobar» para revisarlo o descartarlo. */
+export async function cancelScheduled(m: Membership, runId: string) {
+  await db().from("agency_agent_runs").update({ status: "propuesta", scheduled_send_at: null }).eq("id", runId).eq("agency_id", m.agency.id).eq("status", "programada");
+}
+
+/** Trabajo de envío: comprueba que sigue programado, que no se ha parado y que está en horario; si Google falla seguido, para. */
+async function sendScheduled(agencyId: string, runId: string) {
+  const { data: run } = await db().from("agency_agent_runs").select("status, draft, scheduled_send_at").eq("id", runId).maybeSingle();
+  if (!run || run.status !== "programada" || !run.draft) return;
+  if ((await agentState(agencyId)).paused) { await db().from("agency_agent_runs").update({ status: "propuesta", scheduled_send_at: null }).eq("id", runId); return; }
+  const agent = await getAgent(agencyId, "interesados");
+  const now = new Date(), min = madridMinutes(now);
+  const m = (t: string) => { const [h, mi] = t.split(":").map(Number); return h * 60 + mi; };
+  if (min < m(agent.send_from) || min >= m(agent.send_to)) { await schedule(agencyId, runId, { ...agent, undo_minutes: 0 }); return; }
+  const { sendReply } = await import("./connections");
+  try {
+    const r = await sendReply(agencyId, runId, run.draft, null);
+    if (r === "limite") { const at = nextSendTime(new Date(now.getTime() + 24 * 3_600_000 - min * 60_000), { undoMinutes: 0, from: agent.send_from, to: agent.send_to }, madridMinutes); await db().from("agency_agent_runs").update({ scheduled_send_at: at.toISOString() }).eq("id", runId); await enqueue("agent.send", { runId }, { agencyId, runAt: at, dedupeKey: `send:${runId}:${at.getTime()}`, maxAttempts: 3 }); return; }
+    if (!r) await db().from("agency_agent_runs").update({ status: "propuesta", scheduled_send_at: null }).eq("id", runId);
+  } catch (e) {
+    const { count } = await db().from("agent_jobs").select("id", { count: "exact", head: true }).eq("agency_id", agencyId).eq("kind", "agent.send").not("last_error", "is", null).gte("created_at", new Date(Date.now() - 3_600_000).toISOString());
+    if ((count ?? 0) + 1 >= MAX_SEND_FAILURES) await pauseAgents(agencyId, null, `Parados automáticamente: Google ha rechazado ${MAX_SEND_FAILURES} envíos seguidos (${e instanceof Error ? e.message.slice(0, 120) : "error"}). Revisa la conexión del correo y reanuda.`);
+    throw e;
+  }
+}
+
+registerJob("agent.send", async (j) => { if (j.agency_id) await sendScheduled(j.agency_id, String(j.payload.runId)); });
 
 /** Se llama al crear una oportunidad desde el correo: si el agente está activo, prepara su propuesta. */
 export async function queueLeadForAgent(agencyId: string, leadId: string, inboxId: string | null = null, messageId?: string) {

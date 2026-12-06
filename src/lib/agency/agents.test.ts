@@ -88,3 +88,28 @@ describe("mejoras propuestas", () => {
     expect(SuggestionSchema.safeParse([{ title: "x", evidence: "y", instruction: "z" }]).success).toBe(false);
   });
 });
+
+import { effectiveAutonomy, gmailDailyLimit, nextSendTime, wantsNoContact } from "./agents-core";
+describe("modo autónomo", () => {
+  const mm = (d: Date) => (d.getUTCHours() * 60 + d.getUTCMinutes()); // reloj de prueba: UTC como «Madrid»
+  it("todo automático salvo revisar; sin modo autónomo, lo configurado", () => {
+    expect(effectiveAutonomy({ autonomous: true, autonomy: { no_encaja: "aprobacion" } }, "no_encaja")).toBe("automatico");
+    expect(effectiveAutonomy({ autonomous: true, autonomy: {} }, "revisar")).toBe("aprobacion");
+    expect(effectiveAutonomy({ autonomous: false, autonomy: { no_encaja: "borrador" } }, "no_encaja")).toBe("borrador");
+  });
+  it("respeta el plazo para deshacer y el horario de envío", () => {
+    const o = { undoMinutes: 5, from: "09:00", to: "21:00" };
+    expect(nextSendTime(new Date("2026-12-07T10:00:00Z"), o, mm).toISOString()).toBe("2026-12-07T10:05:00.000Z");
+    expect(nextSendTime(new Date("2026-12-07T07:00:00Z"), o, mm).toISOString()).toBe("2026-12-07T09:00:00.000Z");
+    expect(nextSendTime(new Date("2026-12-07T20:58:00Z"), o, mm).toISOString()).toBe("2026-12-08T09:00:00.000Z");
+  });
+  it("no responde en automático a quien pide no ser contactado", () => {
+    expect(wantsNoContact("Por favor, no me escribáis más")).toBe(true);
+    expect(wantsNoContact("Quiero darme de baja")).toBe(true);
+    expect(wantsNoContact("Somos dos y podríamos entrar en marzo")).toBe(false);
+  });
+  it("límite de Google con margen", () => {
+    expect(gmailDailyLimit("finques@gmail.com")).toBe(450);
+    expect(gmailDailyLimit("alquiler@finquesgracia.es")).toBe(1800);
+  });
+});

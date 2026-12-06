@@ -17,7 +17,7 @@ import { enqueue, registerJob } from "@/lib/jobs/queue";
 import { addActivity, leadFromApi } from "./crm";
 import { AGENCY_COLS, type Agency, type Membership } from "./service";
 import { askClaude, askClaudeWith } from "@/lib/ai/claude";
-import { DOC_EXTRACT_SYSTEM, DocExtractSchema } from "./agents-core";
+import { DOC_EXTRACT_SYSTEM, DocExtractSchema, gmailDailyLimit } from "./agents-core";
 import { queueLeadForAgent } from "./agents";
 import { z } from "zod";
 
@@ -177,7 +177,7 @@ async function processDocuments(connectionId: string, messageId: string, leadId:
  * Envía por Gmail la respuesta de una propuesta del agente: en el mismo hilo si el interesado escribió
  * directamente; si vino de un portal, un correo nuevo a su email. Devuelve false si no se puede enviar.
  */
-export async function sendReply(agencyId: string, runId: string, text: string, userId: string | null): Promise<boolean> {
+export async function sendReply(agencyId: string, runId: string, text: string, userId: string | null): Promise<boolean | "limite"> {
   const { data: run } = await db().from("agency_agent_runs").select("id, lead_id, contact_id, asset_id, inbox_message_id, agency_contacts(email), agency_inbox_messages(connection_id, thread_id, rfc_message_id, subject, from_email)").eq("id", runId).eq("agency_id", agencyId).maybeSingle();
   if (!run) return false;
   const contact = (Array.isArray(run.agency_contacts) ? run.agency_contacts[0] : run.agency_contacts) as { email: string | null } | null;
@@ -186,13 +186,16 @@ export async function sendReply(agencyId: string, runId: string, text: string, u
   const { data: conns } = await db().from("agency_connections").select(`${PUBLIC_COLS}, agency_id, secret_enc, sync_cursor`).eq("agency_id", agencyId).eq("provider", "google").eq("status", "activa");
   const c = ((conns ?? []) as Conn[]).filter(canSend).sort((x, y) => (x.id === msg?.connection_id ? -1 : y.id === msg?.connection_id ? 1 : 0))[0];
   if (!c) return false;
+  // Límite diario de envío de Google para esa cuenta (con margen): si se alcanza, se deja para mañana.
+  const { count: today } = await db().from("agency_agent_runs").select("id", { count: "exact", head: true }).eq("sent_connection_id", c.id).eq("sent_via", "gmail").gte("decided_at", new Date(Date.now() - 24 * 3_600_000).toISOString());
+  if ((today ?? 0) >= gmailDailyLimit(c.account_email)) return "limite";
   const token = await tokenFor(c);
   if (!token) return false;
   const { data: ag } = await db().from("agencies").select("name").eq("id", agencyId).single();
   const sameThread = !!msg && msg.connection_id === c.id && !portalOf(msg.from_email);
   const raw = buildRaw({ to: contact.email, subject: replySubject(msg?.subject ?? ""), body: text, fromName: ag?.name ?? null, inReplyTo: sameThread ? msg?.rfc_message_id : null });
   await gmail.send(token, raw, sameThread ? msg?.thread_id : null);
-  await db().from("agency_agent_runs").update({ status: "enviada", sent_via: "gmail", draft: text, decided_by: userId, decided_at: new Date().toISOString() }).eq("id", runId);
+  await db().from("agency_agent_runs").update({ status: "enviada", sent_via: "gmail", sent_connection_id: c.id, scheduled_send_at: null, draft: text, decided_by: userId, decided_at: new Date().toISOString() }).eq("id", runId);
   await addActivity({ agency: { id: agencyId } as Agency, userId: userId as string }, { contact_id: run.contact_id, asset_id: run.asset_id, lead_id: run.lead_id, kind: "email", actor: userId ? "persona" : "ia", body: `Respuesta enviada${userId ? "" : " por el agente (automático)"}: «${text.slice(0, 400)}»` });
   await db().from("agency_leads").update({ status: "contactado", updated_at: new Date().toISOString() }).eq("id", run.lead_id).eq("status", "nuevo");
   return true;

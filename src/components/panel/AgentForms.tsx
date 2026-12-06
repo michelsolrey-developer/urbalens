@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { useT } from "@/i18n/client";
-import { decideRunAction, proposeImprovementsAction, saveInstructionsAction, saveVisitSettingsAction, trialAction } from "@/app/panel/agent-actions";
+import { decideRunAction, proposeImprovementsAction, saveInstructionsAction, saveVisitSettingsAction, setSendSettingsAction, trialAction } from "@/app/panel/agent-actions";
 import type { ActionState } from "@/app/panel/actions";
 
 /** «Qué hace»: las instrucciones en texto. Al guardar, el agente las convierte en reglas que la agencia revisa. */
@@ -91,6 +91,22 @@ export function VisitSettingsForm({ s, canEdit }: { s: { days: number[]; start_t
       {canEdit && <button className="btn ghost sm" type="submit" disabled={busy}>{t("Guardar horario", "Save schedule")}</button>}
       {st.error && <p className="error" role="alert">{st.error}</p>}
       {st.ok && <p className="ok-msg" role="status">{st.message}</p>}
+    </form>
+  );
+}
+
+/** Plazo para deshacer y horario de envío del modo autónomo. */
+export function SendSettingsForm({ undo, from, to, canEdit }: { undo: number; from: string; to: string; canEdit: boolean }) {
+  const t = useT();
+  const [s, action, busy] = useActionState(setSendSettingsAction, {});
+  return (
+    <form action={action} className="ag-send-form">
+      <label>{t("Minutos para deshacer", "Minutes to undo")}<input className="input" type="number" name="undo" min={0} max={60} defaultValue={undo} disabled={!canEdit} /></label>
+      <label>{t("Envía desde", "Sends from")}<input className="input" type="time" name="from" defaultValue={from} disabled={!canEdit} /></label>
+      <label>{t("hasta", "until")}<input className="input" type="time" name="to" defaultValue={to} disabled={!canEdit} /></label>
+      {canEdit && <button className="btn ghost sm" type="submit" disabled={busy}>{t("Guardar", "Save")}</button>}
+      {s.error && <p className="error" role="alert">{s.error}</p>}
+      {s.ok && <p className="ok-msg" role="status">{s.message}</p>}
     </form>
   );
 }

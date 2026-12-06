@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireMembership, type Membership } from "@/lib/agency/service";
-import { decideRun, decideSuggestion, proposeImprovements, restoreVersion, saveInstructions, setAutonomy, setEnabled, trial } from "@/lib/agency/agents";
+import { cancelScheduled, decideRun, decideSuggestion, pauseAgents, proposeImprovements, restoreVersion, resumeAgents, saveInstructions, setAutonomous, setAutonomy, setEnabled, setSendSettings, trial } from "@/lib/agency/agents";
 import type { ActionState } from "./actions";
 import type { Autonomy } from "@/lib/agency/agents-core";
 import { saveVisitSettings } from "@/lib/agency/visits";
@@ -43,4 +43,24 @@ export async function saveVisitSettingsAction(_: ActionState, fd: FormData): Pro
   const days = fd.getAll("days").map(Number).filter((d) => d >= 1 && d <= 7);
   const n = (k: string, def: number) => { const v = Number(fd.get(k)); return Number.isFinite(v) && v > 0 ? Math.round(v) : def; };
   return guard((m) => saveVisitSettings(m, { days, start_time: String(fd.get("start") ?? "17:00").slice(0, 5), end_time: String(fd.get("end") ?? "20:00").slice(0, 5), slot_minutes: Math.min(120, Math.max(10, n("slot", 20))), max_per_day: Math.min(30, Math.max(1, n("max", 6))) }), "Horario guardado.");
+}
+/** Parar todos los agentes: cualquier persona del equipo puede hacerlo, en cualquier momento. */
+export async function pauseAgentsAction() {
+  const m = await requireMembership("/panel");
+  await pauseAgents(m.agency.id, m.userId, `Parados por ${m.email ?? "una persona del equipo"}.`);
+  revalidatePath("/panel", "layout");
+}
+export async function resumeAgentsAction() {
+  const m = await requireMembership("/panel");
+  await resumeAgents(m);
+  revalidatePath("/panel", "layout");
+}
+export async function setAutonomousAction(fd: FormData) {
+  await guard((m) => setAutonomous(m, fd.get("on") === "1"));
+}
+export async function setSendSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return guard((m) => setSendSettings(m, { undo_minutes: Number(fd.get("undo") ?? 5), send_from: String(fd.get("from") ?? "09:00").slice(0, 5), send_to: String(fd.get("to") ?? "21:00").slice(0, 5) }), "Guardado.");
+}
+export async function cancelScheduledAction(fd: FormData) {
+  await guard((m) => cancelScheduled(m, String(fd.get("id"))));
 }
