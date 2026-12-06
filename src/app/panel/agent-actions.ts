@@ -4,6 +4,7 @@ import { requireMembership, type Membership } from "@/lib/agency/service";
 import { decideRun, decideSuggestion, proposeImprovements, restoreVersion, saveInstructions, setAutonomy, setEnabled, trial } from "@/lib/agency/agents";
 import type { ActionState } from "./actions";
 import type { Autonomy } from "@/lib/agency/agents-core";
+import { saveVisitSettings } from "@/lib/agency/visits";
 
 const PATH = "/panel/agentes/interesados";
 const done = () => { revalidatePath(PATH); revalidatePath("/panel/agentes"); };
@@ -37,4 +38,9 @@ export async function decideSuggestionAction(fd: FormData) {
 }
 export async function proposeImprovementsAction(): Promise<ActionState> {
   return guard(async (m) => { const n = await proposeImprovements(m.agency.id); if (!n) throw new Error("Aún no hay datos suficientes para proponer mejoras (hacen falta al menos 5 propuestas decididas) o no hay nada que mejorar."); }, "Hay mejoras nuevas.");
+}
+export async function saveVisitSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const days = fd.getAll("days").map(Number).filter((d) => d >= 1 && d <= 7);
+  const n = (k: string, def: number) => { const v = Number(fd.get(k)); return Number.isFinite(v) && v > 0 ? Math.round(v) : def; };
+  return guard((m) => saveVisitSettings(m, { days, start_time: String(fd.get("start") ?? "17:00").slice(0, 5), end_time: String(fd.get("end") ?? "20:00").slice(0, 5), slot_minutes: Math.min(120, Math.max(10, n("slot", 20))), max_per_day: Math.min(30, Math.max(1, n("max", 6))) }), "Horario guardado.");
 }

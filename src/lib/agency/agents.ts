@@ -8,6 +8,7 @@ import { askClaude } from "@/lib/ai/claude";
 import { enqueue, registerJob } from "@/lib/jobs/queue";
 import { ACTIONS, DEFAULT_INSTRUCTIONS, DRAFT_SYSTEM, RulesSchema, SUGGEST_SYSTEM, SuggestionSchema, UNDERSTAND_SYSTEM, summarizeOutcomes, type OutcomeLead, type OutcomeRun, decideWithDocs, defaultAutonomy, incomesFrom, protectedCriteria, type AgentKind, type Autonomy, type LeadContext, type LeadDoc, type Rules } from "./agents-core";
 import { canManage, type Membership } from "./service";
+import { visitLink } from "./visits";
 
 export type Agent = { id: string | null; kind: AgentKind; enabled: boolean; instructions: string; rules: Rules; autonomy: Record<string, Autonomy>; version: number; updated_at: string | null; updated_by: string | null };
 export type Run = { id: string; agent_kind: string; agent_version: number; lead_id: string | null; contact_id: string | null; asset_id: string | null; action: string; decision: string; draft: string | null; status: string; created_at: string; decided_at: string | null; agency_contacts?: { full_name: string } | null; agency_assets?: { address: string | null; title: string | null } | null };
@@ -102,11 +103,11 @@ async function leadContext(agencyId: string, leadId: string): Promise<(LeadConte
   };
 }
 
-async function draftFor(agent: Agent, ctx: LeadContext & { agencyName: string }, action: string, reason: string) {
+async function draftFor(agent: Agent, ctx: LeadContext & { agencyName: string }, action: string, reason: string, bookingUrl: string | null = null) {
   if (action === "revisar") return null;
   return askClaude({
     system: DRAFT_SYSTEM, effort: "low", maxTokens: 1200,
-    prompt: `Agencia: ${ctx.agencyName}\n\nInstrucciones de la agencia:\n${agent.instructions}\n\nReglas entendidas: ${JSON.stringify(agent.rules)}\n\nInteresado: ${ctx.name} (vía ${ctx.source ?? "correo"})\nSu mensaje: ${ctx.message ?? "(sin mensaje)"}\nInmueble: ${ctx.asset ? [ctx.asset.title, ctx.asset.address, ctx.asset.ref && `ref. ${ctx.asset.ref}`, ctx.asset.rent && `${ctx.asset.rent} €/mes`].filter(Boolean).join(" · ") : "sin identificar"}\n\nLo que hay que hacer: ${action.replace("_", " ")}. Motivo: ${reason}`,
+    prompt: `Agencia: ${ctx.agencyName}\n\nInstrucciones de la agencia:\n${agent.instructions}\n\nReglas entendidas: ${JSON.stringify(agent.rules)}\n\nInteresado: ${ctx.name} (vía ${ctx.source ?? "correo"})\nSu mensaje: ${ctx.message ?? "(sin mensaje)"}\nInmueble: ${ctx.asset ? [ctx.asset.title, ctx.asset.address, ctx.asset.ref && `ref. ${ctx.asset.ref}`, ctx.asset.rent && `${ctx.asset.rent} €/mes`].filter(Boolean).join(" · ") : "sin identificar"}\n\nLo que hay que hacer: ${action.replace("_", " ")}. Motivo: ${reason}${bookingUrl ? `\nEnlace para que el interesado elija la hora de la visita (inclúyelo tal cual): ${bookingUrl}` : ""}`,
   });
 }
 
@@ -122,7 +123,8 @@ export async function runForLead(agencyId: string, leadId: string, o: { trial?: 
   const [ctx, docs] = await Promise.all([leadContext(agencyId, leadId), leadDocs(leadId)]);
   if (!ctx) return null;
   const d = decideWithDocs({ ...ctx, incomes: incomesFrom(docs) }, agent.rules, docs);
-  const draft = await draftFor(agent, ctx, d.action, d.reason).catch(() => null);
+  const bookingUrl = d.action === "proponer_visita" && ctx.assetId && !o.trial ? await visitLink(agencyId, leadId, ctx.assetId).catch(() => null) : null;
+  const draft = await draftFor(agent, ctx, d.action, d.reason, bookingUrl).catch(() => null);
   // Una propuesta abierta por oportunidad: la nueva sustituye a la anterior que nadie había decidido.
   if (!o.trial) await db().from("agency_agent_runs").delete().eq("lead_id", leadId).eq("status", "propuesta");
   const row = { agency_id: agencyId, agent_kind: "interesados", agent_version: agent.version, lead_id: leadId, contact_id: ctx.contactId, asset_id: ctx.assetId, inbox_message_id: o.inboxId ?? null, action: d.action, decision: d.reason, draft, draft_original: draft, status: o.trial ? "ensayo" : "propuesta" };

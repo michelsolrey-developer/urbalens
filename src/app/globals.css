@@ -1355,3 +1355,34 @@ table.tbl.bo-compact { min-width: 0; }
 .ag-learn .ag-learn-ins { color: var(--ink); }
 .ag-learn .ag-learn-blocked { color: var(--no); font-size: 13px; }
 .ag-learn .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+/* ============================== Reserva de visita (página pública del interesado) ============================== */
+.vb { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
+.vb-head { display: flex; align-items: center; min-height: 48px; padding-bottom: 14px; border-bottom: 3px solid var(--accent); margin-bottom: 20px; }
+.vb-head img { max-height: 40px; max-width: 200px; object-fit: contain; }
+.vb-head b { font-family: var(--f-display); font-weight: 400; font-size: 26px; }
+.vb-card h1 { font-family: var(--f-display); font-weight: 400; font-size: clamp(28px, 6vw, 36px); line-height: 1.1; margin: 0 0 8px; text-wrap: balance; }
+.vb-sub { font-size: 16px; color: var(--muted); margin: 0 0 18px; }
+.vb-form { display: grid; gap: 14px; }
+.vb-day { border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); padding: 12px 14px 14px; margin: 0; }
+.vb-day legend { font-weight: 600; font-size: 15px; padding: 0 4px; }
+.vb-day legend::first-letter { text-transform: uppercase; }
+.vb-slots { display: flex; flex-wrap: wrap; gap: 8px; }
+.vb-slots button { min-width: 72px; min-height: 44px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--bg); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink); cursor: pointer; }
+.vb-slots button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.vb-go { min-height: 48px; font-size: 16px; }
+.vb-done { padding: 16px; border: 1px solid var(--ok); background: var(--ok-soft); border-radius: var(--r-lg); }
+.vb-done b { display: block; font-size: 17px; margin-bottom: 4px; }
+.vb-done p { margin: 0; font-size: 15px; }
+.vb-done p::first-letter { text-transform: uppercase; }
+.vb-foot { margin-top: 28px; font-size: 13px; color: var(--muted); }
+.vs-form { display: grid; gap: 12px; }
+.vs-days { display: flex; gap: 6px; border: 0; padding: 0; margin: 0; flex-wrap: wrap; }
+.vs-days legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+.vs-days label { position: relative; }
+.vs-days input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.vs-days span { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line-strong); border-radius: 10px; font-size: 14px; font-weight: 600; }
+.vs-days input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.vs-days input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.vs-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.vs-row label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }

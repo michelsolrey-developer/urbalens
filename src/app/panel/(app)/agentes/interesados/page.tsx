@@ -5,7 +5,8 @@ import { canManage, requireMembership } from "@/lib/agency/service";
 import { getAgent, listRuns, listSuggestions, listVersions, type Run } from "@/lib/agency/agents";
 import { ACTIONS, type Autonomy, type Rules } from "@/lib/agency/agents-core";
 import { canSend, listConnections } from "@/lib/agency/connections";
-import { ImproveButton, InstructionsForm, RunCard, TrialButton } from "@/components/panel/AgentForms";
+import { ImproveButton, InstructionsForm, RunCard, TrialButton, VisitSettingsForm } from "@/components/panel/AgentForms";
+import { getVisitSettings } from "@/lib/agency/visits";
 import { decideSuggestionAction, restoreVersionAction, setAutonomyAction, toggleAgentAction } from "@/app/panel/agent-actions";
 import { getLang } from "@/i18n/server";
 import { locale, makeT, type T } from "@/i18n/core";
@@ -46,7 +47,7 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
   const lang = await getLang();
   const t = makeT(lang);
   const v = (await searchParams).v ?? "config";
-  const [agent, pending, trialRuns, done, versions, conns, suggestions] = await Promise.all([
+  const [agent, pending, trialRuns, done, versions, conns, suggestions, visit] = await Promise.all([
     getAgent(m.agency.id, "interesados"),
     listRuns(m.agency.id, ["propuesta"]),
     v === "ensayo" ? listRuns(m.agency.id, ["ensayo"], 10) : Promise.resolve([]),
@@ -54,6 +55,7 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
     v === "historial" ? listVersions(m.agency.id, "interesados") : Promise.resolve([]),
     listConnections(m.agency.id),
     listSuggestions(m.agency.id),
+    getVisitSettings(m.agency.id),
   ]);
   const admin = canManage(m);
   const inbox = conns.find((c) => c.status === "activa");
@@ -94,6 +96,11 @@ export default async function LeadAgentPage({ searchParams }: { searchParams: Pr
                 <h2>{t("Lo que ha entendido", "What it understood")}</h2>
                 <p className="ag-help">{t("Revisa que coincide con lo que quieres. Esto es lo que aplicará el agente.", "Check it matches what you want. This is what the agent will apply.")}</p>
                 <Understood r={agent.rules} t={t} />
+              </section>
+              <section className="ag-box">
+                <h2>{t("Horario de visitas", "Viewing schedule")}</h2>
+                <p className="ag-help">{t("Cuando el interesado cumple, el agente le envía un enlace para que elija la hora. Se ofrecen primero los días que ya tienen visitas a ese piso, para agrupar las visitas en jornadas.", "When an enquirer fits, the agent sends a link to pick a time. Days that already have viewings for that flat come first, to group viewings into days.")}</p>
+                <VisitSettingsForm s={visit} canEdit={admin} />
               </section>
               <section className="ag-box">
                 <h2>{t("Límites que no se pueden cambiar", "Limits that can't be changed")}</h2>

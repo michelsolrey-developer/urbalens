@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { useT } from "@/i18n/client";
-import { decideRunAction, proposeImprovementsAction, saveInstructionsAction, trialAction } from "@/app/panel/agent-actions";
+import { decideRunAction, proposeImprovementsAction, saveInstructionsAction, saveVisitSettingsAction, trialAction } from "@/app/panel/agent-actions";
 import type { ActionState } from "@/app/panel/actions";
 
 /** «Qué hace»: las instrucciones en texto. Al guardar, el agente las convierte en reglas que la agencia revisa. */
@@ -69,5 +69,28 @@ export function RunCard({ id, who, where, decision, draft, action, canSend }: { 
       </form>
       {s.error && <p className="error" role="alert">{s.error}</p>}
     </li>
+  );
+}
+
+/** Horario de visitas: días, franja, duración de cada visita y máximo por día (para agrupar en jornadas). */
+export function VisitSettingsForm({ s, canEdit }: { s: { days: number[]; start_time: string; end_time: string; slot_minutes: number; max_per_day: number }; canEdit: boolean }) {
+  const t = useT();
+  const [st, action, busy] = useActionState(saveVisitSettingsAction, {});
+  const D = [t("L", "M"), t("M", "T"), t("X", "W"), t("J", "T"), t("V", "F"), t("S", "S"), t("D", "S")];
+  return (
+    <form action={action} className="vs-form">
+      <fieldset className="vs-days" disabled={!canEdit}><legend>{t("Días", "Days")}</legend>
+        {D.map((l, i) => <label key={i}><input type="checkbox" name="days" value={i + 1} defaultChecked={s.days.includes(i + 1)} /><span>{l}</span></label>)}
+      </fieldset>
+      <div className="vs-row">
+        <label>{t("Desde", "From")}<input className="input" type="time" name="start" defaultValue={s.start_time} disabled={!canEdit} /></label>
+        <label>{t("Hasta", "To")}<input className="input" type="time" name="end" defaultValue={s.end_time} disabled={!canEdit} /></label>
+        <label>{t("Minutos por visita", "Minutes per viewing")}<input className="input" type="number" name="slot" min={10} max={120} step={5} defaultValue={s.slot_minutes} disabled={!canEdit} /></label>
+        <label>{t("Máximo al día", "Max per day")}<input className="input" type="number" name="max" min={1} max={30} defaultValue={s.max_per_day} disabled={!canEdit} /></label>
+      </div>
+      {canEdit && <button className="btn ghost sm" type="submit" disabled={busy}>{t("Guardar horario", "Save schedule")}</button>}
+      {st.error && <p className="error" role="alert">{st.error}</p>}
+      {st.ok && <p className="ok-msg" role="status">{st.message}</p>}
+    </form>
   );
 }
