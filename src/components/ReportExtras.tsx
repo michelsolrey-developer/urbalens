@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/funnel";
 import Link from "@/i18n/Link";
 import { useLRouter as useRouter, useLang, useT } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +13,7 @@ export function ReportTools() {
   const t = useT();
   const [copied, setCopied] = useState(false);
   async function share() {
+    track("compartir");
     const url = location.href;
     // En el móvil, el menú de compartir del sistema (WhatsApp, correo…); si no hay o se cancela, se copia el enlace.
     if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) {
@@ -23,7 +25,7 @@ export function ReportTools() {
     <div className="rep-tools no-print">
       <div className="rep-tools-btns">
         <button type="button" className="btn ghost sm" onClick={share} aria-live="polite">{copied ? t("Enlace copiado", "Link copied") : t("Compartir", "Share")}</button>
-        <button type="button" className="btn ghost sm" onClick={() => { document.querySelectorAll("details").forEach((d) => { d.open = true; }); window.print(); }}>{t("Descargar PDF", "Download PDF")}</button>
+        <button type="button" className="btn ghost sm" onClick={() => { track("pdf"); document.querySelectorAll("details").forEach((d) => { d.open = true; }); window.print(); }}>{t("Descargar PDF", "Download PDF")}</button>
       </div>
       <p className="rep-tools-note">{t(
         "Quien abra el enlace verá este informe completo, sin necesidad de cuenta. Tus casillas y notas de la visita no se comparten: se quedan en este dispositivo.",
@@ -45,6 +47,7 @@ export function UnlockButton({ reportId, left }: { reportId: string; left: numbe
     const res = await fetch(`/api/reports/${reportId}/unlock`, { method: "POST" });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) { setError(json.error ? tr(json.error, lang) : t("No se ha podido desbloquear.", "Couldn't unlock it.")); setBusy(false); return; }
+    track("desbloqueo");
     router.refresh();
   }
   return (

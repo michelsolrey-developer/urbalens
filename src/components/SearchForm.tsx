@@ -1,5 +1,6 @@
 "use client";
 import { GenProgress } from "@/components/GenProgress";
+import { track } from "@/lib/funnel";
 import { useLRouter as useRouter } from "@/i18n/client";
 import { useEffect, useRef, useState } from "react";
 import type { Candidate } from "@/lib/agency/assistant-core";
@@ -79,7 +80,9 @@ export function SearchForm() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? t("No encontramos esa dirección.", "We couldn't find that address."));
       setNoPhoto(false); setFound(json); setRef(json.suggestedRef);
+      track("buscar_ok", { kind });
     } catch (err) {
+      track("buscar_error", { kind });
       setError(err instanceof Error ? tr(err.message, lang) : t("Error inesperado.", "Unexpected error."));
     } finally {
       setBusy(null);
@@ -89,16 +92,19 @@ export function SearchForm() {
   async function generate() {
     if (!ref) return;
     setBusy("report"); setError(null);
+    const started = performance.now();
     try {
       const body = { ref, confirmed: true, kind, ...Object.fromEntries(Object.entries(extra).filter(([, v]) => v)) };
       const res = await fetch("/api/reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? t("No hemos podido generar el informe.", "We couldn't generate the report."));
       // Un instante para ver las fuentes marcadas antes de abrir el informe (nada si se prefiere menos movimiento).
+      track("informe_generado", { kind, ms: performance.now() - started });
       setReady(true);
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
       setTimeout(() => router.push(`/informe/${json.id}`), calm ? 0 : 550);
     } catch (err) {
+      track("informe_error", { kind, ms: performance.now() - started });
       setError(err instanceof Error ? tr(err.message, lang) : t("Error inesperado.", "Unexpected error."));
       setBusy(null);
     }

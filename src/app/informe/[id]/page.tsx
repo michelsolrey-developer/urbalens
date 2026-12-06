@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ReportView, ToneMark } from "@/components/ReportView";
 import { goVerdict } from "@/lib/report/advisor";
+import { TrackView } from "@/components/TrackView";
 import { ReportAssistant, ReportTools, UnlockButton } from "@/components/ReportExtras";
 import { getAccountType, PARTICULAR_ONLY, reportsLeft } from "@/lib/accounts";
 import { FREE_REPORTS, REPORT_CHAT_LIMIT } from "@/lib/accounts-core";
@@ -87,6 +88,7 @@ async function Preview({ r, userId, lang }: { r: { id: string; input: unknown; s
 
   return (
     <div className="rp">
+      <TrackView step="vista_previa" kind={input.kind === "alquiler" ? "alquiler" : "compra"} />
       <header className="rp-head">
         <div className="wrap rp-head-in">
           <h1>{addr.line}</h1>

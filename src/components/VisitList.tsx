@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { track } from "@/lib/funnel";
 
 type Item = { id: string; title: string; sub: string };
 type Saved = Record<string, { done?: boolean; note?: string }>;
@@ -50,7 +51,7 @@ export function VisitList({ reportId, list, items, lang = "es" }: { reportId: st
           const showNote = open === c.id || !!s.note;
           return (
             <li key={c.id} className={s.done ? "is-done" : undefined}>
-              <input id={`${nid}-c`} type="checkbox" className="ck-input" checked={!!s.done} onChange={(e) => patch(c.id, { done: e.target.checked })} />
+              <input id={`${nid}-c`} type="checkbox" className="ck-input" checked={!!s.done} onChange={(e) => { patch(c.id, { done: e.target.checked }); if (e.target.checked) track("lista_marcada"); }} />
               <div>
                 <label htmlFor={`${nid}-c`} className="ck-label">
                   <span className="ck-box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" /></svg></span>
@@ -63,7 +64,7 @@ export function VisitList({ reportId, list, items, lang = "es" }: { reportId: st
                     aria-label={en ? `Note: ${c.title}` : `Nota: ${c.title}`}
                     placeholder={en ? "What they told you…" : "Qué te han dicho…"}
                     autoFocus={open === c.id && !s.note}
-                    onBlur={(e) => { patch(c.id, { note: e.target.value.trim() }); setOpen(null); }}
+                    onBlur={(e) => { const note = e.target.value.trim(); if (note && note !== (s.note ?? "")) track("nota_visita"); patch(c.id, { note }); setOpen(null); }}
                   />
                 ) : (
                   <button type="button" className="ck-add" onClick={() => setOpen(c.id)}>{en ? "+ Add a note" : "+ Añadir nota"}</button>
