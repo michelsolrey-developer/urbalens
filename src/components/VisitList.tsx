@@ -1,8 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 type Item = { id: string; title: string; sub: string };
 type Saved = Record<string, { done?: boolean; note?: string }>;
+
+// Un aviso compartido para que la lista se vuelva a leer al guardar (y si otra pestaña cambia lo guardado).
+const listeners = new Set<() => void>();
+const subscribe = (fn: () => void) => {
+  listeners.add(fn);
+  window.addEventListener("storage", fn);
+  return () => { listeners.delete(fn); window.removeEventListener("storage", fn); };
+};
+const read = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
 
 /**
  * Lista marcable para la visita o la firma. Lo marcado y las notas se guardan solo en este navegador
@@ -11,16 +20,18 @@ type Saved = Record<string, { done?: boolean; note?: string }>;
 export function VisitList({ reportId, list, items, lang = "es" }: { reportId: string; list: string; items: Item[]; lang?: "es" | "en" }) {
   const en = lang === "en";
   const key = `ul:check:${reportId}:${list}`;
-  const [state, setState] = useState<Saved>({});
+  const raw = useSyncExternalStore(subscribe, () => read(key), () => null);
+  // Sin almacenamiento (modo privado bloqueado) lo marcado vive solo en memoria mientras la página está abierta.
+  const [mem, setMem] = useState<Saved | null>(null);
+  const state = useMemo<Saved>(() => {
+    if (mem) return mem;
+    try { return raw ? (JSON.parse(raw) as Saved) : {}; } catch { return {}; }
+  }, [raw, mem]);
   const [open, setOpen] = useState<string | null>(null);
 
-  useEffect(() => {
-    try { const raw = localStorage.getItem(key); if (raw) setState(JSON.parse(raw)); } catch { /* sin almacenamiento */ }
-  }, [key]);
-
   const save = (next: Saved) => {
-    setState(next);
-    try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* sin almacenamiento */ }
+    try { localStorage.setItem(key, JSON.stringify(next)); listeners.forEach((fn) => fn()); }
+    catch { setMem(next); }
   };
   const patch = (id: string, v: { done?: boolean; note?: string }) => save({ ...state, [id]: { ...state[id], ...v } });
   const done = items.filter((i) => state[i.id]?.done).length;
