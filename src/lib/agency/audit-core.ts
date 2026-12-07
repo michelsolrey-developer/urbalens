@@ -85,6 +85,14 @@ export const ACTIONS = {
   "captacion.encargo": { perm: "aprobar", label: "Marcar el encargo como firmado" },
   "propuesta.crear": { perm: "escribir", label: "Preparar la propuesta al propietario" },
   "propuesta.revocar": { perm: "escribir", label: "Anular un enlace de propuesta" },
+  "alquiler.cobro": { perm: "escribir", label: "Registrar un cobro de renta" },
+  "alquiler.actualizar": { perm: "aprobar", label: "Actualizar la renta" },
+  "incidencia.crear": { perm: "escribir", label: "Abrir una incidencia" },
+  "incidencia.editar": { perm: "escribir", label: "Actualizar una incidencia" },
+  "propietario.portal": { perm: "escribir", label: "Crear el portal del propietario" },
+  "informe.preparar": { perm: "escribir", label: "Preparar el informe al propietario" },
+  "informe.aprobar": { perm: "aprobar", label: "Aprobar el informe al propietario" },
+  "informe.enviar": { perm: "aprobar", label: "Enviar el informe al propietario" },
 
   // Administra.
   "agencia.marca": { perm: "administrar", label: "Cambiar la marca de la agencia" },
@@ -115,6 +123,7 @@ export const SYSTEM_LABEL: Record<string, string> = {
   "sistema.envio": "Correo enviado desde Urbalens",
   "propietario.decision": "El propietario ha respondido a la terna",
   "propuesta.respuesta": "El propietario ha respondido a la propuesta",
+  "propietario.presupuesto": "El propietario ha respondido a un presupuesto",
 };
 
 /** Qué hizo la IA al confirmar una propuesta (tipo de acción del agente → texto). */

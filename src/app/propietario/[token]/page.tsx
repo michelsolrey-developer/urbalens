@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { ownerShortlist } from "@/lib/agency/selection";
 import { FINANCING_LABEL } from "@/lib/agency/selection-core";
 import { OwnerChoice } from "./OwnerChoice";
+import { ownerPortalView } from "@/lib/agency/rentals";
+import { OwnerPortal } from "./OwnerPortal";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Candidatos para tu inmueble", robots: { index: false } };
+export const metadata: Metadata = { title: "Tu inmueble", robots: { index: false } };
 
 const eur = (n: number) => `${Math.round(n).toLocaleString("es-ES")} €`;
 const fmt = (iso: string) => new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long" }).format(new Date(iso));
@@ -19,7 +21,12 @@ const DOT = { bien: "ok", neutro: "", mal: "no" } as const;
 export default async function OwnerPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const s = await ownerShortlist(token);
-  if (!s) notFound();
+  if (!s) {
+    // El mismo tipo de enlace sirve de portal del propietario de un piso alquilado (purpose «gestion»).
+    const v = await ownerPortalView(token);
+    if (!v) notFound();
+    return <OwnerPortal v={v} token={token} />;
+  }
   const unit = s.rental ? " al mes" : "";
   return (
     <main className="vb ow">

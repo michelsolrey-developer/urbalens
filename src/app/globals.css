@@ -1771,3 +1771,32 @@ table.tbl.bo-compact { min-width: 0; }
 .cap-price b { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cap-price p { margin: 4px 0 0; font-size: 15px; }
 .cap-plan { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15px; }
+
+/* Gestión del alquiler */
+.rt-table { min-width: 860px; }
+.rt-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.warn-text { color: var(--warn); font-weight: 500; }
+.rt-inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.rt-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 1000px) { .rt-grid { grid-template-columns: 1fr; } }
+.rt-months { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rt-months li { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rt-months li:last-child { border-bottom: 0; }
+@media (max-width: 560px) { .rt-months li { grid-template-columns: 1fr; } }
+.rt-inc { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; }
+.rt-inc.urg { box-shadow: inset 3px 0 0 var(--no); }
+.rt-law { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.rt-law a { font-size: 12px; }
+.ow-quote-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.ow-pay { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.ow-pay li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.ow-pay .num { font-variant-numeric: tabular-nums; min-width: 120px; text-align: right; }
+.ow-rep summary { cursor: pointer; font-size: 15px; padding: 6px 0; }
+@media (max-width: 700px) {
+  .rt-table { min-width: 0; }
+  .rt-table thead { display: none; }
+  .rt-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 14px 4px; border-bottom: 1px solid var(--line); }
+  .rt-table td { display: block; padding: 0; border: 0; }
+  .rt-table tr > :first-child { grid-column: 1 / -1; display: block; padding: 0; border: 0; }
+  .rt-table td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+}
