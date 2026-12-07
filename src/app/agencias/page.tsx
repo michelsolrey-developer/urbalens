@@ -6,6 +6,7 @@ import { AgencyShowcase } from "@/components/landing/Mockups";
 import { AgentConsole } from "@/components/landing/AgentMockups";
 import { Ecosystem } from "@/components/landing/Ecosystem";
 import { AgentScenes } from "@/components/landing/AgentScenes";
+import { AgencyCases } from "@/components/landing/AgencyCases";
 import { getLang, getT } from "@/i18n/server";
 import type { T } from "@/i18n/core";
 
@@ -40,8 +41,21 @@ const content = (t: T) => ({
     [t("Sin cambiar de CRM", "Keep your CRM"), t("Se conecta a Inmovilla, Witei, Mobilia o a tu hoja de cálculo, por CSV o por API.", "It connects to Inmovilla, Witei, Mobilia or your spreadsheet, by CSV or by API.")],
     [t("Privacidad por diseño", "Privacy by design"), t("De los documentos solo guardamos lo que importa del inmueble, nunca datos personales.", "From documents we only keep what matters about the property, never personal data.")],
   ],
-  CRMS: ["Inmovilla", "Witei", "Mobilia", t("Hoja de cálculo", "Spreadsheet"), "API"],
-  PORTALS: ["Idealista", "Fotocasa", "Habitaclia", "pisos.com", t("Tu web", "Your website")],
+  // Solo lo que funciona hoy; lo que falta, marcado como «próximamente».
+  INTEGRATIONS: [
+    ["Gmail", t("Lee los interesados que llegan y contesta desde tu correo", "Reads incoming enquiries and replies from your inbox"), true],
+    ["Idealista", t("Interesados por correo, al momento", "Enquiries by email, instantly"), true],
+    ["Fotocasa", t("Interesados por correo, al momento", "Enquiries by email, instantly"), true],
+    ["habitaclia", t("Interesados por correo, al momento", "Enquiries by email, instantly"), true],
+    ["pisos.com", t("Interesados por correo, al momento", "Enquiries by email, instantly"), true],
+    ["Kyero · thinkSPAIN", t("Tus anuncios en su feed XML", "Your listings in their XML feed"), true],
+    ["Inmovilla · Witei · Mobilia", t("Importa la cartera desde su exportación", "Imports your portfolio from their export"), true],
+    ["Excel · Google Sheets", t("Importa la cartera en CSV o pegándola", "Imports your portfolio as CSV or pasted"), true],
+    ["API", t("Conecta tu CRM o tu web", "Connect your CRM or website"), true],
+    [t("Catastro y 20+ fuentes oficiales", "Cadastre and 20+ official sources"), t("Datos del inmueble y la zona con su fuente", "Property and area data with its source"), true],
+    ["Outlook · Microsoft 365", t("Lo mismo que con Gmail", "The same as with Gmail"), false],
+    [t("Publicar en Idealista y Fotocasa", "Publish on Idealista and Fotocasa"), t("Subir y actualizar anuncios sin entrar en el portal", "Post and update listings without opening the portal"), false],
+  ] as [string, string, boolean][],
   FAQ: [
     [t("¿Qué significa que Urbalens es una empresa de IA nativa?", "What does it mean that Urbalens is AI-native?"), t("Que el producto está construido alrededor de agentes que hacen el trabajo, no de formularios que rellenas tú. Cada agente se ocupa de una parte del día a día del inmueble y deja el resultado listo para que lo revises.", "The product is built around agents that do the work, not forms that you fill in. Each agent handles part of the day-to-day work on a property and leaves the result ready for you to review.")],
     [t("¿Tengo que dejar mi CRM?", "Do I have to leave my CRM?"), t("No. Urbalens es un complemento: importa la cartera desde el CRM por CSV o se conecta por API, y tu equipo sigue trabajando donde ya trabaja.", "No. Urbalens works alongside it: it imports your portfolio from the CRM by CSV or connects by API, and your team keeps working where it already works.")],
@@ -53,7 +67,7 @@ const content = (t: T) => ({
 
 export default async function Home() {
   const t = await getT();
-  const { TASKS, BEFORE, PRINCIPLES, CRMS, PORTALS, FAQ } = content(t);
+  const { TASKS, BEFORE, PRINCIPLES, INTEGRATIONS, FAQ } = content(t);
   return (
     <>
       <RevealObserver />
@@ -130,24 +144,32 @@ export default async function Home() {
           <Ecosystem />
         </section>
 
+        {/* Casos: quién hace cada paso */}
+        <section className="lp-sec" id="casos">
+          <div className="lp-sec-head" data-reveal>
+            <div className="eyebrow">{t("Así trabaja", "How it works")}</div>
+            <h2>{t("La IA prepara.", "The AI prepares.")} <em>{t("Tu equipo decide.", "Your team decides.")}</em></h2>
+            <p>{t("Tres momentos del día a día de una agencia. En cada paso ves quién lo hace.", "Three everyday moments at an agency. Each step shows who does it.")}</p>
+          </div>
+          <div data-reveal><AgencyCases /></div>
+        </section>
+
         {/* Conexiones */}
         <section className="lp-sec">
           <div className="lp-sec-head" data-reveal>
             <div className="eyebrow">{t("Integraciones", "Integrations")}</div>
-            <h2>{t("Del CRM a los portales,", "From CRM to portals,")} <em>{t("sin copiar y pegar.", "without copy and paste.")}</em></h2>
+            <h2>{t("Se conecta a lo que ya usas.", "Connects to what you already use.")} <em>{t("Sin cambiar de CRM.", "No need to change CRM.")}</em></h2>
           </div>
-          <div className="ag-hub" data-reveal>
-            <div className="ag-col">{CRMS.map((c) => <span key={c}>{c}</span>)}</div>
-            <div className="ag-wire" aria-hidden="true"><i /><i /><i /></div>
-            <div className="ag-core">
-              <div className="ag-core-ring" aria-hidden="true" />
-              <b>Urbalens<span>.</span></b>
-              <small>{t("Agentes de IA · 20+ fuentes oficiales", "AI agents · 20+ official sources")}</small>
-            </div>
-            <div className="ag-wire" aria-hidden="true"><i /><i /><i /></div>
-            <div className="ag-col">{PORTALS.map((c) => <span key={c}>{c}</span>)}</div>
-          </div>
-          <p className="muted ag-note" data-reveal>{t("La importación desde el CRM y la API ya están disponibles. La publicación en portales llegará próximamente. Idealista, Fotocasa y el resto de marcas pertenecen a sus propietarios.", "CRM import and the API are available now. Portal publishing is coming soon. Idealista, Fotocasa and the other brands belong to their owners.")}</p>
+          <ul className="ag-int" data-reveal>
+            {INTEGRATIONS.map(([name, what, live]) => (
+              <li key={name} className={live ? undefined : "soon"}>
+                <b>{name}</b>
+                <span>{what}</span>
+                <small>{live ? t("Disponible", "Available") : t("Próximamente", "Coming soon")}</small>
+              </li>
+            ))}
+          </ul>
+          <p className="muted ag-note" data-reveal>{t("Idealista, Fotocasa y el resto de marcas pertenecen a sus propietarios. ¿Usas otra herramienta? Escríbenos y te decimos cómo conectarla.", "Idealista, Fotocasa and the other brands belong to their owners. Using another tool? Write to us and we'll tell you how to connect it.")}</p>
         </section>
 
         {/* IA nativa: principios + panel */}

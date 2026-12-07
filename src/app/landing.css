@@ -774,3 +774,41 @@ nav.main .nav-cta.acc:hover { background: var(--accent); color: var(--on-accent)
 @media (prefers-reduced-motion: no-preference) {
   [data-enter] .hm-strip li { animation: hm-in .4s cubic-bezier(.2, .7, .2, 1) both; animation-delay: 1s; }
 }
+
+/* Agencias · casos paso a paso (IA prepara, persona decide) */
+.acs { display: grid; gap: 14px; }
+.acs-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.acs-tabs button { font: inherit; font-size: 15px; padding: 9px 16px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; transition: border-color var(--dur-1), background var(--dur-1); }
+.acs-tabs button:hover { border-color: var(--line-strong); }
+.acs-tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.acs-panel { border: 1px solid var(--line); border-radius: 24px; background: var(--surface); padding: clamp(18px, 3vw, 32px); display: grid; gap: 18px; }
+.acs-head h3 { font-family: var(--f-display); font-weight: 400; font-size: clamp(24px, 3vw, 34px); line-height: 1.1; margin: 4px 0 6px; }
+.acs-head p { margin: 0; color: var(--muted); font-size: 16px; }
+.acs-n { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.acs-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; min-height: 18em; align-content: start; }
+.acs-step { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: start; padding: 12px 14px; border-radius: var(--r-md); background: var(--soft); opacity: 0; transform: translateY(6px); transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+.acs-step.in { opacity: 1; transform: none; }
+.acs-step.persona { background: var(--warn-soft); }
+.acs-txt { font-size: 16px; line-height: 1.45; }
+.acs-txt small { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); }
+.acs-who { display: inline-flex; justify-content: center; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: var(--r-pill); white-space: nowrap; }
+.acs-who.ia { background: var(--info-soft); color: var(--info); }
+.acs-who.persona { background: var(--surface); color: var(--warn); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 40%, transparent); }
+.acs-ctrl { display: flex; gap: 8px; flex-wrap: wrap; }
+.acs-btn { font: inherit; font-size: 15px; padding: 9px 16px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+.acs-btn:hover { border-color: var(--line-strong); }
+.acs-next { flex: 1 1 220px; display: flex; gap: 6px; justify-content: space-between; }
+.acs-next b { margin-right: auto; }
+.acs-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; font-size: 14px; color: var(--muted); align-items: center; }
+.acs-fake { flex-basis: 100%; }
+@media (max-width: 560px) { .acs-step { grid-template-columns: 1fr; gap: 6px; } .acs-step .acs-who { justify-self: start; } .acs-steps { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) { .acs-step { transition: none; } }
+
+/* Agencias · muro de integraciones */
+.ag-int { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.ag-int li { display: grid; gap: 4px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.ag-int b { font-size: 16px; }
+.ag-int span { font-size: 15px; color: var(--muted); line-height: 1.4; }
+.ag-int small { justify-self: start; margin-top: 6px; font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: var(--r-pill); background: var(--ok-soft); color: var(--ok); }
+.ag-int li.soon { background: transparent; border-style: dashed; }
+.ag-int li.soon small { background: var(--soft); color: var(--muted); }
