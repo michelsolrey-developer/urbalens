@@ -51,6 +51,9 @@ export const ACTIONS = {
   "agente.mejoras": { perm: "escribir", label: "Pedir mejoras para un agente" },
   "agente.cancelar_envio": { perm: "escribir", label: "Cancelar un envío programado" },
   "archivo.procesar": { perm: "escribir", label: "Leer un archivo con IA" },
+  "oferta.registrar": { perm: "escribir", label: "Registrar una oferta" },
+  "oferta.contraofertar": { perm: "escribir", label: "Registrar una contraoferta" },
+  "candidatos.ia": { perm: "escribir", label: "Pedir a la IA que compare candidatos" },
 
   // Aprueba: lo que sale fuera de Urbalens o decide en nombre de la agencia.
   "anuncio.aprobar": { perm: "aprobar", label: "Aprobar un anuncio" },
@@ -72,6 +75,11 @@ export const ACTIONS = {
   "agente.reanudar": { perm: "aprobar", label: "Reanudar los agentes" },
   "agente.envios": { perm: "aprobar", label: "Cambiar los ajustes de envío del agente" },
   "agente.visitas": { perm: "aprobar", label: "Cambiar los ajustes de visitas" },
+  "oferta.decidir": { perm: "aprobar", label: "Aceptar, rechazar o retirar una oferta" },
+  "candidato.elegir": { perm: "aprobar", label: "Elegir un candidato" },
+  "candidato.deshacer": { perm: "aprobar", label: "Deshacer la elección de candidato" },
+  "candidato.descartar": { perm: "aprobar", label: "Cerrar y avisar a los candidatos no elegidos" },
+  "propietario.terna": { perm: "aprobar", label: "Enviar candidatos al propietario" },
 
   // Administra.
   "agencia.marca": { perm: "administrar", label: "Cambiar la marca de la agencia" },
@@ -100,6 +108,7 @@ export const SYSTEM_LABEL: Record<string, string> = {
   "ia.envio": "Correo del agente de IA enviado",
   "ia.envio_programado": "Envío programado por la IA",
   "sistema.envio": "Correo enviado desde Urbalens",
+  "propietario.decision": "El propietario ha respondido a la terna",
 };
 
 /** Qué hizo la IA al confirmar una propuesta (tipo de acción del agente → texto). */

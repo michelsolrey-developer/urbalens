@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { useT } from "@/i18n/client";
 
-export function CopyField({ value, label }: { value: string; label?: string }) {
+export function CopyField({ value, label, multiline }: { value: string; label?: string; multiline?: boolean }) {
   const t = useT();
   const [done, setDone] = useState(false);
   const ref = useRef<HTMLElement>(null);
@@ -17,8 +17,8 @@ export function CopyField({ value, label }: { value: string; label?: string }) {
     }
   }
   return (
-    <div className="copy">
-      <code ref={ref}>{value}</code>
+    <div className={multiline ? "copy copy-multi" : "copy"}>
+      {multiline ? <pre ref={ref as React.RefObject<HTMLPreElement>}>{value}</pre> : <code ref={ref}>{value}</code>}
       <button type="button" className="btn ghost" onClick={copy}>{done ? t("Copiado", "Copied") : label ?? t("Copiar", "Copy")}</button>
     </div>
   );

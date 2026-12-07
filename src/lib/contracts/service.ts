@@ -70,10 +70,14 @@ export async function getContract(m: Membership, id: string) {
 }
 
 /** Abre un borrador con todo lo que ya sabe el expediente (partes vinculadas, cargas, zona tensionada…). */
-export async function createContract(m: Membership, assetId: string, kind: ContractKind) {
+export async function createContract(m: Membership, assetId: string, kind: ContractKind, prefill: { amount?: number | null; start?: string | null } = {}) {
   assertWritable(m.agency);
   const [facts, links] = await Promise.all([contractFacts(assetId), assetContacts(m.agency.id, assetId)]);
-  const data = defaultData(kind, facts, links.map((l) => ({ role: l.role, contact_id: l.contact.id })));
+  const base = defaultData(kind, facts, links.map((l) => ({ role: l.role, contact_id: l.contact.id })));
+  // Desde la selección: la oferta aceptada pone la renta (o el precio) y la fecha de entrada.
+  const data = "renta_mensual" in base
+    ? { ...base, renta_mensual: prefill.amount ?? base.renta_mensual, inicio: prefill.start ?? base.inicio }
+    : { ...base, precio: prefill.amount ?? base.precio };
   const { data: row, error } = await createAdminClient().from("agency_contracts").insert({ agency_id: m.agency.id, asset_id: assetId, kind, data, template_version: TEMPLATE_VERSION, created_by: m.userId }).select("id").single();
   if (error) throw new Error(error.message);
   return row.id as string;

@@ -41,6 +41,9 @@ import { VisitPrep, VisitSummary } from "@/components/panel/VisitPrep";
 import { VisitComplete } from "@/components/panel/VisitComplete";
 import { currentFeatures } from "@/lib/agency/features";
 import { contactLinks, nextVisit, prepFacts, prepQuestions } from "@/lib/agency/visit-core";
+import { ownerLinks, selectionFor } from "@/lib/agency/selection";
+import { canSend, listConnections } from "@/lib/agency/connections";
+import { Candidates } from "@/components/panel/Candidates";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -118,6 +121,9 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   // Preparar la visita: la próxima visita de la agenda, el propietario y los datos oficiales.
   const prep = sp.vista === "preparar";
   const onSite = sp.vista === "visita";
+  const cands = sp.vista === "candidatos";
+  // Selección de candidatos: solo se calcula al abrir esa pestaña.
+  const [sel, oLinks, conns] = cands ? await Promise.all([selectionFor(m, a), ownerLinks(m.agency.id, a.id), listConnections(m.agency.id)]) : [null, [], []];
   const visit = nextVisit((acts ?? []) as ActivityItem[]);
 
   return (
@@ -155,11 +161,15 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         <div className="card ct-banner" role="status">{t("Posible duplicado: el mismo inmueble está también en", "Possible duplicate: the same property is also in")} {twins.slice(0, 3).map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/panel/inmuebles/${x.id}`}>{x.title || x.address || x.external_ref || t("otro expediente", "another file")}</Link></span>)}{twins.length > 3 && t(` y ${twins.length - 3} más`, ` and ${twins.length - 3} more`)}. {t("Revisa si debes unificarlos.", "Check whether you should merge them.")}</div>
       )}
       <div className="auto-tabs vp-tabs" role="tablist" aria-label={t("Vista de la ficha", "File view")}>
-        <Link href={`/panel/inmuebles/${a.id}`} role="tab" aria-selected={!prep && !onSite} className="bo-tab">{t("Expediente", "File")}</Link>
+        <Link href={`/panel/inmuebles/${a.id}`} role="tab" aria-selected={!prep && !onSite && !cands} className="bo-tab">{t("Expediente", "File")}</Link>
         <Link href={`/panel/inmuebles/${a.id}?vista=preparar`} role="tab" aria-selected={prep} className="bo-tab">{t("Preparar la visita", "Prepare the viewing")}</Link>
         <Link href={`/panel/inmuebles/${a.id}?vista=visita`} role="tab" aria-selected={onSite} className="bo-tab">{t("En la visita", "At the viewing")}</Link>
+        <Link href={`/panel/inmuebles/${a.id}?vista=candidatos`} role="tab" aria-selected={cands} className="bo-tab">{t("Candidatos y ofertas", "Candidates and offers")}</Link>
       </div>
-      {onSite ? (() => {
+      {cands && sel ? (
+        <Candidates lang={lang} sel={sel} links={oLinks} site={site} canSend={conns.some(canSend)}
+          asset={{ id: a.id, operation: a.operation, price: a.price == null ? null : Number(a.price), chosen_reason: a.chosen_reason ?? null, chosen_at: a.chosen_at ?? null }} />
+      ) : onSite ? (() => {
         const feats = currentFeatures(a);
         const labels = [
           feats.property_type && PROPERTY_TYPES[feats.property_type][lang],

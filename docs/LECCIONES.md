@@ -61,3 +61,7 @@ pide «aprobar», no «escribir».
   la captura lo avisa.
 - El embudo (`funnel_daily` en Supabase) dice dónde se queda la gente y cuánto tarda el informe (p50 y p90).
 - GitHub Actions pasa typecheck, lint y tests en cada push a `main`.
+- Las páginas públicas con enlace de token (`/visita/`, `/subir/`, `/poder/`, `/propietario/`) llevan la marca de la
+  agencia, no la de Urbalens: cada ruta nueva de este tipo se añade a la lista de exclusión de `SiteChrome.tsx`.
+- Una contraoferta deja «superada» la oferta a la que responde: al mostrar la negociación, enseña las dos (la oferta
+  original y la contraoferta abierta), nunca «Sin oferta».

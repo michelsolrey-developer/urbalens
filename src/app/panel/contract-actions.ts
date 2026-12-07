@@ -17,7 +17,9 @@ export async function createContractAction(fd: FormData) {
   const assetId = str(fd, "asset_id");
   const kind = str(fd, "kind") === "arras" ? "arras" : "alquiler";
   if (!(await getAssetForMember(m, assetId))) return lredirect("/panel/inmuebles");
-  const id = await createContract(m, assetId, kind);
+  const amount = num(str(fd, "amount"));
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(str(fd, "start")) ? str(fd, "start") : null;
+  const id = await createContract(m, assetId, kind, { amount, start });
   return lredirect(path(assetId, id));
 }
 
