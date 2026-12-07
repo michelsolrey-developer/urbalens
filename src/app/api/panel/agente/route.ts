@@ -19,7 +19,7 @@ const Body = z.object({
 
 /** Un mensaje al agente de IA. Abre la conversación si no existe y responde en streaming (NDJSON). */
 export async function POST(req: Request) {
-  const r = await member();
+  const r = await member("agente.chat");
   if ("error" in r) return r.error;
   const lim = await limited("agent", r.m.userId);
   if (lim) return lim;

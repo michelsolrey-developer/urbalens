@@ -1,8 +1,9 @@
 "use server";
+import { requireMember } from "@/lib/agency/audit";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { canManage, getAssetForMember, requireMembership } from "@/lib/agency/service";
+import { canManage, getAssetForMember } from "@/lib/agency/service";
 import { getPower, prepareProcedure, requestPower, setPowerStatus, updateProcedure } from "@/lib/agency/representation";
 import type { Scope } from "@/lib/agency/representation-core";
 import type { ActionState } from "./actions";
@@ -12,7 +13,7 @@ const back = (id: string) => revalidatePath(`/panel/inmuebles/${id}`);
 const err = (e: unknown, f: string): ActionState => ({ error: e instanceof Error ? e.message : f });
 
 export async function requestPowerAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("representacion.pedir", "/panel");
   const assetId = str(fd, "asset_id");
   if (!(await getAssetForMember(m, assetId))) return { error: "Inmueble no encontrado." };
   const scopes = fd.getAll("scopes").map(String).filter((s): s is Scope => ["ibi", "cedula", "catastro"].includes(s));
@@ -22,7 +23,7 @@ export async function requestPowerAction(_: ActionState, fd: FormData): Promise<
 }
 
 export async function powerStatusAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("representacion.estado", "/panel");
   const p = await getPower(m, str(fd, "id"));
   if (!p) return { error: "Autorización no encontrada." };
   const status = str(fd, "status");
@@ -35,14 +36,14 @@ export async function powerStatusAction(_: ActionState, fd: FormData): Promise<A
 }
 
 export async function prepareProcedureAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("tramite.preparar", "/panel");
   const assetId = str(fd, "asset_id");
   await prepareProcedure(m, assetId, str(fd, "kind") as Scope);
   back(assetId);
 }
 
 export async function procedureStatusAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("tramite.estado", "/panel");
   const status = str(fd, "status");
   if (status !== "presentado" && status !== "recibido" && status !== "rechazado") return { error: "Estado no válido." };
   try { await updateProcedure(m, str(fd, "id"), status, { entryNumber: str(fd, "entry_number") || null, notes: str(fd, "notes") || null }); } catch (e) { return err(e, "No se pudo guardar."); }
@@ -54,7 +55,7 @@ const Legal = z.object({ legal_name: z.string().trim().min(2, "Escribe la razón
 
 /** Razón social y NIF de la agencia: figuran como representante en los apoderamientos. */
 export async function saveLegalAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/ajustes");
+  const m = await requireMember("agencia.legal", "/panel/ajustes");
   if (!canManage(m)) return { error: "Solo los administradores pueden cambiar los datos legales." };
   const parsed = Legal.safeParse({ legal_name: str(fd, "legal_name"), tax_id: str(fd, "tax_id").replace(/[\s-]/g, "") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };

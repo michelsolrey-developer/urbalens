@@ -14,7 +14,7 @@ const Body = z.object({
 
 /** Tras subir el archivo: la IA lee el documento o describe la foto y se vincula al expediente. */
 export async function POST(req: Request, ctx: { params: Promise<{ fid: string }> }) {
-  const r = await member();
+  const r = await member("archivo.procesar");
   if (r.error) return r.error;
   const lim = await limited("files", r.m.agency.id);
   if (lim) return lim;

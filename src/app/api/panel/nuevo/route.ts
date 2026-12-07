@@ -11,7 +11,7 @@ const Body = z.object({ text: z.string().trim().min(8).max(4000), role: z.enum(I
 
 /** Alta rápida, paso 1: la IA entiende lo que ha escrito o dictado el agente. */
 export async function POST(req: Request) {
-  const r = await member();
+  const r = await member("inmueble.crear");
   if ("error" in r) return r.error;
   const stop = await limited("writer", r.m.agency.id);
   if (stop) return stop;

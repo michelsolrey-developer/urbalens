@@ -5,10 +5,11 @@ import Link from "@/i18n/Link";
 import { useLang, useT } from "@/i18n/client";
 import { tr } from "@/i18n/dict";
 import {
-  addAssetAction, addDocumentAction, createAgencyAction, createApiKeyAction, importAction, inviteAction, previewImportAction, shareAction, updateAgencyAction,
+  addAssetAction, addDocumentAction, changeRoleAction, createAgencyAction, createApiKeyAction, importAction, inviteAction, previewImportAction, shareAction, updateAgencyAction,
   type ActionState,
 } from "@/app/panel/actions";
 import { CopyField } from "./CopyField";
+import { ASSIGNABLE, ROLE_LABEL, type Role } from "@/lib/agency/roles-core";
 import { ProcessQueue } from "./ProcessQueue";
 
 export function Submit({ children, pending: label }: { children: React.ReactNode; pending: string }) {
@@ -191,12 +192,35 @@ export function InviteForm() {
   return (
     <form action={action} className="card stack" style={{ padding: 18 }}>
       <div className="form-grid">
-        <label className="field">{t("Email del agente", "Agent email")}<input className="input" name="email" type="email" required /></label>
-        <label className="field">{t("Rol", "Role")}<select className="input" name="role" defaultValue="agent"><option value="agent">{t("Agente", "Agent")}</option><option value="admin">{t("Administrador", "Admin")}</option></select></label>
+        <label className="field">{t("Email", "Email")}<input className="input" name="email" type="email" required /></label>
+        <label className="field">{t("Rol", "Role")}<RoleSelect defaultValue="viewer" /></label>
       </div>
       <div><Submit pending={t("Creando…", "Creating…")}>{t("Crear invitación", "Create invitation")}</Submit></div>
       <Msg s={s} />
       {typeof s.data?.link === "string" && <CopyField value={s.data.link} />}
+    </form>
+  );
+}
+
+function RoleSelect({ defaultValue, label }: { defaultValue: Role; label?: string }) {
+  const t = useT();
+  return (
+    <select className="input" name="role" defaultValue={defaultValue} aria-label={label}>
+      {ASSIGNABLE.map((r) => <option key={r} value={r}>{t(...ROLE_LABEL[r])}</option>)}
+    </select>
+  );
+}
+
+/** Cambiar el rol de alguien del equipo (solo administradores). */
+export function RoleForm({ userId, role, email }: { userId: string; role: Role; email: string }) {
+  const t = useT();
+  const [s, action] = useActionState(changeRoleAction, {});
+  return (
+    <form action={action} className="role-form">
+      <input type="hidden" name="user_id" value={userId} />
+      <RoleSelect defaultValue={role} label={t(`Rol de ${email}`, `Role of ${email}`)} />
+      <Submit pending={t("Guardando…", "Saving…")}>{t("Cambiar", "Change")}</Submit>
+      <Msg s={s} />
     </form>
   );
 }

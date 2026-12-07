@@ -10,7 +10,7 @@ export async function PanelShell({ current, title, sub, actions, back, children 
     "/panel/inmuebles": [tt("Inmuebles", "Properties"), tt("Tu cartera con el estado de cada expediente.", "Your portfolio with the status of every file.")],
     "/panel/inmuebles/nuevo": [tt("Añadir inmueble", "Add property"), tt("Con la dirección o la referencia catastral generamos el informe y abrimos su expediente.", "From the address or cadastral reference we generate the report and open its file.")],
     "/panel/importar": [tt("Importar del CRM", "Import from CRM"), ""],
-    "/panel/equipo": [tt("Equipo", "Team"), tt("Agentes con acceso a la cartera de la agencia.", "Agents with access to the agency's portfolio.")],
+    "/panel/equipo": [tt("Equipo", "Team"), tt("Quién tiene acceso a la agencia y qué puede hacer cada uno.", "Who has access to the agency and what each person can do.")],
     "/panel/ajustes": [tt("Ajustes", "Settings"), tt("Portales, marca, integración con tu CRM y equipo.", "Portals, branding, CRM integration and team.")],
     "/panel/ajustes/marca": [tt("Marca e integración", "Brand and integration"), tt("Cómo se ve tu agencia en los informes y cómo se conecta tu CRM.", "How your agency looks in reports and how your CRM connects.")],
     "/panel/nuevo": [tt("Nuevo", "New"), tt("Escribe o dicta lo que te acaban de contar y Urbalens crea el contacto, el inmueble, la oportunidad y la visita.", "Type or dictate what you've just been told and Urbalens creates the contact, property, opportunity and visit.")],

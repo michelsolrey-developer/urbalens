@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { member } from "@/lib/agency/api-auth";
+import { audit } from "@/lib/agency/audit-log";
+import { AI_ACTION } from "@/lib/agency/audit-core";
 import { agencyAccess } from "@/lib/accounts-core";
 import { TRIAL_OVER } from "@/lib/agency/service";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -19,7 +21,7 @@ const Body = z.object({
 
 /** La persona confirma (con sus cambios) o descarta una propuesta del agente. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const r = await member();
+  const r = await member("agente.confirmar");
   if ("error" in r) return r.error;
   if (!agencyAccess(r.m.agency).writable) return NextResponse.json({ error: TRIAL_OVER }, { status: 402 });
   const chat = await getAgentChat(r.m, (await ctx.params).id);
@@ -38,6 +40,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const input = b.input ?? action.input;
     const done = await executeAction(r.m, { ...action, input }, input, { force: b.force, useContactId: b.use_contact_id });
     next = { ...next, input, status: done.status, result: done.result };
+    if (done.status === "hecha") await audit({ agencyId: r.m.agency.id, actor: "ia", userId: r.m.userId, role: r.m.role, action: "ia.accion", label: AI_ACTION[action.type] ?? action.type, entity: "chat", entityId: chat.id, via: "agente" });
   }
 
   const actions = chat.actions.map((a) => (a.id === action.id ? next : a));

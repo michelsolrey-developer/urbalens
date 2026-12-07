@@ -1,12 +1,13 @@
 "use server";
+import { requireMember } from "@/lib/agency/audit";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { assertWritable, getAssetForMember, requireMembership } from "@/lib/agency/service";
+import { assertWritable, getAssetForMember } from "@/lib/agency/service";
 import type { Listing } from "@/lib/agency/automations";
 
 /** Aprueba el anuncio preparado por el agente, tal cual, desde la vista general. */
 export async function approveListingAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("anuncio.aprobar", "/panel");
   assertWritable(m.agency);
   const asset = await getAssetForMember(m, String(fd.get("asset") ?? ""));
   const prev = asset?.listing as Listing | null;

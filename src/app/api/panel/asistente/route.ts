@@ -11,7 +11,7 @@ const Body = z.object({ query: z.string().trim().min(5).max(200) });
 
 /** Paso 1: busca la finca y sus viviendas en el Catastro y abre la conversación. */
 export async function POST(req: Request) {
-  const r = await member();
+  const r = await member("asistente.usar");
   if ("error" in r) return r.error;
   const lim = await limited("assistant", r.m.userId);
   if (lim) return lim;

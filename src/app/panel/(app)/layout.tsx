@@ -34,9 +34,12 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   // Aviso de la prueba gratuita: días que quedan y activos usados, o solo lectura si ha terminado.
   const access = agencyAccess(m.agency);
   const t = await getT();
-  const notice = access.plan !== "prueba" ? null
+  const trialNotice = access.plan !== "prueba" ? null
     : access.expired ? { level: "red" as const, text: t("La prueba gratuita ha terminado: el panel está en solo lectura. Elige un plan para seguir trabajando.", "The free trial has ended: the dashboard is read-only. Choose a plan to keep working.") }
     : { level: "info" as const, text: t(`Prueba gratuita: ${access.daysLeft === 1 ? "queda 1 día" : `quedan ${access.daysLeft} días`} · ${assets} de ${access.assetLimit} inmuebles activos.`, `Free trial: ${access.daysLeft === 1 ? "1 day left" : `${access.daysLeft} days left`} · ${assets} of ${access.assetLimit} active properties.`) };
+  // Rol de Lectura: se dice arriba, para que nadie se encuentre con un «sin permiso» por sorpresa.
+  const readOnly = m.role === "viewer" ? { level: "info" as const, text: t("Tienes acceso de Lectura: puedes verlo todo, pero no cambiar nada. Para preparar o aprobar, pide otro rol a un administrador.", "You have Read-only access: you can see everything but not change anything. To prepare or approve, ask an admin for another role.") } : null;
+  const notice = trialNotice?.level === "red" ? trialNotice : readOnly ?? trialNotice;
   return (
     <Suspense>
       <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending, agentRuns }} agents={agentsOn ? { paused: !!agentState?.paused, reason: agentState?.paused_reason ?? null } : null} notice={notice} superadmin={superadmin} unread={unread}>{children}</AppChrome>

@@ -9,13 +9,14 @@ import { crossCheck, extractDocument, type DocKind as AiDocKind } from "@/lib/ai
 import type { ReportSections } from "@/lib/report/types";
 import { agencyAccess, newAssetsCount, TRIAL_ASSETS, trialEnd } from "@/lib/accounts-core";
 import { isSensitiveDoc } from "./activity";
+import type { Role } from "./roles-core";
 import { representationAlerts } from "./representation-core";
 import { claimAccountType, getAccountType, AGENCY_ONLY } from "@/lib/accounts";
 import { computeAlerts, DOC_LABEL, docDates, worstLevel, type AgencyDoc, type Alert, type ContractLite, type DocKind, type Operation } from "./alerts";
 import { REJECT_ALERT_DAYS, REJECT_PREFIX, rejectionAlerts, rejectionBody, verifyDocument, type Verdict } from "./doc-verify";
 
 export type Agency = { id: string; name: string; slug: string | null; brand_color: string; logo_url: string | null; contact_email: string | null; contact_phone: string | null; website: string | null; plan: string; trial_ends_at: string | null; legal_name: string | null; tax_id: string | null };
-export type Role = "owner" | "admin" | "agent";
+export type { Role } from "./roles-core";
 export type Membership = { agency: Agency; role: Role; userId: string; email: string | null };
 
 export const AGENCY_COLS = "id, name, slug, brand_color, logo_url, contact_email, contact_phone, website, plan, trial_ends_at, legal_name, tax_id";
@@ -334,7 +335,7 @@ export async function agencyFromApiKey(req: Request): Promise<string | null> {
  * Crea una invitación y devuelve su enlace para compartirlo (email, WhatsApp…). Al abrirlo, el agente
  * entra con su email (enlace mágico) y queda unido a la agencia si el email coincide.
  */
-export async function inviteMember(m: Membership, email: string, role: "admin" | "agent", origin: string) {
+export async function inviteMember(m: Membership, email: string, role: Exclude<Role, "owner">, origin: string) {
   assertWritable(m.agency);
   const db = createAdminClient();
   const { data: inv, error } = await db.from("agency_invites").insert({ agency_id: m.agency.id, email: email.trim().toLowerCase(), role, invited_by: m.userId }).select("token").single();
@@ -353,6 +354,19 @@ export async function acceptInvite(token: string, user: { id: string; email?: st
   if (error) return { ok: false as const, error: error.message };
   await db.from("agency_invites").update({ accepted_at: new Date().toISOString() }).eq("id", inv.id);
   return { ok: true as const, agencyId: inv.agency_id as string };
+}
+
+/** Cambia el rol de alguien del equipo. Al titular no se le cambia, ni nadie se cambia a sí mismo. */
+export async function setMemberRole(m: Membership, userId: string, role: Exclude<Role, "owner">) {
+  assertWritable(m.agency);
+  if (userId === m.userId) throw new Error("No puedes cambiar tu propio rol.");
+  const db = createAdminClient();
+  const { data } = await db.from("agency_members").select("role").eq("agency_id", m.agency.id).eq("user_id", userId).maybeSingle();
+  if (!data) throw new Error("Esa persona no está en el equipo.");
+  if (data.role === "owner") throw new Error("El rol del titular no se cambia.");
+  const { error } = await db.from("agency_members").update({ role }).eq("agency_id", m.agency.id).eq("user_id", userId);
+  if (error) throw new Error(error.message);
+  return data.role as Role;
 }
 
 /** Agencia completa por id (para la API con clave y los procesos programados). */

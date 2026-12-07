@@ -1,7 +1,8 @@
 "use server";
+import { requireMember } from "@/lib/agency/audit";
 import { lredirect } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
-import { getAssetForMember, requireMembership } from "@/lib/agency/service";
+import { getAssetForMember } from "@/lib/agency/service";
 import { createContract, getContract, saveContractBody, saveContractData, setContractStatus, validateContract } from "@/lib/contracts/service";
 import type { ContractData, DepositData, RentalData } from "@/lib/contracts/model";
 import type { ActionState } from "./actions";
@@ -12,7 +13,7 @@ const bool = (fd: FormData, k: string) => fd.get(k) === "on";
 const path = (assetId: string, id: string) => `/panel/inmuebles/${assetId}/contratos/${id}`;
 
 export async function createContractAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("contrato.crear", "/panel");
   const assetId = str(fd, "asset_id");
   const kind = str(fd, "kind") === "arras" ? "arras" : "alquiler";
   if (!(await getAssetForMember(m, assetId))) return lredirect("/panel/inmuebles");
@@ -50,7 +51,7 @@ function dataFrom(kind: "alquiler" | "arras", fd: FormData): ContractData {
 }
 
 export async function saveContractDataAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("contrato.editar", "/panel");
   const c = await getContract(m, str(fd, "id"));
   if (!c) return { error: "Contrato no encontrado." };
   try {
@@ -62,7 +63,7 @@ export async function saveContractDataAction(_: ActionState, fd: FormData): Prom
 }
 
 export async function saveContractBodyAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("contrato.editar", "/panel");
   const c = await getContract(m, str(fd, "id"));
   if (!c) return { error: "Contrato no encontrado." };
   try { await saveContractBody(m, c, String(fd.get("body") ?? "")); } catch (e) { return { error: e instanceof Error ? e.message : "No se pudo guardar." }; }
@@ -71,7 +72,7 @@ export async function saveContractBodyAction(_: ActionState, fd: FormData): Prom
 }
 
 export async function validateContractAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("contrato.validar", "/panel");
   const c = await getContract(m, str(fd, "id"));
   if (!c) return { error: "Contrato no encontrado." };
   const checked = Object.fromEntries(fd.getAll("check").map((k) => [String(k), true]));
@@ -81,7 +82,7 @@ export async function validateContractAction(_: ActionState, fd: FormData): Prom
 }
 
 export async function contractStatusAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("contrato.estado", "/panel");
   const c = await getContract(m, str(fd, "id"));
   if (!c) return;
   const s = str(fd, "status");

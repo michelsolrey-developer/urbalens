@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 /** Alta rápida, paso 2: crea o enlaza el contacto, el inmueble, la oportunidad y la visita confirmados. */
 export async function POST(req: Request) {
-  const r = await member();
+  const r = await member("inmueble.crear");
   if ("error" in r) return r.error;
   const parsed = IntakeCreate.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Revisa los datos." }, { status: 400 });

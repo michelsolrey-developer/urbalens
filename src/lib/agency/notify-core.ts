@@ -1,3 +1,4 @@
+import type { Role } from "./roles-core";
 /* Avisos: qué situaciones generan un aviso y a quién le llega (puro: tiene tests). */
 import type { Alert } from "./alerts";
 
@@ -89,11 +90,11 @@ export function candidates(s: NotifyState): Candidate[] {
   return out;
 }
 
-export type Member = { user_id: string; role: "owner" | "admin" | "agent" };
+export type Member = { user_id: string; role: Role };
 export type Prefs = { scope: "mios" | "agencia" | null; kinds: string[] };
 
 /** Alcance por defecto: quien administra ve toda la agencia; un agente, lo suyo (y lo que no tiene agente). */
-export const defaultScope = (role: Member["role"]) => (role === "agent" ? "mios" : "agencia");
+export const defaultScope = (role: Member["role"]) => (role === "owner" || role === "admin" ? "agencia" : "mios");
 
 /** Quién recibe un aviso, según su alcance y los tipos que ha elegido. */
 export function recipients(c: Candidate, members: Member[], prefs: Map<string, Prefs>): string[] {

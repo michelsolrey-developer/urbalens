@@ -7,7 +7,7 @@ export const maxDuration = 300;
 
 /** El agente de contratos redacta el texto (puede tardar un par de minutos). */
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const r = await member();
+  const r = await member("contrato.generar");
   if (r.error) return r.error;
   const lim = await limited("writer", r.m.agency.id);
   if (lim) return lim;

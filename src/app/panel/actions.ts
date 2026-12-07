@@ -1,4 +1,5 @@
 "use server";
+import { auditMember, requireMember } from "@/lib/agency/audit";
 import { lredirect } from "@/i18n/server";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
@@ -8,8 +9,9 @@ import { DOC_LABEL, type DocKind } from "@/lib/agency/alerts";
 import { parseCrmCsv } from "@/lib/agency/import";
 import {
   acceptInvite, addAssets, addDocument, assertWritable, canManage, createAgency, createApiKey, createShare, currentUser, getMembership,
-  HEX, inviteMember, normalizeOperation, recomputeAgency, requireMembership,
+  HEX, inviteMember, normalizeOperation, recomputeAgency, setMemberRole,
 } from "@/lib/agency/service";
+import { ASSIGNABLE, ROLE_LABEL, type Role } from "@/lib/agency/roles-core";
 import { AGENCY_ONLY, claimAccountType } from "@/lib/accounts";
 import { agencyAccess } from "@/lib/accounts-core";
 import { DocumentRejected } from "@/lib/agency/service";
@@ -48,7 +50,7 @@ export async function createAgencyAction(_: ActionState, fd: FormData): Promise<
 }
 
 export async function updateAgencyAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/ajustes");
+  const m = await requireMember("agencia.marca", "/panel/ajustes");
   if (!canManage(m)) return { error: "Solo los administradores pueden cambiar la marca." };
   const parsed = AgencyForm.safeParse({ name: str(fd, "name"), brand_color: str(fd, "brand_color"), logo_url: str(fd, "logo_url"), website: str(fd, "website"), contact_email: str(fd, "contact_email"), contact_phone: str(fd, "contact_phone") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
@@ -61,7 +63,7 @@ export async function updateAgencyAction(_: ActionState, fd: FormData): Promise<
 /* ------------------------------ Cartera ------------------------------ */
 
 export async function addAssetAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/inmuebles/nuevo");
+  const m = await requireMember("inmueble.crear", "/panel/inmuebles/nuevo");
   const query = str(fd, "query");
   if (query.length < 5) return { error: "Escribe la dirección (calle y número) o la referencia catastral." };
   const isRc = /^[0-9A-Z]{14}([0-9A-Z]{6})?$/i.test(query.replace(/\s/g, ""));
@@ -81,7 +83,7 @@ export async function addAssetAction(_: ActionState, fd: FormData): Promise<Acti
 }
 
 export async function previewImportAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  await requireMembership("/panel/importar");
+  await requireMember("importar.previsualizar", "/panel/importar");
   const text = str(fd, "csv");
   if (text.length < 10) return { error: "Pega el contenido del CSV o elige un archivo." };
   const r = parseCrmCsv(text);
@@ -90,7 +92,7 @@ export async function previewImportAction(_: ActionState, fd: FormData): Promise
 }
 
 export async function importAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/importar");
+  const m = await requireMember("inmueble.importar", "/panel/importar");
   const r = parseCrmCsv(str(fd, "csv"));
   if (!r.rows.length) return { error: "No hay filas válidas." };
   if (r.rows.length > 500) return { error: "Importa como máximo 500 inmuebles por vez." };
@@ -102,7 +104,7 @@ export async function importAction(_: ActionState, fd: FormData): Promise<Action
 }
 
 export async function deleteAssetAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("inmueble.borrar", "/panel");
   if (!canManage(m) || !agencyAccess(m.agency).writable) return;
   await deleteAssetWithFiles(m.agency.id, str(fd, "id"));
   revalidatePath("/panel");
@@ -110,7 +112,7 @@ export async function deleteAssetAction(fd: FormData) {
 }
 
 export async function retryAssetAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("inmueble.reintentar", "/panel");
   assertWritable(m.agency);
   const id = str(fd, "id");
   await createAdminClient().from("agency_assets").update({ report_status: "pendiente", report_error: null }).eq("id", id).eq("agency_id", m.agency.id);
@@ -118,7 +120,7 @@ export async function retryAssetAction(fd: FormData) {
 }
 
 export async function refreshAlertsAction() {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("inmueble.alertas", "/panel");
   await recomputeAgency(m.agency.id);
   revalidatePath("/panel");
 }
@@ -128,7 +130,7 @@ export async function refreshAlertsAction() {
 const KINDS = Object.keys(DOC_LABEL) as DocKind[];
 
 export async function addDocumentAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("documento.subir", "/panel");
   const assetId = str(fd, "asset_id");
   const kind = str(fd, "kind") as DocKind;
   const text = str(fd, "text");
@@ -147,7 +149,7 @@ export async function addDocumentAction(_: ActionState, fd: FormData): Promise<A
 }
 
 export async function deleteDocumentAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("documento.borrar", "/panel");
   const db = createAdminClient();
   const assetId = str(fd, "asset_id");
   await db.from("agency_documents").delete().eq("id", str(fd, "id")).eq("agency_id", m.agency.id);
@@ -157,7 +159,7 @@ export async function deleteDocumentAction(fd: FormData) {
 }
 
 export async function shareAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("informe.compartir", "/panel");
   const comment = str(fd, "comment");
   if (comment.length > 2000) return { error: "El comentario es demasiado largo (máx. 2.000 caracteres)." };
   try {
@@ -170,7 +172,7 @@ export async function shareAction(_: ActionState, fd: FormData): Promise<ActionS
 }
 
 export async function revokeShareAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("informe.revocar", "/panel");
   await createAdminClient().from("agency_shares").update({ revoked_at: new Date().toISOString() }).eq("id", str(fd, "id")).eq("agency_id", m.agency.id);
   revalidatePath(`/panel/inmuebles/${str(fd, "asset_id")}`);
   revalidatePath("/panel/compartidos");
@@ -179,22 +181,39 @@ export async function revokeShareAction(fd: FormData) {
 /* ------------------------------ Equipo ------------------------------ */
 
 export async function inviteAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/equipo");
+  const m = await requireMember("equipo.invitar", "/panel/equipo");
   if (!canManage(m)) return { error: "Solo los administradores pueden invitar." };
   const email = z.string().email().safeParse(str(fd, "email"));
   if (!email.success) return { error: "Email no válido." };
-  const role = str(fd, "role") === "admin" ? "admin" : "agent";
+  // Quien entra nuevo empieza en Lectura salvo que se elija otro rol.
+  const asked = str(fd, "role");
+  const role = (ASSIGNABLE as string[]).includes(asked) ? (asked as (typeof ASSIGNABLE)[number]) : "viewer";
   const r = await inviteMember(m, email.data, role, await origin());
   revalidatePath("/panel/equipo");
   return { ok: true, data: { link: r.link }, message: "Invitación creada. Envía este enlace al agente:" };
 }
 
 export async function removeMemberAction(fd: FormData) {
-  const m = await requireMembership("/panel/equipo");
+  const m = await requireMember("equipo.quitar", "/panel/equipo");
   const userId = str(fd, "user_id");
   if (!canManage(m) || userId === m.userId) return;
   await createAdminClient().from("agency_members").delete().eq("agency_id", m.agency.id).eq("user_id", userId).neq("role", "owner");
   revalidatePath("/panel/equipo");
+}
+
+export async function changeRoleAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const userId = str(fd, "user_id");
+  const m = await requireMember("equipo.rol", "/panel/equipo", { entity: "miembro", id: userId });
+  const role = str(fd, "role");
+  if (!(ASSIGNABLE as string[]).includes(role)) return { error: "Rol no válido." };
+  try {
+    const prev = await setMemberRole(m, userId, role as (typeof ASSIGNABLE)[number]);
+    await auditMember(m, "equipo.rol", { entity: "miembro", entityId: userId, label: `${ROLE_LABEL[prev][0]} → ${ROLE_LABEL[role as Role][0]}` });
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+  revalidatePath("/panel/equipo");
+  return { ok: true, message: "Rol cambiado." };
 }
 
 export async function acceptInviteAction(fd: FormData) {
@@ -209,7 +228,7 @@ export async function acceptInviteAction(fd: FormData) {
 /* ------------------------------ API ------------------------------ */
 
 export async function createApiKeyAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/ajustes");
+  const m = await requireMember("clave.crear", "/panel/ajustes");
   if (!canManage(m)) return { error: "Solo los administradores pueden crear claves." };
   const key = await createApiKey(m, str(fd, "name") || "CRM");
   revalidatePath("/panel/ajustes", "layout");
@@ -217,7 +236,7 @@ export async function createApiKeyAction(_: ActionState, fd: FormData): Promise<
 }
 
 export async function revokeApiKeyAction(fd: FormData) {
-  const m = await requireMembership("/panel/ajustes");
+  const m = await requireMember("clave.revocar", "/panel/ajustes");
   if (!canManage(m)) return;
   await createAdminClient().from("agency_api_keys").update({ revoked_at: new Date().toISOString() }).eq("id", str(fd, "id")).eq("agency_id", m.agency.id);
   revalidatePath("/panel/ajustes", "layout");

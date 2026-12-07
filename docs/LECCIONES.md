@@ -47,6 +47,12 @@ leer desde fuera de la sesión. Se activan con `UL_FIXTURES=1` y nunca en produc
 `react-hooks/set-state-in-effect` prohíbe copiar localStorage a un estado en un efecto. Se usa `useSyncExternalStore`
 con un `subscribe` propio (ver `VisitList`).
 
+### Cada acción nueva, con su permiso
+Las acciones del panel empiezan con `requireMember("clave")` (o `member("clave")` en la API), y la clave vive en
+`ACTIONS` (`src/lib/agency/audit-core.ts`) con el permiso que pide. Así se comprueba el rol y queda en el registro.
+**Regla:** nada de `requireMembership(` en un archivo `*actions.ts`; lo que sale fuera (publicar, enviar, compartir)
+pide «aprobar», no «escribir».
+
 ## Revisar rápido
 
 - `npm run capturas`: 21 capturas en escritorio y móvil, comparadas píxel a píxel con `tests/capturas/referencia`,

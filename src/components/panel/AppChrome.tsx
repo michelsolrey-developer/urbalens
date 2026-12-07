@@ -1,5 +1,6 @@
 "use client";
 import Link from "@/i18n/Link";
+import { ROLE_LABEL } from "@/lib/agency/roles-core";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { usePath, useT } from "@/i18n/client";
@@ -30,7 +31,7 @@ type Props = {
 /** Armazón del panel: barra lateral fija (desplegable en móvil) y barra superior con buscador. */
 export function AppChrome({ agency, user, counts, notice, superadmin = false, unread = 0, agents = null, children }: Props) {
   const t = useT();
-  const ROLE: Record<string, string> = { owner: t("Propietario", "Owner"), admin: t("Administrador", "Admin"), agent: t("Agente", "Agent") };
+  const ROLE = Object.fromEntries(Object.entries(ROLE_LABEL).map(([k, v]) => [k, t(...v)])) as Record<string, string>;
   const path = usePath();
   const sp = useSearchParams();
   // El menú queda abierto solo en la página donde se abrió: al navegar se cierra sin efecto ni render extra.

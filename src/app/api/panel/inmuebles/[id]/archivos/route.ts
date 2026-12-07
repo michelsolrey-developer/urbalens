@@ -12,7 +12,7 @@ const Body = z.object({
 
 /** Prepara la subida directa de un archivo al almacén privado (devuelve un enlace firmado de un solo uso). */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const r = await memberAsset(ctx);
+  const r = await memberAsset(ctx, "documento.subir");
   if (r.error) return r.error;
   const parsed = Body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Archivo no válido." }, { status: 400 });

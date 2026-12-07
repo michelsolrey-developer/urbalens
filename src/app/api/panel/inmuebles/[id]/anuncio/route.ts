@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { memberAsset } from "@/lib/agency/api-auth";
+import { memberAsset, permit } from "@/lib/agency/api-auth";
 import type { Listing } from "@/lib/agency/automations";
 import { prepareListing } from "@/lib/agency/listing";
 import { limited } from "@/lib/rate-limit";
@@ -10,7 +10,7 @@ export const maxDuration = 120;
 
 /** Agente de anuncios: genera (o regenera) el anuncio en ES/CA/EN con la ficha técnica. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const r = await memberAsset(ctx);
+  const r = await memberAsset(ctx, "inmueble.anuncio");
   if (r.error) return r.error;
   const lim = await limited("writer", r.m.agency.id);
   if (lim) return lim;
@@ -30,13 +30,14 @@ const Save = z.object({ es: Lang, ca: Lang, en: Lang, approve: z.boolean().defau
 
 /** Guarda los cambios de la agencia y, si se pide, aprueba el anuncio. */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const r = await memberAsset(ctx);
+  const r = await memberAsset(ctx, "inmueble.anuncio");
   if (r.error) return r.error;
   const prev = r.asset.listing as Listing | null;
   if (!prev) return NextResponse.json({ error: "Primero genera el anuncio." }, { status: 409 });
   const parsed = Save.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: "Revisa el título y la descripción de cada idioma." }, { status: 400 });
   const { approve, ...texts } = parsed.data;
+  if (approve) { const no = await permit(r.m, "anuncio.aprobar", { entity: "inmueble", id: r.asset.id }); if (no) return no; }
   const listing: Listing = { ...prev, ...texts, approved_at: approve ? new Date().toISOString() : null, approved_by: approve ? r.m.userId : null };
   const db = createAdminClient();
   await db.from("agency_assets").update({ listing, updated_at: new Date().toISOString() }).eq("id", r.asset.id);

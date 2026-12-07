@@ -11,7 +11,7 @@ const Body = z.object({ message: z.string().trim().min(5).max(4000) });
 
 /** Borrador de respuesta a un interesado con los datos del expediente y el anuncio. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const r = await memberAsset(ctx);
+  const r = await memberAsset(ctx, "inmueble.respuesta");
   if (r.error) return r.error;
   const lim = await limited("writer", r.m.agency.id);
   if (lim) return lim;

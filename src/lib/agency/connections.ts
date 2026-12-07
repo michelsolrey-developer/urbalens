@@ -1,4 +1,6 @@
 import "server-only";
+import { audit } from "./audit-log";
+import { AGENT_NAME } from "./audit-core";
 /**
  * Conexiones de correo de la agencia (hoy Google; Microsoft queda pendiente) y los trabajos que leen la bandeja:
  * - gmail.sync: busca los correos nuevos y encola uno por correo.
@@ -199,6 +201,8 @@ export async function sendReply(agencyId: string, runId: string, text: string, u
   await db().from("agency_agent_runs").update({ status: "enviada", sent_via: "gmail", sent_connection_id: c.id, scheduled_send_at: null, draft: text, decided_by: userId, decided_at: new Date().toISOString() }).eq("id", runId);
   await addActivity({ agency: { id: agencyId } as Agency, userId: userId as string }, { contact_id: run.contact_id, asset_id: run.asset_id, lead_id: run.lead_id, kind: "email", actor: userId ? "persona" : "ia", body: `${{ documentacion: "Recordatorio de documentación enviado", seguimiento: "Seguimiento enviado" }[run.agent_kind as string] ?? "Respuesta enviada"}${userId ? "" : " por el agente (automático)"}: «${text.slice(0, 400)}»` });
   if (run.lead_id) await db().from("agency_leads").update({ status: "contactado", updated_at: new Date().toISOString() }).eq("id", run.lead_id).eq("status", "nuevo");
+  // Con persona: la envió ella al aprobar. Sin persona: la envió el agente solo (modo autónomo).
+  await audit({ agencyId, actor: userId ? "persona" : "ia", userId, action: "ia.envio", label: AGENT_NAME[run.agent_kind as string] ?? "Agente de IA", entity: "envio", entityId: runId, via: userId ? "panel" : "agente" });
   return true;
 }
 
@@ -213,6 +217,7 @@ export async function sendPlain(agencyId: string, to: string, subject: string, b
   if (!token) return false;
   const { data: ag } = await db().from("agencies").select("name").eq("id", agencyId).single();
   await gmail.send(token, buildRaw({ to, subject, body, fromName: ag?.name ?? null }));
+  await audit({ agencyId, actor: "sistema", action: "sistema.envio", label: subject.split(":")[0].slice(0, 80), via: "sistema" });
   return true;
 }
 

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "@/i18n/Link";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requireMembership } from "@/lib/agency/service";
+import { canManage, requireMembership } from "@/lib/agency/service";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { portalSummary } from "@/lib/agency/portals";
-import { IcBell, IcBrush, IcChevron, IcGlobe, IcMail, IcUpload, IcUsers } from "@/components/panel/Icons";
+import { IcBell, IcBrush, IcChevron, IcGlobe, IcMail, IcShield, IcUpload, IcUsers } from "@/components/panel/Icons";
 import { getPrefs } from "@/lib/agency/notify";
 import { NOTIF_KINDS } from "@/lib/agency/notify-core";
 import { getLang } from "@/i18n/server";
@@ -56,9 +56,14 @@ export default async function SettingsHub() {
     },
     {
       href: "/panel/equipo", icon: IcUsers, title: t("Equipo", "Team"),
-      text: t("Agentes con acceso a la cartera e invitaciones.", "Agents with access to the portfolio, and invitations."),
+      text: t("Quién tiene acceso, con qué rol, e invitaciones.", "Who has access, with which role, and invitations."),
       meta: [t(`${members ?? 0} miembro${members === 1 ? "" : "s"}`, `${members ?? 0} member${members === 1 ? "" : "s"}`)],
     },
+    ...(canManage(m) ? [{
+      href: "/panel/ajustes/registro", icon: IcShield, title: t("Registro de actividad", "Activity log"),
+      text: t("Quién hizo qué y cuándo: el equipo, la IA y los envíos. No se puede editar ni borrar.", "Who did what and when: the team, the AI and what was sent. It can't be edited or deleted."),
+      meta: [t("Solo administradores", "Admins only")],
+    }] : []),
   ];
   return (
     <PanelShell m={m} current="/panel/ajustes">

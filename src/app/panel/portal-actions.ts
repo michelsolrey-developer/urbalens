@@ -1,6 +1,7 @@
 "use server";
+import { requireMember } from "@/lib/agency/audit";
 import { revalidatePath } from "next/cache";
-import { requireMembership } from "@/lib/agency/service";
+
 import { ensureFeedToken, PortalData, savePortalConnection, savePortalData, setPublish } from "@/lib/agency/portals";
 import { CRED_FIELDS, parseCredentials, PORTALS, type PortalId } from "@/lib/agency/portals-core";
 import type { ActionState } from "./actions";
@@ -14,7 +15,7 @@ export async function savePortalDataAction(assetId: string, input: unknown): Pro
   if (!UUID.test(assetId)) return { error: "Datos no válidos." };
   const parsed = PortalData.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Datos no válidos." };
-  const m = await requireMembership("/panel");
+  const m = await requireMember("portal.datos", "/panel");
   try { await savePortalData(m, assetId, parsed.data); } catch (e) { return fail(e, "No se pudo guardar."); }
   revalidatePath(`/panel/inmuebles/${assetId}`);
   revalidatePath("/panel/inmuebles");
@@ -25,7 +26,7 @@ export async function savePortalDataAction(assetId: string, input: unknown): Pro
 export async function togglePublishAction(fd: FormData) {
   const id = String(fd.get("id") ?? "");
   if (!UUID.test(id)) return;
-  const m = await requireMembership("/panel/inmuebles");
+  const m = await requireMember("anuncio.publicar", "/panel/inmuebles");
   await setPublish(m, id, fd.get("on") === "1");
   revalidatePath("/panel/inmuebles");
   revalidatePath(`/panel/inmuebles/${id}`);
@@ -33,7 +34,7 @@ export async function togglePublishAction(fd: FormData) {
 
 /** Crea (o cambia) el enlace secreto del feed de la agencia. Cambiarlo deja de funcionar el anterior. */
 export async function feedTokenAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/ajustes/portales");
+  const m = await requireMember("portal.feed", "/panel/ajustes/portales");
   try { await ensureFeedToken(m, fd.get("regenerate") === "1"); } catch (e) { return fail(e, "No se pudo crear el enlace."); }
   refreshSettings();
   return { ok: true, message: fd.get("regenerate") === "1" ? "Enlace cambiado: actualízalo en los portales." : "Enlace del feed creado." };
@@ -45,7 +46,7 @@ export async function portalConnectionAction(_: ActionState, fd: FormData): Prom
   if (!(portal in PORTALS)) return { error: "Portal no válido." };
   const status = String(fd.get("status") ?? "") as "pendiente" | "solicitado" | "activo" | "pausado";
   if (!["pendiente", "solicitado", "activo", "pausado"].includes(status)) return { error: "Estado no válido." };
-  const m = await requireMembership("/panel/ajustes/portales");
+  const m = await requireMember("portal.conexion", "/panel/ajustes/portales");
   let credentials: Record<string, string> | null | undefined;
   if (fd.get("save_credentials") === "1") {
     const c = parseCredentials(portal, Object.fromEntries(Object.keys(CRED_FIELDS).map((k) => [k, fd.get(k)])));

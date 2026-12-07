@@ -4,7 +4,7 @@ import { exportContact } from "@/lib/agency/crm";
 
 /** Derecho de acceso y portabilidad: descarga en JSON de todo lo que la agencia guarda del contacto. */
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const r = await member();
+  const r = await member("contacto.exportar");
   if (r.error) return r.error;
   const data = await exportContact(r.m, (await ctx.params).id);
   if (!data) return NextResponse.json({ error: "Contacto no encontrado." }, { status: 404 });

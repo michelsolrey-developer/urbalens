@@ -1,8 +1,9 @@
 "use server";
+import { requireMember } from "@/lib/agency/audit";
 import { lredirect } from "@/i18n/server";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { canManage, requireMembership } from "@/lib/agency/service";
+import { canManage } from "@/lib/agency/service";
 import { addActivity, createContact, createLead, deleteContact, linkContact, setLeadStatus, unlinkContact, updateContact, updateLead, upsertContacts, type ContactInput, type ContactRole, type LeadStatus } from "@/lib/agency/crm";
 import { parseContactsCsv } from "@/lib/agency/import";
 import { syncFeed } from "@/lib/agency/feed";
@@ -23,7 +24,7 @@ function contactFrom(fd: FormData): ContactInput {
 }
 
 export async function createContactAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/contactos");
+  const m = await requireMember("contacto.crear", "/panel/contactos");
   try {
     const r = await createContact(m, { ...contactFrom(fd), source: "manual" }, { allowDuplicate: fd.get("force") === "1" });
     if (!r.contact) return { error: `Ya existe un contacto con ese email o teléfono: ${r.duplicates.map((d) => d.full_name).join(", ")}. Ábrelo o confirma que es otra persona.`, data: { duplicates: r.duplicates } };
@@ -39,14 +40,14 @@ export async function createContactAction(_: ActionState, fd: FormData): Promise
 }
 
 export async function updateContactAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/contactos");
+  const m = await requireMember("contacto.editar", "/panel/contactos");
   try { await updateContact(m, str(fd, "id"), contactFrom(fd)); } catch (e) { return err(e, "No se pudo guardar."); }
   revalidatePath(`/panel/contactos/${str(fd, "id")}`);
   return { ok: true, message: "Contacto guardado." };
 }
 
 export async function deleteContactAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/contactos");
+  const m = await requireMember("contacto.suprimir", "/panel/contactos");
   if (!canManage(m)) return { error: "Solo los administradores pueden suprimir contactos." };
   try { await deleteContact(m, str(fd, "id")); } catch (e) { return err(e, "No se pudo suprimir."); }
   revalidatePath("/panel/contactos");
@@ -54,7 +55,7 @@ export async function deleteContactAction(_: ActionState, fd: FormData): Promise
 }
 
 export async function linkContactAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("contacto.vincular", "/panel");
   const assetId = str(fd, "asset_id");
   try { await linkContact(m, assetId, str(fd, "contact_id"), str(fd, "role") as ContactRole); } catch (e) { return err(e, "No se pudo vincular."); }
   revalidatePath(`/panel/inmuebles/${assetId}`);
@@ -62,13 +63,13 @@ export async function linkContactAction(_: ActionState, fd: FormData): Promise<A
 }
 
 export async function unlinkContactAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("contacto.desvincular", "/panel");
   await unlinkContact(m, str(fd, "asset_id"), str(fd, "contact_id"), str(fd, "role"));
   revalidatePath(`/panel/inmuebles/${str(fd, "asset_id")}`);
 }
 
 export async function createLeadAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/leads");
+  const m = await requireMember("oportunidad.crear", "/panel/leads");
   try {
     let contactId = str(fd, "contact_id");
     if (!contactId) {
@@ -84,7 +85,7 @@ export async function createLeadAction(_: ActionState, fd: FormData): Promise<Ac
 }
 
 export async function setLeadStatusAction(fd: FormData) {
-  const m = await requireMembership("/panel/leads");
+  const m = await requireMember("oportunidad.mover", "/panel/leads");
   await setLeadStatus(m, str(fd, "id"), str(fd, "status") as LeadStatus, str(fd, "lost_reason") || null);
   revalidatePath("/panel/leads");
   const back = str(fd, "back");
@@ -92,7 +93,7 @@ export async function setLeadStatusAction(fd: FormData) {
 }
 
 export async function addActivityAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("actividad.crear", "/panel");
   const body = str(fd, "body");
   if (body.length < 2) return { error: "Escribe la nota." };
   const due = str(fd, "due_at");
@@ -104,14 +105,14 @@ export async function addActivityAction(_: ActionState, fd: FormData): Promise<A
 }
 
 export async function completeTaskAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("actividad.hecha", "/panel");
   await createAdminClient().from("agency_activities").update({ done_at: new Date().toISOString() }).eq("id", str(fd, "id")).eq("agency_id", m.agency.id);
   const back = str(fd, "back");
   if (back.startsWith("/panel")) revalidatePath(back);
 }
 
 export async function importContactsAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/importar");
+  const m = await requireMember("contacto.importar", "/panel/importar");
   const r = parseContactsCsv(str(fd, "csv"));
   if (!r.rows.length) return { error: "No hay filas con nombre. Revisa que la primera fila tenga las cabeceras (nombre, email, teléfono…)." };
   try {
@@ -122,7 +123,7 @@ export async function importContactsAction(_: ActionState, fd: FormData): Promis
 }
 
 export async function syncFeedAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  const m = await requireMembership("/panel/importar");
+  const m = await requireMember("crm.sincronizar", "/panel/importar");
   if (!canManage(m)) return { error: "Solo los administradores pueden conectar el CRM." };
   const r = await syncFeed(m.agency.id, str(fd, "feed_url"));
   revalidatePath("/panel/importar");
@@ -133,7 +134,7 @@ export async function syncFeedAction(_: ActionState, fd: FormData): Promise<Acti
 
 /** Una persona confirma los datos sensibles que extrajo el lector de documentos. */
 export async function confirmDocumentAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("documento.confirmar", "/panel");
   const id = str(fd, "id"), assetId = str(fd, "asset_id");
   const db = createAdminClient();
   const { data: doc } = await db.from("agency_documents").select("kind").eq("id", id).eq("agency_id", m.agency.id).maybeSingle();
@@ -145,7 +146,7 @@ export async function confirmDocumentAction(fd: FormData) {
 
 /** Crea (o renueva) el enlace de subida para el propietario o el administrador de un inmueble. */
 export async function createUploadLinkAction(fd: FormData) {
-  const m = await requireMembership("/panel");
+  const m = await requireMember("documento.enlace", "/panel");
   const assetId = str(fd, "asset_id");
   const audience = str(fd, "audience") === "administrador" ? "administrador" : "propietario";
   const { getAssetForMember } = await import("@/lib/agency/service");
@@ -157,7 +158,7 @@ export async function createUploadLinkAction(fd: FormData) {
 
 /** Mover una oportunidad de etapa desde el tablero (arrastrar y soltar). */
 export async function moveLeadAction(id: string, status: string, lostReason: string | null): Promise<ActionState> {
-  const m = await requireMembership("/panel/leads");
+  const m = await requireMember("oportunidad.mover", "/panel/leads");
   const { LEAD_STATUS } = await import("@/lib/agency/crm");
   if (!LEAD_STATUS.some(([k]) => k === status)) return { error: "Etapa no válida." };
   try { await setLeadStatus(m, id, status as LeadStatus, lostReason); } catch (e) { return err(e, "No se pudo mover la oportunidad."); }
@@ -174,7 +175,7 @@ export type LeadDetail = {
 
 /** Ficha de una oportunidad para abrirla sin cambiar de página. */
 export async function getLeadAction(id: string): Promise<LeadDetail | null> {
-  const m = await requireMembership("/panel/leads");
+  const m = await requireMember("oportunidad.ver", "/panel/leads");
   const db = createAdminClient();
   const [{ data: l }, { data: acts }] = await Promise.all([
     db.from("agency_leads").select("id, kind, status, budget, zone, needs, source, lost_reason, created_at, stage_changed_at, agency_contacts(id, full_name, phone, email), agency_assets(id, address, title)").eq("id", id).eq("agency_id", m.agency.id).maybeSingle(),
@@ -193,7 +194,7 @@ export async function getLeadAction(id: string): Promise<LeadDetail | null> {
 }
 
 export async function updateLeadAction(id: string, i: { kind?: "comprador" | "inquilino" | "propietario"; budget?: number | null; zone?: string | null; needs?: string | null }): Promise<ActionState> {
-  const m = await requireMembership("/panel/leads");
+  const m = await requireMember("oportunidad.editar", "/panel/leads");
   try { await updateLead(m, id, i); } catch (e) { return err(e, "No se pudo guardar."); }
   revalidatePath("/panel/leads");
   return { ok: true, message: "Guardado." };
@@ -201,7 +202,7 @@ export async function updateLeadAction(id: string, i: { kind?: "comprador" | "in
 
 /** Nota rápida en una oportunidad (también queda en la ficha del contacto). */
 export async function leadNoteAction(id: string, kind: string, body: string): Promise<ActionState> {
-  const m = await requireMembership("/panel/leads");
+  const m = await requireMember("oportunidad.nota", "/panel/leads");
   if (body.trim().length < 2) return { error: "Escribe la nota." };
   if (!["nota", "llamada", "email", "whatsapp"].includes(kind)) return { error: "Tipo no válido." };
   const { data: l } = await createAdminClient().from("agency_leads").select("contact_id, asset_id").eq("id", id).eq("agency_id", m.agency.id).maybeSingle();
