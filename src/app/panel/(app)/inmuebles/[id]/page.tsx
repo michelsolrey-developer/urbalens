@@ -44,6 +44,9 @@ import { contactLinks, nextVisit, prepFacts, prepQuestions } from "@/lib/agency/
 import { ownerLinks, selectionFor } from "@/lib/agency/selection";
 import { canSend, listConnections } from "@/lib/agency/connections";
 import { Candidates } from "@/components/panel/Candidates";
+import { can } from "@/lib/agency/roles-core";
+import { OwnerProposal } from "@/components/panel/OwnerProposal";
+import { proposalContext, listProposals } from "@/lib/agency/captacion";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -122,6 +125,8 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const prep = sp.vista === "preparar";
   const onSite = sp.vista === "visita";
   const cands = sp.vista === "candidatos";
+  const offer = sp.vista === "propuesta";
+  const [pCtx, pRows] = offer ? await Promise.all([proposalContext(m, a), listProposals(m.agency.id, a.id)]) : [null, []];
   // Selección de candidatos: solo se calcula al abrir esa pestaña.
   const [sel, oLinks, conns] = cands ? await Promise.all([selectionFor(m, a), ownerLinks(m.agency.id, a.id), listConnections(m.agency.id)]) : [null, [], []];
   const visit = nextVisit((acts ?? []) as ActivityItem[]);
@@ -161,12 +166,15 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
         <div className="card ct-banner" role="status">{t("Posible duplicado: el mismo inmueble está también en", "Possible duplicate: the same property is also in")} {twins.slice(0, 3).map((x, i) => <span key={x.id}>{i > 0 && ", "}<Link href={`/panel/inmuebles/${x.id}`}>{x.title || x.address || x.external_ref || t("otro expediente", "another file")}</Link></span>)}{twins.length > 3 && t(` y ${twins.length - 3} más`, ` and ${twins.length - 3} more`)}. {t("Revisa si debes unificarlos.", "Check whether you should merge them.")}</div>
       )}
       <div className="auto-tabs vp-tabs" role="tablist" aria-label={t("Vista de la ficha", "File view")}>
-        <Link href={`/panel/inmuebles/${a.id}`} role="tab" aria-selected={!prep && !onSite && !cands} className="bo-tab">{t("Expediente", "File")}</Link>
+        <Link href={`/panel/inmuebles/${a.id}`} role="tab" aria-selected={!prep && !onSite && !cands && !offer} className="bo-tab">{t("Expediente", "File")}</Link>
+        <Link href={`/panel/inmuebles/${a.id}?vista=propuesta`} role="tab" aria-selected={offer} className="bo-tab">{a.stage === "captacion" ? t("Propuesta · captación", "Proposal · acquisition") : t("Propuesta al propietario", "Owner proposal")}</Link>
         <Link href={`/panel/inmuebles/${a.id}?vista=preparar`} role="tab" aria-selected={prep} className="bo-tab">{t("Preparar la visita", "Prepare the viewing")}</Link>
         <Link href={`/panel/inmuebles/${a.id}?vista=visita`} role="tab" aria-selected={onSite} className="bo-tab">{t("En la visita", "At the viewing")}</Link>
         <Link href={`/panel/inmuebles/${a.id}?vista=candidatos`} role="tab" aria-selected={cands} className="bo-tab">{t("Candidatos y ofertas", "Candidates and offers")}</Link>
       </div>
-      {cands && sel ? (
+      {offer && pCtx ? (
+        <OwnerProposal lang={lang} assetId={a.id} stage={a.stage ?? "cartera"} ctx={pCtx} rows={pRows} site={site} canWrite={can(m.role, "escribir")} />
+      ) : cands && sel ? (
         <Candidates lang={lang} sel={sel} links={oLinks} site={site} canSend={conns.some(canSend)}
           asset={{ id: a.id, operation: a.operation, price: a.price == null ? null : Number(a.price), chosen_reason: a.chosen_reason ?? null, chosen_at: a.chosen_at ?? null }} />
       ) : onSite ? (() => {

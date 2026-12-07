@@ -119,7 +119,7 @@ describe("documentación, anuncios y seguimiento", () => {
   const now = new Date("2026-12-10T10:00:00Z");
   const ago = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
   it("todos se pueden configurar y cada uno tiene sus acciones", () => {
-    for (const k of ["documentacion", "anuncios", "seguimiento"] as const) {
+    for (const k of ["documentacion", "anuncios", "seguimiento", "captacion"] as const) {
       expect(CATALOG.find((c) => c.kind === k)?.ready).toBe(true);
       expect(DEFAULT_INSTRUCTIONS[k]).toBeTruthy();
       expect(protectedCriteria(DEFAULT_INSTRUCTIONS[k]!)).toEqual([]);

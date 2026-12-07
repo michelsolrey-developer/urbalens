@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
 import { UsageBeacon } from "./UsageBeacon";
 import { NotificationBell } from "./NotificationBell";
-import { IcAgent, IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers } from "./Icons";
+import { IcAgent, IcAlert, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcKey, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers } from "./Icons";
 import { firstName } from "@/lib/agency/analytics-core";
 import { pauseAgentsAction, resumeAgentsAction } from "@/app/panel/agent-actions";
 
@@ -74,6 +74,7 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
   const crm: [string, string, React.FC<{ size?: number }>, boolean][] = [
     ["/panel/contactos", t("Contactos", "Contacts"), IcContacts, path.startsWith("/panel/contactos")],
     ["/panel/leads", t("Oportunidades", "Opportunities"), IcFunnel, path === "/panel/leads"],
+    ["/panel/captacion", t("Captación", "Acquisition"), IcKey, path === "/panel/captacion"],
   ];
   const second: [string, string, React.FC<{ size?: number }>, boolean][] = [
     ["/panel/equipo", t("Equipo", "Team"), IcUsers, path === "/panel/equipo"],

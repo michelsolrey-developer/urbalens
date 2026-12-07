@@ -10,7 +10,7 @@ import { trialKind } from "@/lib/agency/agents-ops";
 import { saveVisitSettings } from "@/lib/agency/visits";
 
 const PATH = "/panel/agentes/interesados";
-const KINDS: AgentKind[] = ["interesados", "documentacion", "anuncios", "seguimiento"];
+const KINDS: AgentKind[] = ["interesados", "documentacion", "anuncios", "seguimiento", "captacion"];
 /** El agente del formulario (campo oculto «kind»); por defecto, el de interesados. */
 const kindOf = (fd?: FormData | null): AgentKind => { const k = String(fd?.get("kind") ?? "interesados") as AgentKind; return KINDS.includes(k) ? k : "interesados"; };
 const done = () => { revalidatePath("/panel/agentes", "layout"); };

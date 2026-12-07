@@ -14,7 +14,7 @@ export const CATALOG: { kind: AgentKind; group: "operacion" | "captacion"; name:
   { kind: "documentacion", group: "operacion", ready: true, name: ["Documentación y verificación", "Documents and verification"], desc: ["Recuerda al propietario y al administrador lo que falta del expediente, con su enlace de subida, cada pocos días y con tu tono. Lo que suben se contrasta con los registros oficiales.", "Reminds the owner and the building manager what's missing from the file, with their upload link, every few days and in your tone. What they upload is checked against official registers."] },
   { kind: "anuncios", group: "operacion", ready: true, name: ["Anuncios", "Listings"], desc: ["Prepara el anuncio en español, catalán e inglés con las fotos y los datos oficiales, con tu estilo. Puede hacerlo solo en cuanto el inmueble tiene fotos; publicarlo siempre lo decides tú.", "Writes the listing in Spanish, Catalan and English with the photos and official data, in your style. It can do it on its own once the property has photos; publishing is always your call."] },
   { kind: "visitas", group: "operacion", ready: false, where: "/panel/agentes/interesados", name: ["Visitas", "Viewings"], desc: ["Propone huecos agrupados en jornadas, el interesado reserva desde un enlace, recibe la confirmación y el recordatorio, y puede cambiar la hora. Se configura en el agente de interesados.", "Offers slots grouped into viewing days; the enquirer books from a link, gets the confirmation and reminder, and can change the time. Set up in the lead qualification agent."] },
-  { kind: "captacion", group: "captacion", ready: false, name: ["Captación de propietarios", "Owner prospecting"], desc: ["Detecta oportunidades (anuncios de particulares, pisos que llevan meses publicados) y prepara el mensaje. Lo envía una persona.", "Spots opportunities (private listings, flats listed for months) and drafts the message. A person sends it."] },
+  { kind: "captacion", group: "captacion", ready: true, name: ["Captación de propietarios", "Owner prospecting"], desc: ["Hace el seguimiento de las propuestas sin respuesta, retoma a los propietarios parados y avisa de los contratos de alquiler que terminan, con el mensaje preparado. Lo envía siempre una persona.", "Follows up unanswered proposals, picks up stalled owners and flags rental contracts that are ending, with the message drafted. A person always sends it."] },
   { kind: "seguimiento", group: "operacion", ready: true, name: ["Seguimiento de interesados", "Enquirer follow-up"], desc: ["Pregunta qué le pareció al día siguiente de la visita y retoma a quien lleva días sin responder, sin insistir de más.", "Asks how it went the day after a viewing and picks up with whoever has gone quiet, without overdoing it."] },
 ];
 
@@ -31,6 +31,10 @@ Firma con el nombre de la agencia.`,
 Empieza por lo que más se nota en las fotos: luz, distribución y estado.
 Menciona el transporte y los servicios cercanos si constan.
 Descripción de unas 150 palabras.`,
+  captacion: `Si el propietario no responde a la propuesta, escríbele a los 4 días; como mucho 2 seguimientos.
+Si un propietario que pidió información lleva 7 días sin noticias, retómalo.
+Avisa a los propietarios cuyo contrato de alquiler termina en los próximos 90 días y ofrece renovarlo o buscar inquilino.
+Tono cercano y profesional, de tú a tú. Firma con el nombre de la agencia.`,
   seguimiento: `Al día siguiente de una visita, pregunta qué le pareció y cuál sería el siguiente paso.
 Si un interesado lleva 5 días sin responder, escríbele otra vez; como mucho 2 seguimientos.
 No insistas a quien ha dicho que no le interesa.
@@ -54,6 +58,11 @@ export const KIND_ACTIONS: Partial<Record<AgentKind, ActionSpec[]>> = {
   ],
   anuncios: [
     { key: "preparar_anuncio", label: ["Preparar el anuncio", "Prepare the listing"], def: "borrador", options: ["borrador", "automatico"], words: { borrador: ["Cuando lo pidas", "When you ask"], automatico: ["Solo, cuando hay fotos", "On its own, once there are photos"] } },
+  ],
+  captacion: [
+    { key: "seguir_propuesta", label: ["Seguimiento de la propuesta sin respuesta", "Follow up an unanswered proposal"], def: "aprobacion", options: ["borrador", "aprobacion"] },
+    { key: "retomar_propietario", label: ["Retomar al propietario parado", "Pick up a stalled owner"], def: "aprobacion", options: ["borrador", "aprobacion"] },
+    { key: "fin_contrato", label: ["Avisar de que termina su contrato de alquiler", "Flag that their rental contract is ending"], def: "aprobacion", options: ["borrador", "aprobacion"] },
   ],
   seguimiento: [
     { key: "tras_visita", label: ["Preguntar qué le pareció la visita", "Ask how the viewing went"], def: "aprobacion" },
@@ -88,6 +97,9 @@ export const RulesSchema = z.object({
   afterVisitHours: z.number().int().min(1).max(168).nullable().optional(),
   staleDays: z.number().int().min(1).max(60).nullable().optional(),
   maxFollowUps: z.number().int().min(0).max(5).nullable().optional(),
+  // Captación
+  proposalDays: z.number().int().min(1).max(30).nullable().optional(),
+  contractDays: z.number().int().min(15).max(365).nullable().optional(),
 });
 export type Rules = z.infer<typeof RulesSchema>;
 
@@ -154,6 +166,10 @@ ${UNDERSTAND_COMMON}
 ${UNDERSTAND_COMMON}
 {"tone":string,"words":number,"mustMention":[string],"avoid":[string],"other":[string]}
 - words: longitud aproximada de la descripción en palabras. mustMention: lo que hay que mencionar si consta. avoid: palabras o enfoques a evitar.`,
+  captacion: `Conviertes las instrucciones que una inmobiliaria da a su agente de captación de propietarios en reglas JSON.
+${UNDERSTAND_COMMON}
+{"proposalDays":number,"staleDays":number,"maxFollowUps":number,"contractDays":number,"tone":string,"signature":string,"other":[string]}
+- proposalDays: días sin respuesta a la propuesta antes de escribir. staleDays: días sin noticias de un propietario antes de retomarlo. maxFollowUps: seguimientos como máximo por propietario. contractDays: con cuántos días de antelación avisar del fin del contrato de alquiler.`,
   seguimiento: `Conviertes las instrucciones que una inmobiliaria da a su agente de seguimiento de interesados en reglas JSON.
 ${UNDERSTAND_COMMON}
 {"afterVisitHours":number,"staleDays":number,"maxFollowUps":number,"language":"del_interesado"|"espanol","tone":string,"other":[string]}

@@ -65,3 +65,7 @@ pide «aprobar», no «escribir».
   agencia, no la de Urbalens: cada ruta nueva de este tipo se añade a la lista de exclusión de `SiteChrome.tsx`.
 - Una contraoferta deja «superada» la oferta a la que responde: al mostrar la negociación, enseña las dos (la oferta
   original y la contraoferta abierta), nunca «Sin oferta».
+- Los `<textarea>` de texto normal llevan `className="input txt"`: sin `txt` salen en monoespaciada y con 240 px
+  de alto (el estilo base es para pegar CSV).
+- Un tablero de columnas (`.cap-board`) no puede tener ancho mínimo fijo por columna: con el menú lateral, a 1280 px
+  la última columna quedaba cortada. Columnas `minmax(0, 1fr)` y menos columnas por debajo de 1180 px.

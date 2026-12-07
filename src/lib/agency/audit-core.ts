@@ -80,6 +80,11 @@ export const ACTIONS = {
   "candidato.deshacer": { perm: "aprobar", label: "Deshacer la elección de candidato" },
   "candidato.descartar": { perm: "aprobar", label: "Cerrar y avisar a los candidatos no elegidos" },
   "propietario.terna": { perm: "aprobar", label: "Enviar candidatos al propietario" },
+  "captacion.alta": { perm: "escribir", label: "Dar de alta un propietario en captación" },
+  "captacion.fase": { perm: "escribir", label: "Mover una oportunidad de captación" },
+  "captacion.encargo": { perm: "aprobar", label: "Marcar el encargo como firmado" },
+  "propuesta.crear": { perm: "escribir", label: "Preparar la propuesta al propietario" },
+  "propuesta.revocar": { perm: "escribir", label: "Anular un enlace de propuesta" },
 
   // Administra.
   "agencia.marca": { perm: "administrar", label: "Cambiar la marca de la agencia" },
@@ -109,6 +114,7 @@ export const SYSTEM_LABEL: Record<string, string> = {
   "ia.envio_programado": "Envío programado por la IA",
   "sistema.envio": "Correo enviado desde Urbalens",
   "propietario.decision": "El propietario ha respondido a la terna",
+  "propuesta.respuesta": "El propietario ha respondido a la propuesta",
 };
 
 /** Qué hizo la IA al confirmar una propuesta (tipo de acción del agente → texto). */

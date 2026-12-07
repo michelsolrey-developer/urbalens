@@ -22,7 +22,7 @@ export function OwnerChoice({ token, options }: { token: string; options: { lead
           <label><input type="radio" name="lead_id" value="hablar" /> Prefiero hablarlo antes</label>
         </div>
       </fieldset>
-      <label className="field">Comentario para la inmobiliaria (opcional)<textarea className="input" name="comment" rows={3} maxLength={800} /></label>
+      <label className="field">Comentario para la inmobiliaria (opcional)<textarea className="input txt" name="comment" rows={3} maxLength={800} /></label>
       <Go />
       {s.error && <p className="error" role="alert">{s.error}</p>}
     </form>

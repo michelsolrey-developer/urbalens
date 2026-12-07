@@ -88,7 +88,7 @@ type Row = PortalAsset & { portals_updated_at: string | null; property_id: strin
 /** Inmuebles de la agencia marcados para portales, con lo que falta a cada uno. */
 export async function portalAssets(agencyId: string) {
   const db = createAdminClient();
-  const { data } = await db.from("agency_assets").select(ASSET_COLS).eq("agency_id", agencyId).eq("publish_portals", true).order("updated_at", { ascending: false }).limit(2000);
+  const { data } = await db.from("agency_assets").select(ASSET_COLS).eq("agency_id", agencyId).eq("publish_portals", true).neq("stage", "captacion").order("updated_at", { ascending: false }).limit(2000);
   const rows = (data ?? []) as unknown as Row[];
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
@@ -168,6 +168,10 @@ export async function setPublish(m: Membership, assetId: string, on: boolean) {
   assertWritable(m.agency);
   const now = new Date().toISOString();
   const db = createAdminClient();
+  if (on) {
+    const { data: a } = await db.from("agency_assets").select("stage").eq("id", assetId).eq("agency_id", m.agency.id).maybeSingle();
+    if (a?.stage === "captacion") throw new Error("Este inmueble está en captación: márcalo como encargo firmado antes de publicarlo.");
+  }
   const { data, error } = await db.from("agency_assets").update({ publish_portals: on, portals_updated_at: now, updated_at: now }).eq("id", assetId).eq("agency_id", m.agency.id).select("id").maybeSingle();
   if (error || !data) throw new Error("No se pudo guardar.");
   await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "persona", section: "anuncio", body: on ? "Marcado para publicar en portales." : "Quitado de los portales.", done_at: now, created_by: m.userId });

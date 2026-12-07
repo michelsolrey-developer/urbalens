@@ -4,6 +4,7 @@ import Link from "@/i18n/Link";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { canManage, requireMembership } from "@/lib/agency/service";
 import { getAgent, listRuns, listVersions, type Run } from "@/lib/agency/agents";
+import { captPolicy } from "@/lib/agency/captacion-core";
 import { CATALOG, actionsFor, followPolicy, reminderPolicy, type AgentKind, type Autonomy, type Rules } from "@/lib/agency/agents-core";
 import { canSend, listConnections } from "@/lib/agency/connections";
 import { InstructionsForm, RunCard, TrialButton } from "@/components/panel/AgentForms";
@@ -14,7 +15,7 @@ import { locale, makeT, type T } from "@/i18n/core";
 export const dynamic = "force-dynamic";
 
 /** Agentes que se configuran con esta página (el de interesados tiene la suya). */
-const KINDS = ["documentacion", "anuncios", "seguimiento"] as const;
+const KINDS = ["documentacion", "anuncios", "seguimiento", "captacion"] as const;
 type Kind = (typeof KINDS)[number];
 const isKind = (k: string): k is Kind => (KINDS as readonly string[]).includes(k);
 
@@ -50,6 +51,18 @@ function understood(kind: Kind, r: Rules, t: T): [string, string | null][] {
       ...also,
     ];
   }
+  if (kind === "captacion") {
+    const p = captPolicy(r);
+    return [
+      [t("Propuesta sin respuesta", "Unanswered proposal"), t(`Escribe a los ${p.proposalDays} días`, `Writes after ${p.proposalDays} days`)],
+      [t("Propietario parado", "Stalled owner"), t(`Retoma a los ${p.staleDays} días sin noticias`, `Follows up after ${p.staleDays} quiet days`)],
+      [t("Como mucho", "At most"), t(`${p.max} seguimientos por propietario`, `${p.max} follow-ups per owner`)],
+      [t("Fin de contrato", "Contract end"), t(`Avisa ${p.contractDays} días antes`, `Flags ${p.contractDays} days before`)],
+      [t("Tono", "Tone"), r.tone ?? null],
+      [t("Firma", "Signature"), r.signature ?? null],
+      ...also,
+    ];
+  }
   return [
     [t("Tono", "Tone"), r.tone ?? null],
     [t("Longitud", "Length"), r.words ? t(`Unas ${r.words} palabras`, `About ${r.words} words`) : null],
@@ -60,6 +73,12 @@ function understood(kind: Kind, r: Rules, t: T): [string, string | null][] {
 }
 
 const LOCKS: Record<Kind, [string, string][]> = {
+  captacion: [
+    ["Nunca envía solo: cada mensaje a un propietario lo aprueba una persona.", "Never sends on its own: a person approves every message to an owner."],
+    ["Solo escribe a propietarios con los que ya hay relación: lo pidieron, recibieron una propuesta o tienen un contrato con la agencia.", "Only writes to owners you already deal with: they asked, got a proposal or have a contract with you."],
+    ["Nunca escribe a quien pidió no ser contactado y no pasa del número de seguimientos que digas.", "Never writes to anyone who asked not to be contacted, and never goes over your follow-up limit."],
+    ["No inventa precios ni valoraciones, ni da consejos legales.", "Doesn't invent prices or valuations, or give legal advice."],
+  ],
   documentacion: [
     ["Solo recuerda a quien ya tiene su enlace de subida y solo lo que falta del expediente.", "Only reminds people who already have their upload link, and only about what's missing."],
     ["Nunca pide datos bancarios, contraseñas ni nada fuera de la lista.", "Never asks for bank details, passwords or anything off the list."],
@@ -81,6 +100,13 @@ const LOCKS: Record<Kind, [string, string][]> = {
 };
 
 const COPY: Record<Kind, { sub: [string, string]; on: [string, string]; empty: [string, string]; trial: [string, string]; trialBusy: [string, string]; trialHelp: [string, string] }> = {
+  captacion: {
+    sub: ["Seguimiento de propuestas, propietarios parados y contratos que terminan. Lo envía siempre una persona.", "Proposal follow-ups, stalled owners and ending contracts. A person always sends."],
+    on: ["Activo: revisa cada mañana tus propuestas, tus propietarios en captación y los contratos de alquiler", "Active: every morning it checks your proposals, owners in acquisition and rental contracts"],
+    empty: ["Nada pendiente. Cuando toque escribir a un propietario, aquí tendrás el mensaje preparado.", "Nothing pending. When an owner needs a message, it will be ready here."],
+    trial: ["Ver a quién escribiría hoy", "See who it would write to today"], trialBusy: ["Revisando tu captación…", "Checking your acquisition…"],
+    trialHelp: ["A qué propietarios escribiría ahora y qué les diría, con tus instrucciones. No se envía nada.", "Which owners it would write to now and what it would say. Nothing is sent."],
+  },
   documentacion: {
     sub: ["Recuerda al propietario y al administrador lo que falta, con su enlace de subida.", "Reminds the owner and the manager what's missing, with their upload link."],
     on: ["Activo: revisa cada mañana los expedientes con enlace de subida y documentos pendientes", "Active: every morning it checks files with an upload link and pending documents"],
