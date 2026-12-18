@@ -1800,3 +1800,20 @@ table.tbl.bo-compact { min-width: 0; }
   .rt-table tr > :first-child { grid-column: 1 / -1; display: block; padding: 0; border: 0; }
   .rt-table td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
 }
+
+/* ── Panel de agencias · reglas visuales (2026-12-18) ──────────────────────────────────────────────────────────
+   Una sola fuente (Geist) para títulos y texto; la serif queda solo en la marca. Tamaños: 26 títulos de página, 14 texto
+   y botones, 13 secundario, 12 hora y etiquetas. El verde es para la acción principal y los enlaces; lo seleccionado
+   (menú, pestañas, selectores) va en gris y tinta. Botones de 40 px (44 en pantallas táctiles). */
+:root { --f-ui: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif; }
+.app { --f-body: var(--f-ui); --f-display: var(--f-ui); font-family: var(--f-ui); font-size: 14px; line-height: 1.5; }
+.app :is(h1, h2, h3) { font-weight: 600; letter-spacing: -.01em; }
+.app .pg-head h1 { font-size: 26px; line-height: 1.2; letter-spacing: -.015em; }
+.app-logo .sw { font-family: var(--font-display), Georgia, serif; }
+.app-nav a, .app-nav button { font-size: 14px; }
+.app-nav a.on { background: var(--soft); color: var(--ink); font-weight: 600; }
+.app-nav a.on .badge { background: var(--ink); color: var(--bg); }
+.app .btn { min-height: 40px; padding-block: 0; }
+.app .btn.sm { min-height: 32px; }
+@media (pointer: coarse) { .app .btn, .app .btn.sm { min-height: 44px; } }
+.app-nav.nav-ind::before { background: var(--soft); }
