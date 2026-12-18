@@ -8,7 +8,7 @@ import { clip, dueIso, matchedTerms, matches, parseInput, toolJson, type AgentAc
 import { STAGE_LABEL, type LeadStage } from "./analytics-core";
 import { parseRejection, REJECT_PREFIX } from "./doc-verify";
 import { allowed } from "./audit";
-import { listSuppliers, ordersForSupplier, saveSupplier, setSupplierActive } from "@/lib/messaging/service";
+import { caseBoard, inbox, listSuppliers, ordersForSupplier, saveSupplier, setSupplierActive } from "@/lib/messaging/service";
 import { suggestSuppliers, TRADES, type Trade } from "@/lib/messaging/messaging-core";
 
 /*
@@ -178,6 +178,20 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
           trabajos_hechos: r.jobs_done, estado: r.active ? "activo" : "pausado", actualizado: madrid(r.updated_at),
           ordenes: orders.slice(0, 20).map((o) => ({ id: o.id, estado: o.status, trabajo: clip(o.description as string | null, 200), presupuesto_eur: o.quote_amount, importe_final_eur: o.final_amount, fecha: madrid(o.scheduled_start as string | null), valoracion: o.rating, actualizada: madrid(o.updated_at as string) })),
         }) };
+      }
+      case "ver_bandeja": {
+        const i = p.data as { vista?: "te_necesita" | "esperando" | "en_marcha" | "todos" | "cerrados"; terminos?: string[] };
+        const vista = i.vista ?? "te_necesita";
+        const board = await caseBoard(id);
+        const base = vista === "cerrados"
+          ? (await inbox(id, "cerradas")).map((r) => ({ ...r, state: { bucket: "cerrado", label: "Cerrado", tone: "" } }))
+          : vista === "todos" ? board.rows : board.rows.filter((r) => r.state.bucket === vista);
+        const rows = base.filter((r) => matches([r.ref, r.subject, r.address, ...r.people.map((x) => x.name)], i.terminos));
+        return { content: toolJson({ vista, contadores: board.counts, total: rows.length, casos: rows.slice(0, 40).map((r) => ({
+          id: r.id, referencia: r.ref, asunto: r.subject, inmueble: r.address, estado: r.state.label, grupo: r.state.bucket,
+          personas: r.people.map((x) => `${x.name} (${x.role})`), ultimo_mensaje: r.last ? clip(r.last.body, 160) : null, ultimo_de: r.last ? (r.last.direction === "saliente" ? "Gestor IA" : r.last.who) : null,
+          actualizado: madrid(r.lastAt), enlace: `/panel/bandeja/${r.id}`,
+        })) }) };
       }
       case "consultar_vivienda": {
         const chat = await startChat(m, (p.data as { direccion: string }).direccion);

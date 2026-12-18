@@ -8,6 +8,7 @@ import { getT } from "@/i18n/server";
 import { isSuperadmin } from "@/lib/backoffice/server";
 import { maybeSyncAgency, unreadCount } from "@/lib/agency/notify";
 import { kickQueue } from "@/lib/jobs/all";
+import { inboxCount } from "@/lib/messaging/service";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const db = createAdminClient();
   const count = async (f?: (q: ReturnType<typeof base>) => ReturnType<typeof base>) => (await (f ? f(base()) : base())).count ?? 0;
   const base = () => db.from("agency_assets").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id);
-  const [assets, red, pending, superadmin, unread, agentRuns, agentsOn, agentState] = await Promise.all([
+  const [assets, red, pending, superadmin, unread, agentRuns, agentsOn, agentState, inbox] = await Promise.all([
     count(),
     count((q) => q.eq("alert_level", "red")),
     count((q) => q.in("report_status", ["pendiente", "generando"])),
@@ -26,6 +27,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     db.from("agency_agent_runs").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id).eq("status", "propuesta").then((r) => r.count ?? 0),
     db.from("agency_agents").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id).eq("enabled", true).then((r) => r.count ?? 0),
     db.from("agency_agent_state").select("paused, paused_reason").eq("agency_id", m.agency.id).maybeSingle().then((r) => r.data),
+    inboxCount(m.agency.id).catch(() => 0),
   ]);
   // Revisa si hay avisos nuevos después de responder (como mucho cada 5 minutos por agencia).
   after(() => maybeSyncAgency(m.agency.id));
@@ -42,7 +44,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const notice = trialNotice?.level === "red" ? trialNotice : readOnly ?? trialNotice;
   return (
     <Suspense>
-      <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending, agentRuns }} agents={agentsOn ? { paused: !!agentState?.paused, reason: agentState?.paused_reason ?? null } : null} notice={notice} superadmin={superadmin} unread={unread}>{children}</AppChrome>
+      <AppChrome agency={m.agency} user={{ email: m.email, role: m.role }} counts={{ assets, red, pending, agentRuns, inbox }} agents={agentsOn ? { paused: !!agentState?.paused, reason: agentState?.paused_reason ?? null } : null} notice={notice} superadmin={superadmin} unread={unread}>{children}</AppChrome>
     </Suspense>
   );
 }

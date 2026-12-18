@@ -32,3 +32,4 @@ export const IcBell = P(<><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" /><
 export const IcMail = P(<><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4 7 8 6 8-6" /></>);
 export const IcAgent = P(<><rect x="5" y="8" width="14" height="11" rx="3" /><path d="M12 8V4.5M9.5 13h.01M14.5 13h.01M9.5 16h5" /></>);
 export const IcWrench = P(<><path d="M14.7 6.3a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3Z" /><path d="M14.7 6.3a4 4 0 0 1 5-2l-2.6 2.6.3 2.1 2.1.3 2.6-2.6a4 4 0 0 1-2 5" /><path d="M8.5 16.5 5 20" /></>);
+export const IcInbox = P(<><path d="M3.5 13.5 6 5.5h12l2.5 8v5h-17Z" /><path d="M3.5 13.5h5l1.2 2.5h4.6l1.2-2.5h5" /></>);

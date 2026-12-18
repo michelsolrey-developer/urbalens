@@ -137,3 +137,34 @@ export function supplierRow(i: SupplierInput) {
   const fee = i.fee != null && Number.isFinite(i.fee) && i.fee >= 0 ? Math.round(i.fee * 100) / 100 : null;
   return { name: name.slice(0, 160), company: clip(i.company, 160), trades, zones, phone, email, preferred_channel: channel, callout_fee: fee, notes: clip(i.notes, 1000) };
 }
+
+/* ------------------------------ Bandeja ------------------------------ */
+
+export type Bucket = "te_necesita" | "esperando" | "en_marcha";
+export type CaseSignals = {
+  needsReply: boolean; pendingApproval: number; failed: number;
+  order: { status: string } | null; last: { direction: string; who: string | null } | null;
+};
+export type CaseState = { bucket: Bucket; label: string; tone: "no" | "warn" | "ok" | "" };
+
+/**
+ * En qué grupo de la bandeja va un caso y qué etiqueta lleva. Sin IA: solo con lo que ya está registrado.
+ * Primero lo que necesita a una persona, después lo que espera a otro y, por último, lo que avanza solo.
+ */
+export function caseState(s: CaseSignals): CaseState {
+  const o = s.order?.status ?? null;
+  if (s.failed) return { bucket: "te_necesita", label: "Mensaje sin entregar", tone: "no" };
+  if (s.needsReply) return { bucket: "te_necesita", label: s.last?.who ? `Responder a ${s.last.who.split(" ")[0]}` : "Por responder", tone: "no" };
+  if (o === "rechazada") return { bucket: "te_necesita", label: "Buscar otro proveedor", tone: "no" };
+  if (s.pendingApproval) return { bucket: "te_necesita", label: s.pendingApproval > 1 ? `${s.pendingApproval} mensajes por aprobar` : "Mensaje por aprobar", tone: "warn" };
+  if (o === "presupuestada") return { bucket: "te_necesita", label: "Presupuesto por aprobar", tone: "warn" };
+  if (o === "hecha") return { bucket: "te_necesita", label: "Comprobar el trabajo", tone: "warn" };
+  if (o === "enviada" || o === "aceptada") return { bucket: "esperando", label: "Esperando al proveedor", tone: "" };
+  if (!o && s.last?.direction === "saliente") return { bucket: "esperando", label: s.last.who ? `Esperando a ${s.last.who.split(" ")[0]}` : "Esperando respuesta", tone: "" };
+  if (o === "aprobada") return { bucket: "en_marcha", label: "Presupuesto aprobado", tone: "ok" };
+  if (o === "programada") return { bucket: "en_marcha", label: "Cita programada", tone: "ok" };
+  if (o === "verificada") return { bucket: "en_marcha", label: "Resuelto, por cerrar", tone: "ok" };
+  if (o === "borrador") return { bucket: "en_marcha", label: "Encargo en borrador", tone: "" };
+  if (o === "cancelada") return { bucket: "en_marcha", label: "Encargo cancelado", tone: "" };
+  return { bucket: "en_marcha", label: "En curso", tone: "" };
+}

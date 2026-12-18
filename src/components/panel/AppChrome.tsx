@@ -9,14 +9,14 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
 import { UsageBeacon } from "./UsageBeacon";
 import { NotificationBell } from "./NotificationBell";
-import { IcAgent, IcAlert, IcCalendar, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcKey, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers, IcWrench } from "./Icons";
+import { IcAgent, IcAlert, IcCalendar, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcKey, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers, IcWrench, IcInbox } from "./Icons";
 import { firstName } from "@/lib/agency/analytics-core";
 import { pauseAgentsAction, resumeAgentsAction } from "@/app/panel/agent-actions";
 
 type Props = {
   agency: { name: string; logo_url: string | null; brand_color: string; plan: string };
   user: { email: string | null; role: string };
-  counts: { assets: number; red: number; pending: number; agentRuns?: number };
+  counts: { assets: number; red: number; pending: number; agentRuns?: number; inbox?: number };
   notice?: { level: "info" | "red"; text: string } | null;
   /** Solo los superadmins de Urbalens ven el enlace al backoffice. */
   superadmin?: boolean;
@@ -83,6 +83,7 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
       ["/panel/captacion", t("Captación", "Acquisition"), IcKey, path === "/panel/captacion"],
     ]],
     ["nav-gestion", t("Gestión", "Management"), [
+      ["/panel/bandeja", t("Bandeja", "Inbox"), IcInbox, path.startsWith("/panel/bandeja"), counts.inbox ? <span key="bj" className="badge red" aria-label={t(`${counts.inbox} casos te necesitan`, `${counts.inbox} cases need you`)}>{counts.inbox}</span> : null],
       ["/panel/alquileres", t("Alquileres", "Rentals"), IcCalendar, path.startsWith("/panel/alquileres")],
       ["/panel/proveedores", t("Proveedores", "Suppliers"), IcWrench, path.startsWith("/panel/proveedores")],
     ]],

@@ -82,6 +82,7 @@ export const INPUTS = {
   consultar_vivienda: z.object({ direccion: z.string().trim().min(5).max(200) }),
   buscar_proveedores: z.object({ terminos: terms, oficio: TRADE.optional(), zona: z.string().trim().max(80).optional().nullable(), incluir_pausados: z.boolean().optional() }),
   ver_proveedor: z.object({ id: uuid }),
+  ver_bandeja: z.object({ vista: z.enum(["te_necesita", "esperando", "en_marcha", "todos", "cerrados"]).optional(), terminos: terms }),
   proponer_contacto: ContactFields,
   proponer_oportunidad: LeadFields.extend({ contacto_id: uuid }),
   registrar_solicitud: z.object({
@@ -153,6 +154,7 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   archivar_archivos: "Preparando dónde archivar los archivos",
   buscar_proveedores: "Buscando en los proveedores",
   ver_proveedor: "Abriendo la ficha del proveedor",
+  ver_bandeja: "Mirando la bandeja de casos",
   proponer_proveedor: "Preparando el proveedor",
   activar_proveedor: "Preparando el cambio del proveedor",
 };
@@ -175,6 +177,7 @@ export const TOOL_LABEL_EN: Record<ToolName, string> = {
   archivar_archivos: "Preparing where to file the attachments",
   buscar_proveedores: "Searching suppliers",
   ver_proveedor: "Opening the supplier record",
+  ver_bandeja: "Checking the case inbox",
   proponer_proveedor: "Preparing the supplier",
   activar_proveedor: "Preparing the supplier change",
 };
@@ -246,6 +249,7 @@ Qué puedes hacer:
 - Crear contactos, oportunidades y notas o tareas, y mover oportunidades de etapa, siempre como propuesta.
 - Abrir una consulta sobre una vivienda concreta (Catastro y fuentes públicas) con «consultar_vivienda».
 - Consultar los proveedores de la agencia (fontaneros, electricistas, cerrajeros…) con «buscar_proveedores» y «ver_proveedor». Para «¿a quién llamo para…?» pasa el «oficio» y la «zona»: vienen ordenados del más adecuado al menos. Dar de alta o editar un proveedor con «proponer_proveedor» (busca antes si ya existe; para editar pasa su «id») y pausarlo o reactivarlo con «activar_proveedor», siempre como propuesta. Los proveedores nunca ven el teléfono del inquilino ni del propietario.
+- Ver la bandeja de casos (incidencias con inquilinos, propietarios y proveedores) con «ver_bandeja». Por defecto trae lo que «te_necesita»: mensajes sin entregar, por responder o por aprobar, presupuestos por aprobar y trabajos por comprobar. Enlaza cada caso para que la persona lo abra.
 - Archivar en el expediente del inmueble correcto los archivos que la persona adjunta en el chat (fotos, planos, vídeos y documentos) con «archivar_archivos».
 
 Archivos adjuntos:
@@ -306,6 +310,7 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   mover_oportunidad: "Prepara el cambio de etapa de una oportunidad (con motivo si se pierde). No se aplica hasta que la persona confirme.",
   proponer_nota: "Prepara una nota, llamada, correo o mensaje para la actividad, o una tarea o visita con fecha para la agenda. No se guarda hasta que la persona confirme.",
   buscar_proveedores: "Busca proveedores de la agencia. Con «oficio» (y «zona» si la sabes) los ordena del más adecuado al menos: oficio, zona, valoración y trabajos hechos. «terminos» busca en nombre, empresa, zonas y notas. Por defecto solo los activos.",
+  ver_bandeja: "Casos de la bandeja con su estado («Responder a Elena», «Presupuesto por aprobar», «Esperando al proveedor»…), el inmueble, las personas y el último mensaje. «vista»: te_necesita (por defecto), esperando, en_marcha, todos o cerrados. «terminos» busca en referencia, asunto, dirección y nombres.",
   ver_proveedor: "Ficha de un proveedor: datos de contacto, oficios, zonas, canal de aviso, precio de salida, notas internas y sus últimas órdenes de trabajo.",
   proponer_proveedor: "Prepara el alta de un proveedor, o la edición de uno existente si pasas su «id» (manda entonces todos sus datos, no solo lo que cambia). «canal»: cómo se le avisa de un trabajo (enlace privado, WhatsApp o correo); WhatsApp necesita móvil y correo necesita email. No guarda nada hasta que la persona confirme.",
   activar_proveedor: "Prepara pausar o reactivar un proveedor. Uno pausado no aparece en las sugerencias, pero conserva su historial. No se aplica hasta que la persona confirme.",

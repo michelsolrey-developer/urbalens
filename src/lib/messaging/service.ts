@@ -12,8 +12,8 @@ import { notifyTeam } from "@/lib/agency/selection";
 import { publicUrl } from "@/lib/agency/visits";
 import { updateIncident } from "@/lib/agency/rentals";
 import {
-  eventText, guessTrade, hashToken, newRef, newToken, normalizePhone, suggestSuppliers, supplierRow, visibleTo,
-  type Channel, type MessageStatus, type Role, type SupplierInput, type SupplierLite, type Viewer,
+  caseState, eventText, guessTrade, hashToken, newRef, newToken, normalizePhone, suggestSuppliers, supplierRow, visibleTo,
+  type Bucket, type CaseState, type Channel, type MessageStatus, type Role, type SupplierInput, type SupplierLite, type Viewer,
 } from "./messaging-core";
 export type { SupplierInput };
 import { needsOwner, transition, TransitionError, type Actor, type Input, type WOAction, type WOStatus, type WorkOrder } from "./workorder-core";
@@ -277,12 +277,13 @@ export async function inboundMessage(p: { id: string; agency_id: string; thread_
 
 export type InboxRow = {
   id: string; ref: string; subject: string; status: string; needsReply: boolean; lastAt: string; assetId: string | null; incidentId: string | null;
+  address: string | null; people: { name: string; role: Role }[];
   last: { body: string; direction: string; who: string | null } | null; pendingApproval: number; failed: number; order: { status: WOStatus } | null;
 };
 
 /** Conversaciones de la agencia: primero las que esperan respuesta o aprobación. */
 export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" | "cerradas" = "pendientes"): Promise<InboxRow[]> {
-  let q = db().from("agency_threads").select("id, ref, subject, status, needs_reply, last_message_at, asset_id, incident_id").eq("agency_id", agencyId).order("last_message_at", { ascending: false }).limit(200);
+  let q = db().from("agency_threads").select("id, ref, subject, status, needs_reply, last_message_at, asset_id, incident_id, agency_assets(address, title)").eq("agency_id", agencyId).order("last_message_at", { ascending: false }).limit(200);
   q = filter === "cerradas" ? q.eq("status", "cerrada") : q.eq("status", "abierta");
   const { data: ts } = await q;
   const threads = ts ?? [];
@@ -291,7 +292,7 @@ export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" 
   const [{ data: msgs }, { data: pend }, { data: parts }, { data: wos }] = await Promise.all([
     db().from("agency_messages").select("thread_id, body, direction, author_participant_id, status, created_at").in("thread_id", ids).neq("direction", "sistema").order("created_at", { ascending: false }).limit(1000),
     db().from("agency_messages").select("thread_id, status").in("thread_id", ids).in("status", ["aprobacion", "fallido"]).limit(1000),
-    db().from("agency_thread_participants").select("id, display_name").in("thread_id", ids).limit(2000),
+    db().from("agency_thread_participants").select("id, thread_id, display_name, role, revoked_at").in("thread_id", ids).limit(2000),
     db().from("agency_work_orders").select("thread_id, status, updated_at").in("thread_id", ids).order("updated_at", { ascending: false }).limit(1000),
   ]);
   const names = new Map((parts ?? []).map((p) => [p.id, p.display_name as string]));
@@ -299,8 +300,11 @@ export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" 
     const last = (msgs ?? []).find((x) => x.thread_id === t.id);
     const p = (pend ?? []).filter((x) => x.thread_id === t.id);
     const wo = (wos ?? []).find((x) => x.thread_id === t.id);
+    const asset = one(t.agency_assets as { address: string | null; title: string | null } | { address: string | null; title: string | null }[] | null);
     return {
       id: t.id, ref: t.ref, subject: t.subject, status: t.status, needsReply: t.needs_reply, lastAt: t.last_message_at, assetId: t.asset_id, incidentId: t.incident_id,
+      address: asset?.address ?? asset?.title ?? null,
+      people: (parts ?? []).filter((x) => x.thread_id === t.id && !x.revoked_at).map((x) => ({ name: x.display_name as string, role: x.role as Role })),
       last: last ? { body: last.body.slice(0, 160), direction: last.direction, who: last.author_participant_id ? names.get(last.author_participant_id) ?? null : null } : null,
       pendingApproval: p.filter((x) => x.status === "aprobacion").length, failed: p.filter((x) => x.status === "fallido").length,
       order: wo ? { status: wo.status as WOStatus } : null,
@@ -310,10 +314,23 @@ export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" 
   return rows.filter((r) => r.needsReply || r.pendingApproval || r.failed || (r.order && ["presupuestada", "hecha"].includes(r.order.status)));
 }
 
-/** Cuántas conversaciones piden algo al equipo (para el contador del menú). */
+export type BoardRow = InboxRow & { state: CaseState };
+/** La bandeja entera: casos abiertos con su grupo y etiqueta (calculados con código, sin IA) y cuántos hay cerrados. */
+export async function caseBoard(agencyId: string) {
+  const [open, { count: closed }] = await Promise.all([
+    inbox(agencyId, "abiertas"),
+    db().from("agency_threads").select("id", { count: "exact", head: true }).eq("agency_id", agencyId).eq("status", "cerrada"),
+  ]);
+  const rows: BoardRow[] = open.map((r) => ({ ...r, state: caseState(r) }));
+  const n = (b: Bucket) => rows.filter((r) => r.state.bucket === b).length;
+  return { rows, counts: { todos: rows.length, te_necesita: n("te_necesita"), esperando: n("esperando"), en_marcha: n("en_marcha"), cerrados: closed ?? 0 } };
+}
+
+/** Cuántos casos necesitan a una persona (contador del menú). Sin casos abiertos, una sola consulta. */
 export async function inboxCount(agencyId: string) {
-  const { count } = await db().from("agency_threads").select("id", { count: "exact", head: true }).eq("agency_id", agencyId).eq("status", "abierta").eq("needs_reply", true);
-  return count ?? 0;
+  const { count } = await db().from("agency_threads").select("id", { count: "exact", head: true }).eq("agency_id", agencyId).eq("status", "abierta");
+  if (!count) return 0;
+  return (await caseBoard(agencyId)).counts.te_necesita;
 }
 
 /* ------------------------------ Vista de una conversación ------------------------------ */
