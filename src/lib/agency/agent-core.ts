@@ -68,6 +68,8 @@ const LeadFields = z.object({
   origen: z.string().trim().max(60).optional().nullable(),
 });
 
+const TRADE = z.enum(["fontaneria", "electricidad", "cerrajeria", "climatizacion", "electrodomesticos", "carpinteria", "persianas", "cristaleria", "pintura", "albanileria", "humedades", "plagas", "limpieza", "ascensores", "jardineria", "otros"]);
+
 export const INPUTS = {
   buscar_oportunidades: z.object({ terminos: terms, tipo: LEAD_KIND.optional(), etapas: z.array(STAGE).max(6).optional(), presupuesto_min: money, presupuesto_max: money, limite: z.number().int().min(1).max(300).optional() }),
   buscar_contactos: z.object({ terminos: terms, rol: ROLE.optional(), limite: z.number().int().min(1).max(300).optional() }),
@@ -78,6 +80,8 @@ export const INPUTS = {
   agenda: z.object({ desde: fecha, hasta: fecha }),
   analitica: z.object({ meses: z.union([z.literal(3), z.literal(6), z.literal(12)]).optional(), operacion: z.enum(["todas", "venta", "alquiler"]).optional() }),
   consultar_vivienda: z.object({ direccion: z.string().trim().min(5).max(200) }),
+  buscar_proveedores: z.object({ terminos: terms, oficio: TRADE.optional(), zona: z.string().trim().max(80).optional().nullable(), incluir_pausados: z.boolean().optional() }),
+  ver_proveedor: z.object({ id: uuid }),
   proponer_contacto: ContactFields,
   proponer_oportunidad: LeadFields.extend({ contacto_id: uuid }),
   registrar_solicitud: z.object({
@@ -92,6 +96,19 @@ export const INPUTS = {
     tipo: ACT_KIND, texto: z.string().trim().min(2).max(4000), fecha,
     contacto_id: uuid.optional().nullable(), inmueble_id: uuid.optional().nullable(), oportunidad_id: uuid.optional().nullable(),
   }),
+  proponer_proveedor: z.object({
+    id: uuid.optional().nullable(),
+    nombre: z.string().trim().min(2).max(160),
+    empresa: z.string().trim().max(160).optional().nullable(),
+    oficios: z.array(TRADE).min(1).max(16),
+    zonas: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
+    telefono: z.string().trim().max(40).optional().nullable(),
+    email: z.string().trim().max(200).optional().nullable(),
+    canal: z.enum(["enlace", "whatsapp", "email"]).optional().nullable(),
+    precio_salida: z.number().min(0).max(100_000).optional().nullable(),
+    notas: z.string().trim().max(1000).optional().nullable(),
+  }),
+  activar_proveedor: z.object({ id: uuid, estado: z.enum(["activo", "pausado"]), nombre: z.string().trim().max(160).optional().nullable() }),
   archivar_archivos: z.object({
     inmueble_id: uuid,
     archivos: z.array(z.object({
@@ -106,8 +123,8 @@ export const INPUTS = {
 } as const;
 
 export type ToolName = keyof typeof INPUTS;
-export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos"]);
-export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos";
+export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos", "proponer_proveedor", "activar_proveedor"]);
+export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos" | "proponer_proveedor" | "activar_proveedor";
 
 export function parseInput<T extends ToolName>(name: T, input: unknown): { ok: true; data: z.infer<(typeof INPUTS)[T]> } | { ok: false; error: string } {
   const schema = INPUTS[name];
@@ -134,6 +151,10 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   mover_oportunidad: "Preparando el cambio de etapa",
   proponer_nota: "Preparando la nota",
   archivar_archivos: "Preparando dónde archivar los archivos",
+  buscar_proveedores: "Buscando en los proveedores",
+  ver_proveedor: "Abriendo la ficha del proveedor",
+  proponer_proveedor: "Preparando el proveedor",
+  activar_proveedor: "Preparando el cambio del proveedor",
 };
 
 export const TOOL_LABEL_EN: Record<ToolName, string> = {
@@ -152,6 +173,10 @@ export const TOOL_LABEL_EN: Record<ToolName, string> = {
   mover_oportunidad: "Preparing the stage change",
   proponer_nota: "Preparing the note",
   archivar_archivos: "Preparing where to file the attachments",
+  buscar_proveedores: "Searching suppliers",
+  ver_proveedor: "Opening the supplier record",
+  proponer_proveedor: "Preparing the supplier",
+  activar_proveedor: "Preparing the supplier change",
 };
 
 /* ------------------------------ Acciones propuestas ------------------------------ */
@@ -170,6 +195,8 @@ export const ACTION_TITLE: Record<ActionType, string> = {
   mover_oportunidad: "Cambiar de etapa",
   proponer_nota: "Guardar en la actividad",
   archivar_archivos: "Archivar en el expediente",
+  proponer_proveedor: "Guardar proveedor",
+  activar_proveedor: "Pausar o reactivar proveedor",
 };
 export const ACTION_TITLE_EN: Record<ActionType, string> = {
   proponer_contacto: "Create contact",
@@ -178,6 +205,8 @@ export const ACTION_TITLE_EN: Record<ActionType, string> = {
   mover_oportunidad: "Change stage",
   proponer_nota: "Save to activity",
   archivar_archivos: "File in the property record",
+  proponer_proveedor: "Save supplier",
+  activar_proveedor: "Pause or reactivate supplier",
 };
 
 /** Lo que se le devuelve al modelo al preparar una propuesta: no está hecha hasta que la persona confirme. */
@@ -216,6 +245,7 @@ Qué puedes hacer:
 - Registrar lo que llega de una solicitud (un correo, un WhatsApp, una llamada o un mensaje de portal que la persona pega en el chat): extrae nombre, teléfono, email, qué busca, presupuesto y zona, busca antes si el contacto ya existe (por teléfono, email o nombre) y prepara «registrar_solicitud».
 - Crear contactos, oportunidades y notas o tareas, y mover oportunidades de etapa, siempre como propuesta.
 - Abrir una consulta sobre una vivienda concreta (Catastro y fuentes públicas) con «consultar_vivienda».
+- Consultar los proveedores de la agencia (fontaneros, electricistas, cerrajeros…) con «buscar_proveedores» y «ver_proveedor». Para «¿a quién llamo para…?» pasa el «oficio» y la «zona»: vienen ordenados del más adecuado al menos. Dar de alta o editar un proveedor con «proponer_proveedor» (busca antes si ya existe; para editar pasa su «id») y pausarlo o reactivarlo con «activar_proveedor», siempre como propuesta. Los proveedores nunca ven el teléfono del inquilino ni del propietario.
 - Archivar en el expediente del inmueble correcto los archivos que la persona adjunta en el chat (fotos, planos, vídeos y documentos) con «archivar_archivos».
 
 Archivos adjuntos:
@@ -275,6 +305,10 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   registrar_solicitud: "Prepara el registro de una solicitud que ha llegado (correo, WhatsApp, llamada, portal): contacto existente (contacto_id) o nuevo (contacto_nuevo), la oportunidad si la hay y una nota con el mensaje resumido. No guarda nada hasta que la persona confirme.",
   mover_oportunidad: "Prepara el cambio de etapa de una oportunidad (con motivo si se pierde). No se aplica hasta que la persona confirme.",
   proponer_nota: "Prepara una nota, llamada, correo o mensaje para la actividad, o una tarea o visita con fecha para la agenda. No se guarda hasta que la persona confirme.",
+  buscar_proveedores: "Busca proveedores de la agencia. Con «oficio» (y «zona» si la sabes) los ordena del más adecuado al menos: oficio, zona, valoración y trabajos hechos. «terminos» busca en nombre, empresa, zonas y notas. Por defecto solo los activos.",
+  ver_proveedor: "Ficha de un proveedor: datos de contacto, oficios, zonas, canal de aviso, precio de salida, notas internas y sus últimas órdenes de trabajo.",
+  proponer_proveedor: "Prepara el alta de un proveedor, o la edición de uno existente si pasas su «id» (manda entonces todos sus datos, no solo lo que cambia). «canal»: cómo se le avisa de un trabajo (enlace privado, WhatsApp o correo); WhatsApp necesita móvil y correo necesita email. No guarda nada hasta que la persona confirme.",
+  activar_proveedor: "Prepara pausar o reactivar un proveedor. Uno pausado no aparece en las sugerencias, pero conserva su historial. No se aplica hasta que la persona confirme.",
   archivar_archivos: "Prepara el archivo de los adjuntos del chat en el expediente de un inmueble de la cartera. «n» es el número del adjunto (Adjunto n.º). «seccion»: «multimedia» para fotos del inmueble, planos y vídeos; «documentos» para documentos (nota simple, cédula, certificado energético, IBI, ITE, actas, contratos…), también si son fotos o escaneos de un documento. Pon en «inmueble_etiqueta» la dirección o el título del inmueble. Busca antes el inmueble con «buscar_inmuebles». No sube nada hasta que la persona confirme; al confirmar, la IA describe las fotos y lee los documentos.",
 };
 

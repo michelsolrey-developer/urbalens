@@ -7,6 +7,9 @@ import { startChat } from "./assistant";
 import { clip, dueIso, matchedTerms, matches, parseInput, toolJson, type AgentAction, type ToolName } from "./agent-core";
 import { STAGE_LABEL, type LeadStage } from "./analytics-core";
 import { parseRejection, REJECT_PREFIX } from "./doc-verify";
+import { allowed } from "./audit";
+import { listSuppliers, ordersForSupplier, saveSupplier, setSupplierActive } from "@/lib/messaging/service";
+import { suggestSuppliers, TRADES, type Trade } from "@/lib/messaging/messaging-core";
 
 /*
  * Herramientas del agente. Todas las consultas se filtran por la agencia del usuario (el modelo nunca
@@ -150,6 +153,32 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
           enlace: "/panel/analitica",
         }) };
       }
+      case "buscar_proveedores": {
+        const i = p.data as { terminos?: string[]; oficio?: Trade; zona?: string | null; incluir_pausados?: boolean };
+        let rows = await listSuppliers(id, { activeOnly: !i.incluir_pausados });
+        rows = rows.filter((r) => matches([r.name, r.company, r.notes, ...r.zones], i.terminos));
+        if (i.oficio) {
+          const order = suggestSuppliers(rows, { trade: i.oficio, zone: i.zona ?? null }, 50).map((x) => x.id);
+          rows = [...order.map((x) => rows.find((r) => r.id === x)!), ...(i.incluir_pausados ? rows.filter((r) => !r.active && r.trades.includes(i.oficio!)) : [])];
+        }
+        return { content: toolJson({ total: rows.length, proveedores: rows.slice(0, 60).map((r) => ({
+          id: r.id, nombre: r.name, empresa: r.company, oficios: r.trades.map((t) => TRADES[t as Trade] ?? t), zonas: r.zones.length ? r.zones : "cualquiera",
+          telefono: r.phone, email: r.email, aviso_por: r.preferred_channel, precio_salida_eur: r.callout_fee, valoracion: r.rating, trabajos_hechos: r.jobs_done,
+          estado: r.active ? "activo" : "pausado", enlace: "/panel/proveedores",
+        })) }) };
+      }
+      case "ver_proveedor": {
+        const i = p.data as { id: string };
+        const r = (await listSuppliers(id)).find((x) => x.id === i.id);
+        if (!r) return { content: "No hay ningún proveedor con ese id en la agencia.", isError: true };
+        const orders = await ordersForSupplier(id, r.id);
+        return { content: toolJson({
+          id: r.id, nombre: r.name, empresa: r.company, oficios: r.trades, oficios_texto: r.trades.map((t) => TRADES[t as Trade] ?? t), zonas: r.zones,
+          telefono: r.phone, email: r.email, canal: r.preferred_channel, precio_salida: r.callout_fee, notas: r.notes, valoracion: r.rating,
+          trabajos_hechos: r.jobs_done, estado: r.active ? "activo" : "pausado", actualizado: madrid(r.updated_at),
+          ordenes: orders.slice(0, 20).map((o) => ({ id: o.id, estado: o.status, trabajo: clip(o.description as string | null, 200), presupuesto_eur: o.quote_amount, importe_final_eur: o.final_amount, fecha: madrid(o.scheduled_start as string | null), valoracion: o.rating, actualizada: madrid(o.updated_at as string) })),
+        }) };
+      }
       case "consultar_vivienda": {
         const chat = await startChat(m, (p.data as { direccion: string }).direccion);
         return { content: toolJson({ finca: chat.address ?? chat.query, viviendas_en_la_finca: chat.candidates.length, enlace: `/panel/asistente?c=${chat.id}`, nota: "La persona tiene que abrir el enlace y validar la vivienda (referencia catastral) para generar el informe." }) };
@@ -236,6 +265,21 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         await addActivity(m, { contact_id: i.contacto_id ?? null, asset_id: i.inmueble_id ?? null, lead_id: i.oportunidad_id ?? null, kind: i.tipo, body: i.texto, due_at: due });
         const href = i.inmueble_id ? `/panel/inmuebles/${i.inmueble_id}` : i.contacto_id ? `/panel/contactos/${i.contacto_id}` : "/panel/leads";
         return { status: "hecha", result: { text: due ? `${i.tipo} programada para el ${madrid(due)}` : `${i.tipo} guardada en la actividad`, links: [{ label: "Abrir", href }] } };
+      }
+      case "proponer_proveedor": {
+        const i = p.data as { id?: string | null; nombre: string; empresa?: string | null; oficios: string[]; zonas: string[]; telefono?: string | null; email?: string | null; canal?: "enlace" | "whatsapp" | "email" | null; precio_salida?: number | null; notas?: string | null };
+        if (!(await allowed(m, i.id ? "proveedor.editar" : "proveedor.crear", "agente"))) throw new Error("No tienes permiso para guardar proveedores.");
+        if (i.id && !(await listSuppliers(m.agency.id)).some((x) => x.id === i.id)) throw new Error("Ese proveedor no es de la agencia.");
+        const sid = await saveSupplier(m, { name: i.nombre, company: i.empresa ?? null, trades: i.oficios, zones: i.zonas, phone: i.telefono ?? null, email: i.email ?? null, channel: i.canal ?? "enlace", fee: i.precio_salida ?? null, notes: i.notas ?? null }, i.id ?? undefined);
+        return { status: "hecha", result: { text: `proveedor «${i.nombre}» ${i.id ? "actualizado" : "dado de alta"} (id ${sid})`, links: [{ label: "Ver proveedores", href: "/panel/proveedores" }] } };
+      }
+      case "activar_proveedor": {
+        const i = p.data as { id: string; estado: "activo" | "pausado"; nombre?: string | null };
+        if (!(await allowed(m, "proveedor.editar", "agente"))) throw new Error("No tienes permiso para editar proveedores.");
+        const r = (await listSuppliers(m.agency.id)).find((x) => x.id === i.id);
+        if (!r) throw new Error("Ese proveedor no es de la agencia.");
+        await setSupplierActive(m, r.id, i.estado === "activo");
+        return { status: "hecha", result: { text: `proveedor «${r.name}» ${i.estado === "activo" ? "reactivado" : "pausado"}`, links: [{ label: "Ver proveedores", href: "/panel/proveedores" }] } };
       }
       case "archivar_archivos": {
         const i = p.data as { inmueble_id: string; subidos?: { file_id: string; nombre: string; seccion: "multimedia" | "documentos"; detalle?: string | null }[] };

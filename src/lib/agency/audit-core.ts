@@ -145,6 +145,7 @@ export const SYSTEM_LABEL: Record<string, string> = {
 export const AI_ACTION: Record<string, string> = {
   proponer_contacto: "Crear un contacto", proponer_oportunidad: "Crear una oportunidad", registrar_solicitud: "Registrar una solicitud",
   mover_oportunidad: "Mover una oportunidad", proponer_nota: "Añadir una nota", archivar_archivos: "Archivar documentos",
+  proponer_proveedor: "Guardar un proveedor", activar_proveedor: "Pausar o reactivar un proveedor",
 };
 export const AGENT_NAME: Record<string, string> = { interesados: "Agente de interesados", documentacion: "Agente de documentación", anuncios: "Agente de anuncios", seguimiento: "Agente de seguimiento" };
 

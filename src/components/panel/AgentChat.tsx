@@ -16,7 +16,7 @@ export type AgentChatView = { id: string; messages: AgentMessageView[]; actions:
 
 /* ------------------------------ Campos editables de cada propuesta ------------------------------ */
 
-type Field = { path: string; label: string; kind: "text" | "textarea" | "number" | "select" | "roles" | "datetime"; options?: [string, string][] };
+type Field = { path: string; label: string; kind: "text" | "textarea" | "number" | "select" | "roles" | "multi" | "list" | "datetime"; options?: [string, string][] };
 
 /* Textos que devuelve el servidor (resultados y notas del sistema) en inglés. */
 const TITLE_EN = Object.fromEntries((Object.keys(ACTION_TITLE) as ActionType[]).map((k) => [ACTION_TITLE[k].toLowerCase(), ACTION_TITLE_EN[k].toLowerCase()]));
@@ -48,6 +48,8 @@ const LEAD_KIND = (t: T): [string, string][] => [["comprador", t("Comprar", "Buy
 const STAGES = (t: T): [string, string][] => [["nuevo", t("Nuevo", "New")], ["contactado", t("Contactado", "Contacted")], ["visita", t("Visita", "Viewing")], ["oferta", t("Oferta", "Offer")], ["ganado", t("Ganado", "Won")], ["perdido", t("Perdido", "Lost")]];
 const ACT = (t: T): [string, string][] => [["nota", t("Nota", "Note")], ["llamada", t("Llamada", "Call")], ["email", t("Correo", "Email")], ["whatsapp", "WhatsApp"], ["visita", t("Visita (agenda)", "Viewing (schedule)")], ["tarea", t("Tarea (agenda)", "Task (schedule)")]];
 const CANAL = (t: T): [string, string][] => [["", "—"], ["email", t("Correo", "Email")], ["whatsapp", "WhatsApp"], ["llamada", t("Llamada", "Call")], ["portal", "Portal"], ["web", "Web"], ["otro", t("Otro", "Other")]];
+const OFICIOS = (t: T): [string, string][] => [["fontaneria", t("Fontanería", "Plumbing")], ["electricidad", t("Electricidad", "Electrical")], ["cerrajeria", t("Cerrajería", "Locksmith")], ["climatizacion", t("Climatización y calderas", "Heating and AC")], ["electrodomesticos", t("Electrodomésticos", "Appliances")], ["carpinteria", t("Carpintería", "Carpentry")], ["persianas", t("Persianas", "Blinds")], ["cristaleria", t("Cristalería", "Glazing")], ["pintura", t("Pintura", "Painting")], ["albanileria", t("Albañilería", "Building work")], ["humedades", t("Humedades e impermeabilización", "Damp and waterproofing")], ["plagas", t("Control de plagas", "Pest control")], ["limpieza", t("Limpieza", "Cleaning")], ["ascensores", t("Ascensores", "Lifts")], ["jardineria", t("Jardinería", "Gardening")], ["otros", t("Otros", "Other")]];
+const AVISO = (t: T): [string, string][] => [["enlace", t("Enlace privado", "Private link")], ["whatsapp", "WhatsApp"], ["email", t("Correo", "Email")]];
 const ROLES = (t: T): [string, string][] => [["comprador", t("Comprador", "Buyer")], ["inquilino", t("Inquilino", "Tenant")], ["propietario", t("Propietario", "Owner")], ["avalista", t("Avalista", "Guarantor")], ["administrador", t("Administrador", "Manager")], ["otro", t("Otro", "Other")]];
 
 const contactFields = (pre: string, t: T): Field[] => [
@@ -77,6 +79,18 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
     case "mover_oportunidad": return [{ path: "etapa", label: t("Etapa", "Stage"), kind: "select", options: STAGES(t) }, { path: "motivo", label: t("Motivo (si se pierde)", "Reason (if lost)"), kind: "text" }];
     case "proponer_nota": return [{ path: "tipo", label: t("Tipo", "Type"), kind: "select", options: ACT(t) }, { path: "texto", label: t("Texto", "Text"), kind: "textarea" }, { path: "fecha", label: t("Fecha y hora (agenda)", "Date and time (schedule)"), kind: "datetime" }];
     case "archivar_archivos": return [];
+    case "proponer_proveedor": return [
+      { path: "nombre", label: t("Nombre", "Name"), kind: "text" },
+      { path: "empresa", label: t("Empresa", "Company"), kind: "text" },
+      { path: "oficios", label: t("Oficios", "Trades"), kind: "multi", options: OFICIOS(t) },
+      { path: "zonas", label: t("Zonas (separadas por comas)", "Areas (comma separated)"), kind: "list" },
+      { path: "telefono", label: t("Móvil", "Mobile"), kind: "text" },
+      { path: "email", label: "Email", kind: "text" },
+      { path: "canal", label: t("Cómo le avisamos", "How we notify them"), kind: "select", options: AVISO(t) },
+      { path: "precio_salida", label: t("Precio de salida (€)", "Call-out fee (€)"), kind: "number" },
+      { path: "notas", label: t("Notas internas", "Internal notes"), kind: "textarea" },
+    ];
+    case "activar_proveedor": return [{ path: "estado", label: a.input.nombre ? String(a.input.nombre) : t("Proveedor", "Supplier"), kind: "select", options: [["activo", t("Activo", "Active")], ["pausado", t("Pausado", "Paused")]] }];
   }
 }
 
@@ -89,7 +103,7 @@ function set(o: Record<string, unknown>, path: string, v: unknown): Record<strin
 
 /** Quita valores vacíos para que la validación no se queje de «""». */
 function clean(o: unknown): unknown {
-  if (Array.isArray(o)) return o;
+  if (Array.isArray(o)) return o.map((x) => (typeof x === "string" ? x.trim() : x)).filter((x) => x !== "");
   if (o && typeof o === "object") return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v !== undefined).map(([k, v]) => [k, clean(v)]));
   return o;
 }
@@ -131,9 +145,12 @@ function ActionCard({ chatId, a, onChange, files }: { chatId: string; a: AgentAc
           {fieldsFor(a, t).map((f) => {
             const v = get(draft, f.path);
             const id = `${a.id}-${f.path}`;
-            if (f.kind === "roles") {
+            if (f.kind === "list") {
+              return <label key={f.path} htmlFor={id} className="wide">{f.label}<input id={id} value={((v as string[] | undefined) ?? []).join(", ")} onChange={(e) => setDraft((d) => set(d, f.path, e.target.value.split(",").map((x, i, all) => (i === all.length - 1 ? x.trimStart() : x.trim()))))} /></label>;
+            }
+            if (f.kind === "roles" || f.kind === "multi") {
               const cur = (v as string[] | undefined) ?? [];
-              return <fieldset key={f.path} className="ag-roles"><legend>{f.label}</legend>{ROLES(t).map(([k, n]) => <label key={k}><input type="checkbox" checked={cur.includes(k)} onChange={(e) => setDraft((d) => set(d, f.path, e.target.checked ? [...cur, k] : cur.filter((x) => x !== k)))} />{n}</label>)}</fieldset>;
+              return <fieldset key={f.path} className="ag-roles wide"><legend>{f.label}</legend>{(f.kind === "multi" ? f.options! : ROLES(t)).map(([k, n]) => <label key={k}><input type="checkbox" checked={cur.includes(k)} onChange={(e) => setDraft((d) => set(d, f.path, e.target.checked ? [...cur, k] : cur.filter((x) => x !== k)))} />{n}</label>)}</fieldset>;
             }
             return (
               <label key={f.path} htmlFor={id} className={f.kind === "textarea" ? "wide" : undefined}>{f.label}
