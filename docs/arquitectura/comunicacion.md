@@ -1,0 +1,95 @@
+# Comunicación triangular: gestor, proveedor y cliente
+
+Diseño del flujo que lleva una incidencia de principio a fin entre tres partes: el equipo de la agencia o gestora
+(**gestor**), quien vive o es dueño del inmueble (**cliente**: inquilino, propietario o residente) y quien hace el
+trabajo (**proveedor**). Fecha del diseño: 2026-12-18.
+
+## Principios
+
+1. **Las partes no hablan entre sí: el sistema media.** El cliente y el proveedor nunca se escriben directamente.
+   Cada uno tiene su propio carril con el gestor, y lo que necesitan coordinar (citas, acceso, confirmación) se hace
+   con acciones estructuradas, no con chat libre entre ellos. Así el gestor controla lo que se dice, se protegen los
+   datos personales y todo queda registrado.
+2. **Mínimo de datos personales.** El proveedor ve la dirección, la descripción y la franja; el teléfono del
+   inquilino solo si el gestor lo comparte de forma explícita (`share_contact`).
+3. **El canal es un detalle.** Cada parte recibe por el canal que tenga (WhatsApp, correo o enlace web) y responde
+   por el mismo. El modelo no cambia según el canal: todo es un `agency_message` en un carril.
+4. **Siempre hay un enlace.** Cualquier parte puede actuar desde un enlace personal sin cuenta. WhatsApp y correo
+   son avisos y atajos; el enlace funciona aunque no haya ninguno conectado.
+5. **Una persona decide lo que importa.** Los presupuestos por encima del umbral de la agencia piden el visto bueno
+   del propietario. La IA prepara; enviar en nombre de la agencia sigue la autonomía que fije la agencia.
+6. **Nada se pierde, nada se duplica.** Los envíos salen por una cola duradera con reintentos (`agent_jobs`) y los
+   eventos entrantes se guardan antes de procesarse, con clave única por proveedor de canal (idempotencia).
+
+## Modelo de datos
+
+| Tabla | Qué es |
+|---|---|
+| `agency_suppliers` | Proveedores de la agencia: oficios, zonas, contacto y canal preferido, valoración. |
+| `agency_threads` | Una conversación (caso): normalmente ligada a una incidencia y a un inmueble. |
+| `agency_thread_participants` | Quién participa y por qué canal le llega. Cada uno con su enlace (se guarda solo el hash del token), caducidad y ventana de WhatsApp. |
+| `agency_messages` | Cada mensaje, con su **carril** (`lane_participant_id`; vacío = nota interna del equipo), dirección, autor, canal y estado de entrega. |
+| `agency_work_orders` | La orden de trabajo de un proveedor para una incidencia, con su máquina de estados, franjas propuestas, presupuesto, cita y cierre con fotos. |
+| `channel_events` | Eventos crudos de los canales (WhatsApp, correo) antes de procesarlos. Clave única `(channel, provider_event_id)`. |
+
+Visibilidad: el equipo ve todos los carriles. Un participante externo solo ve los mensajes de su carril que no son
+internos. La regla vive en `messaging-core.ts` (`visibleTo`) y tiene pruebas.
+
+## Orden de trabajo: estados
+
+```
+borrador → enviada → aceptada → presupuestada → aprobada → programada → hecha → verificada
+                  ↘ rechazada        ↘ (sin presupuesto) → programada      ↘ no resuelto → programada
+cualquiera sin cerrar → cancelada (gestor)
+```
+
+- **Proveedor:** acepta o rechaza, propone hasta tres franjas, envía presupuesto, marca hecha con fotos.
+- **Cliente:** elige una de las franjas, confirma que está resuelto o dice que no.
+- **Gestor:** envía, aprueba el presupuesto, fija la cita, verifica o cancela.
+- Presupuesto por encima del umbral: no se puede aprobar sin el visto bueno del propietario, salvo urgencia
+  justificada por el gestor (queda registrado).
+
+Las transiciones válidas y quién puede hacerlas están en `workorder-core.ts` (pura y probada). El servidor rechaza
+cualquier otra.
+
+## Canales
+
+Interfaz común en `src/lib/messaging/channels/`:
+
+- **Enlace** (siempre): el mensaje se ve en el portal del participante. Si tiene correo o teléfono, se le avisa como
+  mucho una vez cada 10 minutos.
+- **Correo:** desde el Gmail conectado de la agencia y, si no hay, desde Resend. El asunto lleva la referencia del
+  caso para devolver la respuesta al hilo.
+- **WhatsApp (Cloud API de Meta):** texto libre dentro de la ventana de 24 h desde el último mensaje de la persona;
+  fuera de ella, plantilla aprobada con el enlace. El webhook verifica la firma `X-Hub-Signature-256` sobre el cuerpo
+  crudo. Inactivo hasta tener `WHATSAPP_*` en Vercel.
+
+Ruta de un mensaje saliente: `agency_messages` (`en_cola`) → trabajo `msg.send` (clave = id del mensaje) →
+adaptador del canal → `enviado` + id del proveedor → webhooks de estado → `entregado` / `leido` / `fallido`.
+
+Ruta de un mensaje entrante: webhook → `channel_events` (único) → trabajo `msg.inbound` → se identifica el hilo
+(respuesta a un mensaje nuestro → participante activo con ese teléfono o correo → sin hilo: bandeja de entrada sin
+asignar) → `agency_messages` (`recibido`) → aviso al equipo.
+
+## Seguridad
+
+- Tokens de enlace de 24 bytes aleatorios; en la base de datos solo su SHA-256. Caducan y se pueden revocar.
+- Acciones públicas con límite por IP y por enlace (`rate_hit`).
+- Fotos a un almacén privado con enlaces firmados de corta duración; tipo y tamaño comprobados.
+- Escrituras solo desde el servidor tras `requireMember` (permiso por rol) y registro de auditoría.
+- RLS: los miembros de la agencia leen sus filas; nadie escribe desde el cliente.
+- Secretos solo en variables de entorno de Vercel.
+
+## Escala
+
+- Índices por `(agency_id, …)` y por hilo y fecha; paginación por cursor en la bandeja.
+- Envíos y procesado en la cola con concurrencia por agencia; manejadores idempotentes.
+- Un número de WhatsApp de Urbalens al principio (mensajes firmados con el nombre de la agencia); cada agencia con
+  su propio número más adelante (alta integrada de Meta), sin cambiar el modelo.
+
+## Por fases
+
+1. Modelo, máquina de estados, proveedores, bandeja y órdenes de trabajo en el panel.
+2. Portal del proveedor y portal del cliente por enlace (sin cuenta).
+3. Canales: avisos por correo, WhatsApp Cloud API con webhook firmado, respuestas por correo al hilo.
+4. IA: clasificar lo que entra, proponer proveedor, redactar respuestas, con la autonomía de cada agencia.

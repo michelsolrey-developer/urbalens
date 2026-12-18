@@ -93,6 +93,19 @@ export const ACTIONS = {
   "informe.preparar": { perm: "escribir", label: "Preparar el informe al propietario" },
   "informe.aprobar": { perm: "aprobar", label: "Aprobar el informe al propietario" },
   "informe.enviar": { perm: "aprobar", label: "Enviar el informe al propietario" },
+  "proveedor.crear": { perm: "escribir", label: "Dar de alta un proveedor" },
+  "proveedor.editar": { perm: "escribir", label: "Editar un proveedor" },
+  "conversacion.mensaje": { perm: "escribir", label: "Enviar un mensaje en una conversación" },
+  "conversacion.nota": { perm: "escribir", label: "Dejar una nota interna en una conversación" },
+  "conversacion.participante": { perm: "escribir", label: "Añadir a alguien a una conversación o renovar su enlace" },
+  "conversacion.quitar": { perm: "escribir", label: "Quitar el acceso de alguien a una conversación" },
+  "conversacion.estado": { perm: "escribir", label: "Cerrar o reabrir una conversación" },
+  "mensaje.aprobar": { perm: "aprobar", label: "Aprobar un mensaje antes de enviarlo" },
+  "orden.crear": { perm: "escribir", label: "Encargar un trabajo a un proveedor" },
+  "orden.avanzar": { perm: "escribir", label: "Mover una orden de trabajo" },
+  "orden.aprobar": { perm: "aprobar", label: "Aprobar el presupuesto de un proveedor" },
+  "orden.propietario": { perm: "escribir", label: "Pedir al propietario que apruebe un presupuesto" },
+  "orden.cancelar": { perm: "escribir", label: "Cancelar una orden de trabajo" },
 
   // Administra.
   "agencia.marca": { perm: "administrar", label: "Cambiar la marca de la agencia" },
@@ -124,6 +137,8 @@ export const SYSTEM_LABEL: Record<string, string> = {
   "propietario.decision": "El propietario ha respondido a la terna",
   "propuesta.respuesta": "El propietario ha respondido a la propuesta",
   "propietario.presupuesto": "El propietario ha respondido a un presupuesto",
+  "proveedor.orden": "El proveedor ha avanzado una orden de trabajo",
+  "cliente.orden": "El cliente ha respondido a una orden de trabajo",
 };
 
 /** Qué hizo la IA al confirmar una propuesta (tipo de acción del agente → texto). */
