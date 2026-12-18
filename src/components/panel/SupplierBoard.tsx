@@ -30,6 +30,7 @@ export function SupplierBoard({ rows, trades, canWrite }: { rows: SupplierRow[];
   const [notice, setNotice] = useState<string | null>(null);
   const used = useMemo(() => Object.keys(trades).filter((k) => rows.some((r) => r.trades.includes(k))), [rows, trades]);
   const list = trade ? rows.filter((r) => r.trades.includes(trade)) : rows;
+  const groups: [string, SupplierRow[]][] = [[t("Activos", "Active"), list.filter((r) => r.active)], [t("Pausados", "Paused"), list.filter((r) => !r.active)]];
   const close = (msg?: string) => { setEditing(null); if (msg) setNotice(msg); };
 
   if (!rows.length) {
@@ -66,41 +67,41 @@ export function SupplierBoard({ rows, trades, canWrite }: { rows: SupplierRow[];
           <thead>
             <tr>
               <th scope="col">{t("Proveedor", "Supplier")}</th>
-              <th scope="col">{t("Oficios", "Trades")}</th>
-              <th scope="col">{t("Zona", "Area")}</th>
+              <th scope="col">{t("Oficios y zona", "Trades and area")}</th>
               <th scope="col">{t("Contacto", "Contact")}</th>
               <th scope="col">{t("Trabajos", "Jobs")}</th>
-              <th scope="col">{t("Estado", "Status")}</th>
               {canWrite && <th scope="col"><span className="sr-only">{t("Acciones", "Actions")}</span></th>}
             </tr>
           </thead>
-          <tbody>
-            {list.map((r) => (
-              <tr key={r.id} className={r.active ? "" : "sp-off"}>
-                <td data-label={t("Proveedor", "Supplier")}>
-                  <strong className="sp-name">{r.name}</strong>
-                  {r.company && <span className="muted t-13 sp-sub">{r.company}</span>}
-                </td>
-                <td data-label={t("Oficios", "Trades")}>{r.trades.map((k) => trades[k] ?? k).join(", ")}</td>
-                <td data-label={t("Zona", "Area")}>{r.zones.length ? r.zones.join(", ") : <span className="muted">{t("Cualquiera", "Any")}</span>}</td>
-                <td data-label={t("Contacto", "Contact")}>
-                  <span className="sp-sub">{r.phone ? phone(r.phone) : r.email ?? "—"}</span>
-                  <span className="muted t-13 sp-sub">{t(...VIA[r.preferred_channel])}</span>
-                </td>
-                <td data-label={t("Trabajos", "Jobs")}>
-                  {r.jobs_done ? <>{r.jobs_done}{r.rating != null && <span className="muted t-13"> · ★ {r.rating.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</span>}</> : <span className="muted">{t("Ninguno aún", "None yet")}</span>}
-                </td>
-                <td data-label={t("Estado", "Status")}>
-                  {r.active ? <span className="chip ok"><i />{t("Activo", "Active")}</span> : <span className="chip"><i />{t("Pausado", "Paused")}</span>}
-                </td>
-                {canWrite && (
-                  <td className="sp-act">
-                    <button type="button" className="btn ghost sm" onClick={() => setEditing(r)} aria-label={`${t("Editar", "Edit")} ${r.name}`}>{t("Editar", "Edit")}</button>
+          {groups.map(([label, items]) => items.length > 0 && (
+            <tbody key={label}>
+              <tr className="sp-grp"><th colSpan={canWrite ? 5 : 4} scope="colgroup">{label} <span>{items.length}</span></th></tr>
+              {items.map((r) => (
+                <tr key={r.id} className={r.active ? "" : "sp-off"}>
+                  <th scope="row" data-label={t("Proveedor", "Supplier")}>
+                    <span className="sp-name">{r.name}</span>
+                    {r.company && <span className="sp-sub">{r.company}</span>}
+                  </th>
+                  <td data-label={t("Oficios y zona", "Trades and area")}>
+                    <span className="sp-main">{r.trades.map((k) => trades[k] ?? k).join(", ")}</span>
+                    <span className="sp-sub">{r.zones.length ? r.zones.join(", ") : t("Cualquier zona", "Any area")}</span>
                   </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
+                  <td data-label={t("Contacto", "Contact")}>
+                    <span className="sp-main">{r.phone ? phone(r.phone) : r.email ?? "—"}</span>
+                    <span className="sp-sub">{t(...VIA[r.preferred_channel])}</span>
+                  </td>
+                  <td data-label={t("Trabajos", "Jobs")}>
+                    {r.jobs_done ? <><span className="sp-main">{r.jobs_done}</span>{r.rating != null && <span className="sp-sub">★ {r.rating.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</span>}</> : <span className="sp-sub">{t("Ninguno aún", "None yet")}</span>}
+                  </td>
+                  {canWrite && (
+                    <td className="sp-act">
+                      <button type="button" className="btn ghost sm" onClick={() => setEditing(r)} aria-label={`${t("Editar", "Edit")} ${r.name}`}>{t("Editar", "Edit")}</button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
       <SupplierModal editing={editing} trades={trades} onClose={close} />

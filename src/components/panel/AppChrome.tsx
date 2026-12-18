@@ -60,23 +60,32 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
   }, [path, sp]);
 
   const nivel = sp.get("nivel");
-  const main: [string, string, React.FC<{ size?: number }>, boolean, React.ReactNode?][] = [
+  type Item = [string, string, React.FC<{ size?: number }>, boolean, React.ReactNode?];
+  const top: Item[] = [
     ["/panel", t("Vista general", "Overview"), IcGrid, path === "/panel"],
     ["/panel/analitica", t("Analítica", "Analytics"), IcChart, path === "/panel/analitica"],
-    ["/panel/asistente", t("Asistente", "Assistant"), IcChat, path === "/panel/asistente", <span key="ia" className="badge new">{t("IA", "AI")}</span>],
-    ["/panel/agentes", t("Agentes", "Agents"), IcAgent, path.startsWith("/panel/agentes"), counts.agentRuns ? <span key="ag" className="badge warn">{counts.agentRuns}</span> : null],
-    ["/panel/inmuebles", t("Inmuebles", "Properties"), IcHome, path === "/panel/inmuebles" && !nivel, counts.assets ? <span className="badge">{counts.assets}</span> : null],
-    ["/panel/inmuebles?nivel=red", t("Alertas", "Alerts"), IcAlert, path === "/panel/inmuebles" && nivel === "red", counts.red ? <span className="badge red">{counts.red}</span> : null],
-    ["/panel/inmuebles/nuevo", t("Añadir inmueble", "Add property"), IcPlus, path === "/panel/inmuebles/nuevo"],
-    ["/panel/importar", t("Importar del CRM", "Import from CRM"), IcUpload, path === "/panel/importar", counts.pending ? <span className="badge warn">{counts.pending}</span> : null],
-    ["/panel/compartidos", t("Informes compartidos", "Shared reports"), IcShare, path === "/panel/compartidos"],
   ];
-  const crm: [string, string, React.FC<{ size?: number }>, boolean][] = [
-    ["/panel/contactos", t("Contactos", "Contacts"), IcContacts, path.startsWith("/panel/contactos")],
-    ["/panel/leads", t("Oportunidades", "Opportunities"), IcFunnel, path === "/panel/leads"],
-    ["/panel/captacion", t("Captación", "Acquisition"), IcKey, path === "/panel/captacion"],
-    ["/panel/alquileres", t("Alquileres", "Rentals"), IcCalendar, path.startsWith("/panel/alquileres")],
-    ["/panel/proveedores", t("Proveedores", "Suppliers"), IcWrench, path.startsWith("/panel/proveedores")],
+  const groups: [string, string, Item[]][] = [
+    ["nav-ia", t("IA", "AI"), [
+      ["/panel/asistente", t("Asistente", "Assistant"), IcChat, path === "/panel/asistente"],
+      ["/panel/agentes", t("Agentes", "Agents"), IcAgent, path.startsWith("/panel/agentes"), counts.agentRuns ? <span key="ag" className="badge warn">{counts.agentRuns}</span> : null],
+    ]],
+    ["nav-cartera", t("Cartera", "Portfolio"), [
+      ["/panel/inmuebles", t("Inmuebles", "Properties"), IcHome, path === "/panel/inmuebles" && !nivel, counts.assets ? <span className="badge">{counts.assets}</span> : null],
+      ["/panel/inmuebles?nivel=red", t("Alertas", "Alerts"), IcAlert, path === "/panel/inmuebles" && nivel === "red", counts.red ? <span className="badge red">{counts.red}</span> : null],
+      ["/panel/inmuebles/nuevo", t("Añadir inmueble", "Add property"), IcPlus, path === "/panel/inmuebles/nuevo"],
+      ["/panel/importar", t("Importar del CRM", "Import from CRM"), IcUpload, path === "/panel/importar", counts.pending ? <span className="badge warn">{counts.pending}</span> : null],
+      ["/panel/compartidos", t("Informes compartidos", "Shared reports"), IcShare, path === "/panel/compartidos"],
+    ]],
+    ["nav-crm", "CRM", [
+      ["/panel/contactos", t("Contactos", "Contacts"), IcContacts, path.startsWith("/panel/contactos")],
+      ["/panel/leads", t("Oportunidades", "Opportunities"), IcFunnel, path === "/panel/leads"],
+      ["/panel/captacion", t("Captación", "Acquisition"), IcKey, path === "/panel/captacion"],
+    ]],
+    ["nav-gestion", t("Gestión", "Management"), [
+      ["/panel/alquileres", t("Alquileres", "Rentals"), IcCalendar, path.startsWith("/panel/alquileres")],
+      ["/panel/proveedores", t("Proveedores", "Suppliers"), IcWrench, path.startsWith("/panel/proveedores")],
+    ]],
   ];
   const second: [string, string, React.FC<{ size?: number }>, boolean][] = [
     ["/panel/equipo", t("Equipo", "Team"), IcUsers, path === "/panel/equipo"],
@@ -95,15 +104,17 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
           <span>{agency.name}</span>
         </Link>
         <nav className="app-nav" ref={navRef}>
-          {main.map(([href, label, Icon, on, badge]) => (
+          {top.map(([href, label, Icon, on, badge]) => (
             <Link key={href} href={href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span>{badge}</Link>
           ))}
-          <div className="app-nav-group" role="group" aria-labelledby="nav-crm">
-            <span id="nav-crm" className="app-nav-label">CRM</span>
-            {crm.map(([href, label, Icon, on]) => (
-              <Link key={href} href={href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span></Link>
-            ))}
-          </div>
+          {groups.map(([id, title, items]) => (
+            <div key={id} className="app-nav-group" role="group" aria-labelledby={id}>
+              <span id={id} className="app-nav-label">{title}</span>
+              {items.map(([href, label, Icon, on, badge]) => (
+                <Link key={href} href={href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span>{badge}</Link>
+              ))}
+            </div>
+          ))}
           <hr />
           {second.map(([href, label, Icon, on]) => (
             <Link key={href} href={href} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}><Icon /><span>{label}</span></Link>

@@ -1851,10 +1851,16 @@ html:has(.md[open]) { overflow: hidden; }
 .sp-filter button:hover { color: var(--ink); }
 .sp-filter button.on { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 500; }
 .sp-filter button.on span { color: inherit; opacity: .7; }
-.sp-name { display: block; font-weight: 600; }
-.sp-sub { display: block; }
+.sp-name { display: block; font-weight: 600; font-size: 14px; color: var(--ink); }
+.sp-main { display: block; font-size: 14px; }
+.sp-sub { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; font-weight: 400; }
+.sp-table tbody th[scope="row"] { font-weight: 400; }
+.sp-table td, .sp-table th[scope="row"] { padding-block: 14px; }
+.sp-grp th { padding: 18px 8px 8px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink); background: var(--soft); text-transform: none; letter-spacing: 0; }
+.sp-grp th span { color: var(--muted); font-weight: 500; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.sp-table tbody:first-of-type .sp-grp th { padding-top: 10px; }
 .sp-table td { vertical-align: top; }
-.sp-off td:not(.sp-act) { color: var(--muted); }
+.sp-off td:not(.sp-act), .sp-off .sp-name { color: var(--muted); }
 .sp-act { text-align: right; white-space: nowrap; }
 .sp-form { gap: 16px; }
 .sp-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -1885,3 +1891,13 @@ html:has(.md[open]) { overflow: hidden; }
 .sp-bar > .btn { flex: none; white-space: nowrap; }
 .sp-seg { justify-self: start; }
 .sp-form .input { color: var(--ink); font-size: 14px; }
+
+/* Menú lateral agrupado: títulos de grupo en negrita, elementos más compactos. */
+.app .app-nav { gap: 1px; }
+.app .app-nav a, .app .app-nav button { padding: 7px 10px; gap: 10px; border-radius: var(--r-sm); }
+.app .app-nav svg { width: 18px; height: 18px; }
+.app .app-nav-group { gap: 1px; margin-top: 14px; }
+.app .app-nav-label { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--ink); font-weight: 600; opacity: 1; padding: 0 10px 4px; }
+.app .app-nav hr { margin: 12px 4px; }
+.app .app-nav.nav-ind::before { border-radius: var(--r-sm); }
+@media (pointer: coarse) { .app .app-nav a, .app .app-nav button { min-height: 44px; } }
