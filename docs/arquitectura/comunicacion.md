@@ -87,6 +87,17 @@ asignar) → `agency_messages` (`recibido`) → aviso al equipo.
 - Un número de WhatsApp de Urbalens al principio (mensajes firmados con el nombre de la agencia); cada agencia con
   su propio número más adelante (alta integrada de Meta), sin cambiar el modelo.
 
+## Autonomía de la IA (decidido el 2026-12-18)
+
+La IA actúa sola y solo pregunta cuando duda. Pero no decide ella cuánto riesgo hay: un porcentaje de seguridad que da el propio modelo no está calibrado.
+
+1. **Riesgo por acción, en datos.** Cada acción (de los agentes, del Gestor IA y del Asistente) tiene un nivel: bajo (se hace sola, con «Deshacer»), medio (sola si la regla lo permite) o alto (siempre la aprueba una persona). Urbalens trae niveles por defecto.
+2. **La agencia manda.** En Ajustes, cada agencia puede subir o bajar el nivel de cada acción y decidir qué hace en automático cada agente que despliegue, con límites de importe, horario, inmueble o persona.
+3. **Suelo fijo de Urbalens.** Hay acciones que ninguna agencia puede pasar a automático: borrar datos, dar información legal sin revisión (Urbalens nunca asesora), sacar datos personales hacia fuera y gastar por encima del umbral de la agencia.
+4. **Duda con motivos, no con números.** La IA marca motivos concretos («falta el inmueble», «mensajes contradictorios», «sin plantilla», «tono tenso»). Si marca alguno, el caso va a «Te necesita» con el motivo a la vista.
+5. **La autonomía se gana.** Por tipo de acción se mide cuántas propuestas aprueba la agencia sin cambiar nada. Con un 98 % o más en los últimos 50 casos, Urbalens propone pasarla a automático; si luego empieza a corregir, vuelve a propuesta.
+6. **Todo queda registrado** y lo automático se puede deshacer durante unos minutos.
+
 ## Por fases
 
 1. Modelo, máquina de estados, proveedores, bandeja y órdenes de trabajo en el panel.
