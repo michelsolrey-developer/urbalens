@@ -416,15 +416,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
 /* Pantalla de acceso: tarjeta centrada sobre un degradado de marca con grano fino; sin menú ni pie. */
 .auth-screen { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; position: relative; isolation: isolate; overflow: hidden;
   background:
-    radial-gradient(60% 70% at 0% 0%, color-mix(in oklab, var(--accent) 70%, transparent) 0%, transparent 70%),
-    radial-gradient(55% 60% at 100% 100%, #E9DCB8 0%, transparent 70%),
-    radial-gradient(50% 50% at 85% 10%, #CFE3E0 0%, transparent 70%),
-    linear-gradient(135deg, #3F7F76 0%, #A9CBC4 45%, #EFE6CF 100%); }
-.auth-screen::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .18; mix-blend-mode: overlay; pointer-events: none;
+    radial-gradient(55% 65% at 0% 0%, color-mix(in oklab, var(--accent) 38%, transparent) 0%, transparent 70%),
+    radial-gradient(45% 55% at 100% 100%, color-mix(in oklab, var(--accent) 16%, transparent) 0%, transparent 70%),
+    radial-gradient(60% 60% at 80% 15%, #F4F5F3 0%, transparent 70%),
+    linear-gradient(150deg, #C9CFCC 0%, #DDE1DE 40%, #ECEEEB 70%, #D3D8D5 100%); }
+.auth-screen::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .12; mix-blend-mode: overlay; pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .auth-top { display: flex; align-items: center; justify-content: space-between; padding: 20px 28px; }
-.auth-top .mark { color: #fff; text-shadow: 0 1px 12px rgb(0 0 0 / .12); }
-.auth-top .mark span { color: #fff; }
+.auth-top .mark { color: var(--ink); }
 .auth-lang { background: rgb(255 255 255 / .9); border-color: transparent; margin: 0; }
 .auth-main { display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px 16px 56px; }
 .auth-card { width: min(420px, 100%); background: var(--surface); border-radius: 20px; padding: 40px 36px 32px; box-shadow: 0 30px 60px -30px rgb(16 40 36 / .45), 0 8px 24px -12px rgb(16 40 36 / .18); display: grid; gap: 24px; }
@@ -443,7 +442,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
 .auth-link:disabled { opacity: .6; cursor: default; }
 .auth-alt { display: grid; justify-items: center; gap: 0; font-size: 14px; color: var(--muted); margin-top: -4px; }
 .auth-note { margin: 0; font-size: 14px; color: var(--muted); text-align: center; }
-.auth-foot { width: min(420px, 100%); text-align: center; font-size: 13px; line-height: 1.5; color: rgb(20 32 30 / .78); }
+.auth-foot { width: min(420px, 100%); text-align: center; font-size: 13px; line-height: 1.5; color: #3E4542; }
 .auth-foot p { margin: 0 0 6px; }
 .auth-foot a { color: inherit; }
 @media (max-width: 480px) {
