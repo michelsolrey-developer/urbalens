@@ -98,6 +98,7 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
     ];
     case "acceso_persona_caso": return [{ path: "accion", label: a.input.persona_nombre ? String(a.input.persona_nombre) : t("Persona", "Person"), kind: "select", options: [["nuevo_enlace", t("Crear un enlace nuevo", "Create a new link")], ["quitar", t("Quitar el acceso", "Remove access")]] }];
     case "preparar_respuesta_caso": case "deshacer_mensaje": return [];
+    case "revisar_paso_orden": return [{ path: "decision", label: t("Paso", "Step"), kind: "select", options: [["confirmar", t("Confirmar", "Confirm")], ["descartar", t("Descartar", "Discard")], ["deshacer", t("Deshacer", "Undo")]] }];
     case "control_caso": return [{ path: "accion", label: t("Caso", "Case"), kind: "select", options: [["tomar", t("Tomar el control", "Take control")], ["devolver", t("Devolver al Gestor IA", "Hand back to the AI manager")]] }];
     case "cambiar_regla": return [
       { path: "modo", label: t(`Modo · ${String(a.input.accion_nombre ?? a.input.accion ?? "")}`, `Mode · ${String(a.input.accion_nombre ?? a.input.accion ?? "")}`), kind: "select", options: [["sola", t("Sola", "On its own")], ["propuesta", t("Propuesta", "Proposal")], ["persona", t("Siempre una persona", "Always a person")]] },

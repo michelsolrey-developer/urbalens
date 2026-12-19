@@ -150,3 +150,12 @@ describe("documentación, anuncios y seguimiento", () => {
     expect(RS2.safeParse({ staleDays: 0 }).success).toBe(false);
   });
 });
+
+describe("margen para deshacer según el riesgo", () => {
+  it("riesgo bajo sale al momento, medio usa el de la agencia y alto espera al menos 5 minutos", async () => {
+    const { undoMinutes } = await import("./decision-core");
+    expect(undoMinutes("bajo")).toBe(0);
+    expect(undoMinutes("medio")).toBe(2);
+    expect(undoMinutes("alto")).toBe(5);
+  });
+});

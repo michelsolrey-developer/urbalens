@@ -10,6 +10,7 @@ import { FINAL, needsOwner, nextStep } from "@/lib/messaging/workorder-core";
 import { getLang } from "@/i18n/server";
 import { makeT } from "@/i18n/core";
 import { decideFor } from "@/lib/agency/decision";
+import { MOVE_LABEL } from "@/lib/messaging/gestor-orders-core";
 import { canManage } from "@/lib/agency/service";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     : caseState({
         needsReply: v.thread.needsReply,
         pendingApproval: v.messages.filter((x) => x.status === "aprobacion").length,
+        stepPending: v.orders.filter((o) => o.ai_pending && !o.ai_pending.apply_after).length,
         failed: v.messages.filter((x) => x.status === "fallido").length,
         order: order ? { status: order.status } : null,
         last: lastReal ? { direction: lastReal.direction, who: lastReal.author_participant_id ? names.get(lastReal.author_participant_id) ?? null : null } : null,
@@ -62,7 +64,8 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         messages={v.messages.map((x) => ({ id: x.id, lane: x.lane_participant_id, direction: x.direction, author: x.author_kind, authorParticipant: x.author_participant_id, body: x.body, status: x.status, error: x.error, ai: x.ai_generated, at: x.created_at, channel: x.channel, sendAfter: x.send_after ?? null, reasons: x.ai_reasons ?? null }))}
         order={order ? {
           id: order.id, status: order.status, supplier: order.supplier?.name ?? null, description: order.description, quote: order.quote_amount, needsQuote: order.needs_quote,
-          scheduled: order.scheduled_start, next: nextStep(order).text, ownerNeeded: order.status === "presupuestada" && needsOwner(order.quote_amount, v.threshold) && !(v.incident?.owner_decision?.approved),
+          scheduled: order.scheduled_start, next: nextStep(order).text,
+          pending: order.ai_pending ? { label: MOVE_LABEL[order.ai_pending.move], reasons: order.ai_pending.reasons, applyAfter: order.ai_pending.apply_after, needsApprove: order.ai_pending.move === "aprobar_propietario" || order.ai_pending.move === "pedir_propietario" } : null, ownerNeeded: order.status === "presupuestada" && needsOwner(order.quote_amount, v.threshold) && !(v.incident?.owner_decision?.approved),
         } : null}
         incident={v.incident ? { id: v.incident.id, title: v.incident.title, description: v.incident.description, urgency: v.incident.urgency } : null}
         threshold={v.threshold}

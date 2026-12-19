@@ -91,12 +91,29 @@ asignar) → `agency_messages` (`recibido`) → aviso al equipo.
 
 La IA actúa sola y solo pregunta cuando duda. Pero no decide ella cuánto riesgo hay: un porcentaje de seguridad que da el propio modelo no está calibrado.
 
-1. **Riesgo por acción, en datos.** Cada acción (de los agentes, del Gestor IA y del Asistente) tiene un nivel: bajo (se hace sola, con «Deshacer»), medio (sola si la regla lo permite) o alto (siempre la aprueba una persona). Urbalens trae niveles por defecto.
+1. **Riesgo por acción, en datos.** Cada acción (de los agentes, del Gestor IA y del Asistente) tiene un nivel: bajo (se hace sola), medio (sola si la regla lo permite) o alto (siempre la aprueba una persona, salvo que la agencia lo cambie). Urbalens trae niveles por defecto.
 2. **La agencia manda.** En Ajustes, cada agencia puede subir o bajar el nivel de cada acción y decidir qué hace en automático cada agente que despliegue, con límites de importe, horario, inmueble o persona.
 3. **Suelo fijo de Urbalens.** Hay acciones que ninguna agencia puede pasar a automático: borrar datos, dar información legal sin revisión (Urbalens nunca asesora), sacar datos personales hacia fuera y gastar por encima del umbral de la agencia.
 4. **Duda con motivos, no con números.** La IA marca motivos concretos («falta el inmueble», «mensajes contradictorios», «sin plantilla», «tono tenso»). Si marca alguno, el caso va a «Te necesita» con el motivo a la vista.
 5. **La autonomía se gana.** Por tipo de acción se mide cuántas propuestas aprueba la agencia sin cambiar nada. Con un 98 % o más en los últimos 50 casos, Urbalens propone pasarla a automático; si luego empieza a corregir, vuelve a propuesta.
-6. **Todo queda registrado** y lo automático se puede deshacer durante unos minutos.
+6. **Todo queda registrado.** El margen para deshacer lo automático depende del riesgo (decisión de Michel, 2026-12-19): riesgo bajo, al momento; medio, 2 minutos; alto, 5 minutos (`UNDO_BY_RISK` en `decision-core.ts`).
+
+### El Gestor IA mueve las órdenes de trabajo (2026-12-19)
+
+Lee lo que escribe cada parte y, si encaja con un paso de la orden, lo deja en la orden (`ai_pending`) y lo aplica según las reglas:
+
+| Quién | Qué dice | Paso | Regla |
+|---|---|---|---|
+| Inquilino | «ya funciona» | hecho y cerrado | Cerrar cuando el inquilino confirma (bajo) |
+| Inquilino | «sigue igual» | no está resuelto | Reabrir (medio) |
+| Inquilino / proveedor | «el martes por la tarde», «el lunes a las 10» | fijar la cita | Proponer o fijar una cita (medio) |
+| Proveedor | acepto · 380 € · terminado · no puedo | aceptar · presupuesto · hecho · rechazar | Anotar lo que dice el proveedor (bajo) |
+| Propietario | sí / no al presupuesto que espera | aprobar / anotar el no | Anotar el sí o el no del propietario (medio) |
+
+- Patrones primero. Claude solo da una pista para el texto libre, y la pista se comprueba contra el propio texto: el importe tiene que estar escrito igual y la fecha coincidir. Lo que viene de la pista siempre queda como propuesta.
+- Fechas: ante cualquier duda no hay paso (dos días u horas distintas, una negación, «a las 7» sin mañana o tarde, un día que no cuadra con la fecha). Una cita fija tiene que ser futura (al menos dentro de una hora), en los próximos 60 días y entre las 7:00 y las 21:00. Con franjas del proveedor, el inquilino elige una de ellas; sin franjas, su fecha queda para confirmar. La respuesta confirma siempre la fecha completa («lunes 21 de diciembre a las 10:00»).
+- Todo pasa por `advanceOrder` (como el panel), con el actor «Gestor IA» en el registro. Si una persona mueve la orden a mano, el paso pendiente se anula.
+- En el caso, la caja «Trabajo» muestra el paso: cuenta atrás con «Deshacer», o «Confirmar» y «Descartar». El agente tiene `revisar_paso_orden`.
 
 ## Por fases
 

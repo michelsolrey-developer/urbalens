@@ -52,6 +52,9 @@ export const CATALOG: Record<Scope, { title: [string, string]; actions: Spec[] }
       { key: "encargar", label: ["Encargar a un proveedor habitual", "Assign to a regular supplier"], risk: "medio", limits: ["importe"] },
       { key: "presupuesto", label: ["Aprobar un presupuesto", "Approve a quote"], risk: "alto", limits: ["importe"], owner: true, floor: MONEY },
       { key: "verificar", label: ["Cerrar cuando el inquilino confirma", "Close when the tenant confirms"], risk: "bajo" },
+      { key: "reabrir", label: ["Reabrir cuando el inquilino dice que sigue igual", "Reopen when the tenant says it's not fixed"], risk: "medio" },
+      { key: "registrar_proveedor", label: ["Anotar lo que dice el proveedor (acepta, presupuesto, hecho, no puede)", "Record what the supplier says (accepts, quote, done, can't)"], risk: "bajo" },
+      { key: "registrar_propietario", label: ["Anotar el sí o el no del propietario a un presupuesto", "Record the owner's yes or no to a quote"], risk: "medio" },
       { key: "legal", label: ["Fianza, contrato, desahucio y otros temas legales", "Deposit, contract, eviction and other legal matters"], risk: "alto", floor: LEGAL },
       { key: "queja", label: ["Quejas, amenazas o tono tenso", "Complaints, threats or a tense tone"], risk: "alto", floor: ["Una queja o una amenaza siempre la atiende una persona.", "A complaint or threat is always handled by a person."] },
       { key: "datos_personales", label: ["Dar datos de una persona a otra", "Share one person's details with another"], risk: "alto", floor: PERSONAL },
@@ -77,6 +80,7 @@ export const CATALOG: Record<Scope, { title: [string, string]; actions: Spec[] }
       { key: "mover_orden", label: ["Avanzar una orden de trabajo", "Move a work order forward"], risk: "medio" },
       { key: "preparar_respuesta_caso", label: ["Pedir al Gestor IA una respuesta", "Ask the AI manager for a reply"], risk: "bajo" },
       { key: "deshacer_mensaje", label: ["Deshacer un mensaje del Gestor IA", "Undo an AI manager message"], risk: "bajo" },
+      { key: "revisar_paso_orden", label: ["Revisar un paso del Gestor IA en una orden", "Review an AI manager step on an order"], risk: "bajo" },
       { key: "control_caso", label: ["Tomar o devolver el control de un caso", "Take or hand back a case"], risk: "bajo" },
       { key: "cambiar_regla", label: ["Cambiar una regla de la IA", "Change an AI rule"], risk: "alto", floor: RULES },
     ],
@@ -107,6 +111,13 @@ export type Doubt = keyof typeof DOUBTS;
 
 export type Ctx = { amount?: number | null; threshold?: number; at?: Date; doubts?: Doubt[]; agentMode?: Mode | null };
 export type Decision = { mode: Mode; who: "gestor" | "propietario"; reasons: [string, string][] };
+
+/**
+ * Minutos para deshacer lo que la IA hace sola, según el riesgo: lo de riesgo bajo se aplica al momento; el
+ * margen queda para lo arriesgado. Decisión de Michel (2026-12-19).
+ */
+export const UNDO_BY_RISK: Record<Risk, number> = { bajo: 0, medio: 2, alto: 5 };
+export const undoMinutes = (risk: Risk) => UNDO_BY_RISK[risk];
 
 const hhmm = (d: Date) => new Intl.DateTimeFormat("es-ES", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Madrid" }).format(d);
 const inHours = (now: string, from: string, to: string) => (from <= to ? now >= from && now < to : now >= from || now < to);

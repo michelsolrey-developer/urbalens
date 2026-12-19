@@ -9,8 +9,7 @@
  */
 import { z } from "zod";
 import { DOUBTS, type Doubt } from "@/lib/agency/decision-core";
-
-export const UNDO_MINUTES = 5;
+import { HINTS, type Hint } from "./gestor-orders-core";
 
 /** Qué acción del catálogo del Gestor IA (Ajustes › Reglas) es cada cosa. */
 export type GestorAction = "responder_plantilla" | "responder_libre" | "legal" | "queja" | "datos_personales" | "verificar";
@@ -23,7 +22,9 @@ export type Ctx = {
   person: { name: string; role: string };
   /** ¿Ya le ha escrito el equipo o la IA en su conversación? */
   answeredBefore: boolean;
-  order: { status: string; supplier: string | null; scheduled: string | null } | null;
+  order: { status: string; supplier: string | null; scheduled: string | null; needsQuote?: boolean; quote?: number | null; slots?: string[] } | null;
+  /** «sábado 19 de diciembre de 2026, 10:00»: para que Claude sepa qué día es «el lunes». */
+  today?: string;
   /** Últimos mensajes de su conversación, del más antiguo al más reciente. */
   history: { from: "persona" | "gestor"; text: string }[];
 };
@@ -101,9 +102,12 @@ Reglas:
 - No des asesoramiento jurídico. Si preguntan por fianza, contrato o temas legales, no respondas: marca el tema «legal».
 - Si dudas, no rellenes: marca el motivo de duda.
 Devuelve SOLO un objeto JSON:
-{"tema":"normal"|"legal"|"queja"|"datos_personales","respuesta":string|null,"dudas":[motivos]}
+{"tema":"normal"|"legal"|"queja"|"datos_personales","respuesta":string|null,"dudas":[motivos],"paso":string|null,"importe":number|null,"cita":string|null}
 Motivos posibles: ${Object.keys(DOUBTS).join(", ")}.
-Si el tema no es «normal», «respuesta» va a null.`;
+Si el tema no es «normal», «respuesta» va a null.
+«paso»: si el mensaje pide un paso del trabajo, uno de: ${HINTS.join(", ")}; si no, null. No adivines: solo si el mensaje lo dice claramente.
+«importe»: el importe en euros tal como aparece escrito en el mensaje (solo con paso «presupuesto»); si no, null.
+«cita»: la fecha y hora que dice el mensaje, en formato "AAAA-MM-DD HH:mm" hora de Madrid (solo con paso «cita» y si el mensaje da día y hora); si no, null.`;
 
 export const GestorOut = z.object({
   tema: z.enum(["normal", "legal", "queja", "datos_personales"]).catch("normal"),
@@ -112,6 +116,20 @@ export const GestorOut = z.object({
 });
 export type GestorOut = z.infer<typeof GestorOut>;
 
+const HintOut = z.object({
+  paso: z.enum(HINTS).nullable().catch(null),
+  importe: z.number().positive().max(1_000_000).nullable().catch(null),
+  cita: z.string().max(20).nullable().catch(null),
+});
+/** La pista de Claude sobre un paso del trabajo. Se comprueba después contra el propio texto (fromHint). */
+export function hintFrom(raw: string): Hint {
+  try {
+    const s = raw.indexOf("{"), e = raw.lastIndexOf("}");
+    const j = JSON.parse(raw.slice(s, e + 1)) as Record<string, unknown>;
+    return HintOut.parse({ paso: j.paso ?? null, importe: j.importe ?? null, cita: j.cita ?? null });
+  } catch { return { paso: null, importe: null, cita: null }; }
+}
+
 /** Lo que se le pasa a Claude: el caso y la conversación con esa persona, sin datos de contacto de nadie. */
 export function gestorPrompt(body: string, ctx: Ctx) {
   const o = ctx.order;
@@ -119,7 +137,8 @@ export function gestorPrompt(body: string, ctx: Ctx) {
     `Agencia: ${ctx.agency}`,
     `Caso: ${ctx.subject}${ctx.where ? ` · ${ctx.where}` : ""}`,
     `Persona: ${first(ctx.person.name)} (${ctx.person.role})`,
-    o ? `Trabajo: ${o.status}${o.supplier ? ` · proveedor ${o.supplier}` : ""}${o.scheduled ? ` · cita ${fecha(o.scheduled)}` : ""}` : "Trabajo: aún no hay proveedor asignado",
+    ...(ctx.today ? [`Hoy es ${ctx.today} (hora de Madrid).`] : []),
+    o ? `Trabajo: ${o.status}${o.supplier ? ` · proveedor ${o.supplier}` : ""}${o.needsQuote ? " · pide presupuesto" : ""}${o.quote != null ? ` · presupuesto ${o.quote} €` : ""}${o.scheduled ? ` · cita ${fecha(o.scheduled)}` : ""}${o.slots?.length ? ` · franjas propuestas: ${o.slots.join("; ")}` : ""}` : "Trabajo: aún no hay proveedor asignado",
     "Conversación (de más antigua a más reciente):",
     ...ctx.history.slice(-12).map((h) => `${h.from === "persona" ? first(ctx.person.name) : "Gestor"}: ${h.text.slice(0, 600)}`),
     `Último mensaje de ${first(ctx.person.name)}: ${body.slice(0, 2000)}`,

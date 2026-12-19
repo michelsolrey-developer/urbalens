@@ -67,7 +67,7 @@ export async function setAutonomousAction(fd: FormData) {
   await guard("agente.autonomia", (m) => setAutonomous(m, fd.get("on") === "1"));
 }
 export async function setSendSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
-  return guard("agente.envios", (m) => setSendSettings(m, { undo_minutes: Number(fd.get("undo") ?? 5), send_from: String(fd.get("from") ?? "09:00").slice(0, 5), send_to: String(fd.get("to") ?? "21:00").slice(0, 5) }), "Guardado.");
+  return guard("agente.envios", (m) => setSendSettings(m, { undo_minutes: Number(fd.get("undo") ?? 2), send_from: String(fd.get("from") ?? "09:00").slice(0, 5), send_to: String(fd.get("to") ?? "21:00").slice(0, 5) }), "Guardado.");
 }
 export async function cancelScheduledAction(fd: FormData) {
   await guard("agente.cancelar_envio", (m) => cancelScheduled(m, String(fd.get("id"))));

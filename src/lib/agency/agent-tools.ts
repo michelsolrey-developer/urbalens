@@ -14,6 +14,8 @@ import { actionsFor, nextStep, WO_LABEL, type WOAction } from "@/lib/messaging/w
 import type { ActionKey } from "./audit-core";
 import { rulesView, saveRule } from "./decision";
 import { runGestor } from "@/lib/messaging/gestor";
+import { reviewOrderStep } from "@/lib/messaging/gestor-orders";
+import { MOVE_LABEL } from "@/lib/messaging/gestor-orders-core";
 import { MODE_LABEL, RISK_LABEL, type Scope } from "./decision-core";
 
 /*
@@ -227,6 +229,7 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
             texto: clip(x.body, 600), estado: x.status, fecha: madrid(x.created_at),
           })),
           orden: o ? { id: o.id, proveedor: o.supplier?.name ?? null, estado: WO_LABEL[o.status], presupuesto_eur: o.quote_amount, cita: madrid(o.scheduled_start), siguiente_paso: nextStep(o).text, pasos_posibles: [...actionsFor(o, "gestor").filter((a) => !["presupuestar", "proponer_franjas", "programar", "hecha"].includes(a)), ...(o.status === "presupuestada" ? ["propietario"] : [])] } : null,
+          paso_del_gestor_ia: o?.ai_pending ? { orden_id: o.id, paso: MOVE_LABEL[o.ai_pending.move][0], motivos: o.ai_pending.reasons.map((r) => r[0]), se_aplica_solo: o.ai_pending.apply_after ? madrid(o.ai_pending.apply_after) : "no: espera confirmación" } : null,
           enlace: `/panel/bandeja/${v.thread.id}`,
         }) };
       }
@@ -366,7 +369,7 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         if (!(await allowed(m, "conversacion.gestor", "agente"))) throw new Error("No tienes permiso para pedir respuestas al Gestor IA.");
         if (!(await threadView(m, i.caso_id))) throw new Error("No hay ningún caso con ese id en la agencia.");
         const r = await runGestor(m.agency.id, i.caso_id, { manual: true, actor: m.userId });
-        const text = { propuesta: "respuesta preparada, por aprobar en el caso", persona: "el Gestor IA no responde a esto; ha dejado una nota con el motivo", nada: "no hacía falta responder", ya_respondido: "ese mensaje ya tenía respuesta", sin_mensaje: "no hay mensaje al que responder", parado: "el caso está cerrado", programado: "respuesta programada" }[r.result];
+        const text = r.order ? { aplicado: "el Gestor IA ha movido la orden de trabajo", persona: "el mensaje pide un paso del trabajo, pero lo decide una persona; hay una nota con el motivo" }[r.result as "aplicado" | "persona"] ?? "el Gestor IA propone un paso en la orden de trabajo; se confirma en el caso" : { aplicado: "hecho", propuesta: "respuesta preparada, por aprobar en el caso", persona: "el Gestor IA no responde a esto; ha dejado una nota con el motivo", nada: "no hacía falta responder", ya_respondido: "ese mensaje ya tenía respuesta", sin_mensaje: "no hay mensaje al que responder", parado: "el caso está cerrado", programado: "respuesta programada" }[r.result];
         return { status: "hecha", result: { text, links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
       }
       case "deshacer_mensaje": {
@@ -374,6 +377,14 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         if (!(await allowed(m, "mensaje.deshacer", "agente"))) throw new Error("No tienes permiso para deshacer mensajes.");
         await undoMessage(m, i.mensaje_id);
         return { status: "hecha", result: { text: "deshecho: ha vuelto a borrador", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "revisar_paso_orden": {
+        const i = p.data as { caso_id: string; orden_id: string; decision: "confirmar" | "descartar" | "deshacer" };
+        if (!(await allowed(m, "orden.paso_ia", "agente"))) throw new Error("No tienes permiso para revisar los pasos del Gestor IA.");
+        const v = await threadView(m, i.caso_id);
+        if (!v?.orders.some((x) => x.id === i.orden_id)) throw new Error("Esa orden no es de este caso.");
+        const text = await reviewOrderStep(m, i.orden_id, i.decision);
+        return { status: "hecha", result: { text, links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
       }
       case "control_caso": {
         const i = p.data as { caso_id: string; accion: "tomar" | "devolver" };

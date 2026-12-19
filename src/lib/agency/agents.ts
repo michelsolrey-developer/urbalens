@@ -10,6 +10,14 @@ import { actionsFor, UNDERSTAND_BY_KIND, MAX_SEND_FAILURES, effectiveAutonomy, n
 import { canManage, type Membership } from "./service";
 import { visitLink } from "./visits";
 import { madridParts } from "@/lib/time";
+import { agentSpec, UNDO_BY_RISK } from "./decision-core";
+
+/** Minutos para deshacer un envío automático de un agente según el riesgo de la acción. `medium`: el de la agencia. */
+export function undoForAction(kind: AgentKind, action: string, medium: number) {
+  const a = actionsFor(kind).find((x) => x.key === action);
+  const risk = a ? agentSpec(a).risk : "medio";
+  return risk === "bajo" ? 0 : risk === "alto" ? Math.max(medium, UNDO_BY_RISK.alto) : medium;
+}
 
 export type Agent = { id: string | null; kind: AgentKind; enabled: boolean; instructions: string; rules: Rules; autonomy: Record<string, Autonomy>; version: number; updated_at: string | null; updated_by: string | null; autonomous: boolean; undo_minutes: number; send_from: string; send_to: string };
 export type Run = { id: string; agent_kind: string; agent_version: number; lead_id: string | null; contact_id: string | null; asset_id: string | null; action: string; decision: string; draft: string | null; status: string; created_at: string; decided_at: string | null; scheduled_send_at: string | null; recipient?: string | null; agency_contacts?: { full_name: string } | null; agency_assets?: { address: string | null; title: string | null } | null };
@@ -20,7 +28,7 @@ const COLS = "id, kind, enabled, instructions, rules, autonomy, version, updated
 export async function getAgent(agencyId: string, kind: AgentKind): Promise<Agent> {
   const { data } = await db().from("agency_agents").select(COLS).eq("agency_id", agencyId).eq("kind", kind).maybeSingle();
   if (data) return { ...(data as Agent), send_from: String(data.send_from).slice(0, 5), send_to: String(data.send_to).slice(0, 5), rules: RulesSchema.safeParse(data.rules).data ?? {}, autonomy: { ...defaultAutonomy(kind), ...(data.autonomy as Record<string, Autonomy>) } };
-  return { id: null, kind, enabled: false, instructions: DEFAULT_INSTRUCTIONS[kind] ?? "", rules: {}, autonomy: defaultAutonomy(kind), version: 0, updated_at: null, updated_by: null, autonomous: false, undo_minutes: 5, send_from: "09:00", send_to: "21:00" };
+  return { id: null, kind, enabled: false, instructions: DEFAULT_INSTRUCTIONS[kind] ?? "", rules: {}, autonomy: defaultAutonomy(kind), version: 0, updated_at: null, updated_by: null, autonomous: false, undo_minutes: 2, send_from: "09:00", send_to: "21:00" };
 }
 
 export async function listAgents(agencyId: string) {
@@ -134,7 +142,8 @@ export async function runForLead(agencyId: string, leadId: string, o: { trial?: 
   const { data, error } = await db().from("agency_agent_runs").insert(row).select("id").single();
   if (error) throw new Error(error.message);
   // «Automático» (o modo autónomo): se programa tras el plazo para deshacer y dentro del horario, salvo si está parado.
-  if (!o.trial && draft && effectiveAutonomy(agent, d.action) === "automatico" && !(await agentState(agencyId)).paused) await schedule(agencyId, data.id, agent);
+  // El margen para deshacer depende del riesgo de la acción: riesgo bajo sale al momento; alto, 5 minutos como mínimo.
+  if (!o.trial && draft && effectiveAutonomy(agent, d.action) === "automatico" && !(await agentState(agencyId)).paused) await schedule(agencyId, data.id, { ...agent, undo_minutes: undoForAction("interesados", d.action, agent.undo_minutes) });
   return data.id as string;
 }
 

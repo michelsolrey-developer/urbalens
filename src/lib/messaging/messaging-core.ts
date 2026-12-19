@@ -143,7 +143,7 @@ export function supplierRow(i: SupplierInput) {
 
 export type Bucket = "te_necesita" | "esperando" | "en_marcha";
 export type CaseSignals = {
-  needsReply: boolean; pendingApproval: number; failed: number;
+  needsReply: boolean; pendingApproval: number; failed: number; stepPending?: number;
   order: { status: string } | null; last: { direction: string; who: string | null } | null;
 };
 export type CaseState = { bucket: Bucket; label: string; tone: "no" | "warn" | "ok" | "" };
@@ -158,6 +158,7 @@ export function caseState(s: CaseSignals): CaseState {
   if (s.needsReply) return { bucket: "te_necesita", label: s.last?.who ? `Responder a ${s.last.who.split(" ")[0]}` : "Por responder", tone: "no" };
   if (o === "rechazada") return { bucket: "te_necesita", label: "Buscar otro proveedor", tone: "no" };
   if (s.pendingApproval) return { bucket: "te_necesita", label: s.pendingApproval > 1 ? `${s.pendingApproval} mensajes por aprobar` : "Mensaje por aprobar", tone: "warn" };
+  if (s.stepPending) return { bucket: "te_necesita", label: "Paso del trabajo por confirmar", tone: "warn" };
   if (o === "presupuestada") return { bucket: "te_necesita", label: "Presupuesto por aprobar", tone: "warn" };
   if (o === "hecha") return { bucket: "te_necesita", label: "Comprobar el trabajo", tone: "warn" };
   if (o === "enviada" || o === "aceptada") return { bucket: "esperando", label: "Esperando al proveedor", tone: "" };

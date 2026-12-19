@@ -7,6 +7,7 @@ describe("bandeja: grupo y etiqueta de cada caso (sin IA)", () => {
   it("lo que necesita a una persona va primero", () => {
     expect(caseState({ ...base, needsReply: true, last: { direction: "entrante", who: "Elena Torres" } })).toMatchObject({ bucket: "te_necesita", label: "Responder a Elena" });
     expect(caseState({ ...base, failed: 1 })).toMatchObject({ bucket: "te_necesita", tone: "no" });
+    expect(caseState({ ...base, stepPending: 1 })).toMatchObject({ bucket: "te_necesita", label: "Paso del trabajo por confirmar" });
     expect(caseState({ ...base, order: { status: "presupuestada" } }).label).toBe("Presupuesto por aprobar");
     expect(caseState({ ...base, order: { status: "hecha" } }).label).toBe("Comprobar el trabajo");
     expect(caseState({ ...base, order: { status: "rechazada" } }).bucket).toBe("te_necesita");

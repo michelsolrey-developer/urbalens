@@ -19,6 +19,7 @@ export const AGENT_COVERAGE: Partial<Record<ActionKey, ToolName[] | { pendiente:
   "conversacion.estado": ["estado_caso"],
   "mensaje.aprobar": ["revisar_mensaje"],
   "mensaje.deshacer": ["deshacer_mensaje"],
+  "orden.paso_ia": ["revisar_paso_orden"],
   "conversacion.control": ["control_caso"],
   "conversacion.gestor": ["preparar_respuesta_caso"],
   "orden.crear": ["encargar_trabajo"],

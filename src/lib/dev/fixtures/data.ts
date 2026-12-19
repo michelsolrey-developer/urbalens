@@ -187,15 +187,18 @@ const MSGS = [
   msg(3, 4, "Hola, Aina. Sí: en cuanto Núria confirme el día te escribimos por aquí.", "saliente", 1, { status: "programado", created_at: ago(0.001), send_after: ahead(0.003), rule_action: "responder_plantilla" }),
   msg(4, 1, "Hola Carme, ¿podemos pedir a un técnico que valore la humedad del dormitorio?", "saliente", 2),
   msg(5, 1, "El cerrajero ha aceptado el encargo. Le hemos pasado tu teléfono para concretar.", "saliente", 1),
+  msg(5, 2, "¿Puede venir el martes a las 17:00? Antes trabajo.", "entrante", 1, { created_at: ago(0.02) }),
   msg(6, 1, "Cita confirmada el jueves 21 a las 10:00.", "saliente", 1),
+  msg(6, 2, "Al final paso el lunes a las 10 en lugar del jueves, si os va bien.", "entrante", 2, { channel: "enlace", created_at: ago(0.001) }),
   msg(7, 1, "Trabajo verificado por el inquilino. Gracias.", "saliente", 1),
 ];
 const CASE_INCIDENTS = [
   { id: U("7b7b7b7b", 1), agency_id: AG, asset_id: U("aaaaaaaa", 1), title: "Fuga de agua en el baño", description: "Sale agua por debajo del lavabo y moja el pasillo.", urgency: "alta", status: "en_curso", cost_estimate: 380, owner_decision: null, contract_id: null, agency_assets: { address: "Carrer de Verdi 34, 2º 1ª" } },
   { id: U("7b7b7b7b", 2), agency_id: AG, asset_id: U("aaaaaaaa", 2), title: "La caldera no enciende", description: "Sin agua caliente desde ayer. Hay un bebé en casa.", urgency: "alta", status: "abierta", cost_estimate: null, owner_decision: null, contract_id: null, agency_assets: { address: "Carrer de Torrijos 12, 4º 2ª, Gràcia" } },
 ];
-const wo = (t: number, status: string, o: A = {}): A => ({ id: U("7c7c7c7c", t), agency_id: AG, thread_id: TH(t), status, updated_at: ago(t * 0.04), created_at: ago(2), ...o });
-const ORDERS = [wo(1, "presupuestada", { quote_amount: 380, needs_quote: true, supplier_id: U("5a000000", 1), incident_id: U("7b7b7b7b", 1), description: "Fuga bajo el lavabo del baño.", slots: [], history: [], agency_suppliers: { name: "Jordi Puig", phone: null, email: null } }), wo(5, "aceptada"), wo(6, "programada"), wo(7, "verificada")];
+const wo = (t: number, status: string, o: A = {}): A => ({ id: U("7c7c7c7c", t), agency_id: AG, thread_id: TH(t), status, needs_quote: false, quote_amount: null, slots: [], history: [], scheduled_start: null, description: "Trabajo de la incidencia.", ...(status === "programada" ? { scheduled_start: ahead(2), scheduled_end: ahead(2.08) } : {}), updated_at: ago(t * 0.04), created_at: ago(2), ...o });
+const step = (move: string, rule: string, reasons: [string, string][], o: A = {}): A => ({ id: "st-" + move, move, rule, amount: null, slot: null, reasons, lane: null, who: null, message: null, at: ago(0.001), apply_after: null, from_status: "aceptada", ...o });
+const ORDERS = [wo(1, "presupuestada", { quote_amount: 380, needs_quote: true, supplier_id: U("5a000000", 1), incident_id: U("7b7b7b7b", 1), description: "Fuga bajo el lavabo del baño.", slots: [], history: [], agency_suppliers: { name: "Jordi Puig", phone: null, email: null } }), wo(5, "aceptada", { ai_pending: step("programar", "proponer_cita", [["Lucía propone el martes 22 de diciembre a las 17:00.", "Lucía proposes Tuesday 22 December at 17:00."], ["La fecha la propone el inquilino y el proveedor aún no la ha confirmado.", "The tenant proposed the date and the supplier hasn't confirmed it."]]) }), wo(6, "programada", { ai_pending: step("programar", "proponer_cita", [["Cerrajería 24h Ramos propone el lunes 21 de diciembre a las 10:00.", "The locksmith proposes Monday 21 December at 10:00."], ["Proponer o fijar una cita: riesgo medio, se hace sola.", "Propose or book a visit: medium risk, done on its own."]], { apply_after: ahead(0.0013), from_status: "programada" }) }), wo(7, "verificada")];
 
 /* Reglas de la IA (paso 6): una con horario, otra con importe; resultados para ver «Pasar a automático» y «Volver a propuesta». */
 const AI_RULES = [

@@ -8,6 +8,7 @@ import {
   postMessage, renewLink, revokeParticipant, setControl, setThreadStatus, undoMessage,
 } from "@/lib/messaging/service";
 import { runGestor } from "@/lib/messaging/gestor";
+import { reviewOrderStep } from "@/lib/messaging/gestor-orders";
 import type { Role } from "@/lib/messaging/messaging-core";
 import type { WOAction } from "@/lib/messaging/workorder-core";
 import type { ActionState } from "./actions";
@@ -185,10 +186,27 @@ export async function prepareReplyAction(_: ActionState, fd: FormData): Promise<
     const m = await requireMember("conversacion.gestor", at(thread), { entity: "conversacion", id: thread });
     const r = await runGestor(m.agency.id, thread, { manual: true, actor: m.userId });
     refresh(thread);
+    if (r.order) return r.result === "persona" ? { ok: true, message: "El mensaje pide un paso del trabajo, pero lo decide una persona: te deja una nota con el motivo." }
+      : r.result === "aplicado" ? { ok: true, message: "Hecho: el Gestor IA ha movido la orden de trabajo." }
+      : { ok: true, message: "El Gestor IA propone un paso en la orden: confírmalo en «Trabajo»." };
     return r.result === "propuesta" ? { ok: true, message: "Respuesta preparada: revísala y apruébala." }
       : r.result === "persona" ? { ok: true, message: "El Gestor IA no responde a esto: te deja una nota con el motivo." }
       : r.result === "nada" ? { ok: true, message: "No hace falta responder: era un mensaje de cortesía." }
       : r.result === "ya_respondido" ? { error: "Ese mensaje ya tiene respuesta." }
       : { error: "No hay ningún mensaje al que responder en este caso." };
+  });
+}
+
+/** Confirmar, descartar o deshacer el paso que el Gestor IA dejó en una orden de trabajo. */
+export async function orderStepAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const thread = id(fd, "thread", "Caso");
+    const order = id(fd, "order", "Orden");
+    const d = str(fd, "decision");
+    if (d !== "confirmar" && d !== "descartar" && d !== "deshacer") throw new Error("Elige confirmar, descartar o deshacer.");
+    const m = await requireMember("orden.paso_ia", at(thread), { entity: "orden", id: order });
+    const message = await reviewOrderStep(m, order, d);
+    refresh(thread);
+    return { ok: true, message };
   });
 }

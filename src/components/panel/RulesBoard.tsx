@@ -12,7 +12,7 @@ type Filter = "todas" | "gestor" | "asistente" | "agentes";
 
 /** Honestidad: el Gestor IA y el Asistente aún no actúan solos (llega en el paso 7). Las reglas ya se guardan y deciden qué te llega. */
 const NOTE: Partial<Record<Scope, [string, string]>> = {
-  gestor: ["El Gestor IA empezará a actuar solo muy pronto. Mientras tanto, todo lo que prepara te llega como propuesta, y estas reglas ya deciden qué va a «Te necesita».", "The AI manager will start acting on its own very soon. Until then, everything it prepares reaches you as a proposal, and these rules already decide what goes to «Needs you»."],
+  gestor: ["«Sola»: lo de riesgo bajo se hace al momento; lo de riesgo medio espera 2 minutos y lo de riesgo alto 5, con «Deshacer» en el caso.", "«On its own»: low-risk actions happen at once; medium-risk ones wait 2 minutes and high-risk ones 5, with «Undo» in the case."],
   asistente: ["Hoy el Asistente te propone cada acción en el chat y la confirmas tú. «Sola» se aplicará cuando pueda actuar sin esperar.", "Today the Assistant proposes each action in the chat and you confirm it. «On its own» will apply once it can act without waiting."],
 };
 const fmtEur = (n: number, en: boolean) => new Intl.NumberFormat(en ? "en-GB" : "es-ES", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);

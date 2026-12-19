@@ -12,7 +12,7 @@ import { canManage } from "./service";
 import { actionsFor, type AgentKind } from "./agents-core";
 import { getAgent, setAutonomy } from "./agents";
 import {
-  AGENT_SCOPES, CATALOG, SCOPES, agentSpec, sameAsProposed, decide, fromAgent, parseRule, rowView, specOf, toAgent,
+  AGENT_SCOPES, CATALOG, SCOPES, agentSpec, sameAsProposed, decide, effective, fromAgent, parseRule, rowView, specOf, toAgent,
   type Ctx, type Mode, type Outcome, type Rule, type RuleRowView, type Scope, type Spec,
 } from "./decision-core";
 
@@ -121,7 +121,8 @@ export async function decideFor(agencyId: string, scope: Scope, action: string, 
   const spec = specFor(scope, action);
   if (!spec) return null;
   const [rules, limit] = await Promise.all([listRules(agencyId), threshold(agencyId)]);
-  return { spec, decision: decide(spec, rules.get(k(scope, action)), { ...ctx, threshold: limit }) };
+  const rule = rules.get(k(scope, action));
+  return { spec, risk: effective(spec, rule).risk, decision: decide(spec, rule, { ...ctx, threshold: limit }) };
 }
 
 /**

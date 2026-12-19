@@ -6,7 +6,7 @@ import { useLang, useT } from "@/i18n/client";
 import { Modal } from "@/components/panel/Modal";
 import {
   addCasePersonAction, caseOrderAction, casePersonAccessAction, caseStatusAction, createCaseOrderAction,
-  caseControlAction, prepareReplyAction, reviewMessageAction, sendCaseMessageAction, undoMessageAction,
+  caseControlAction, orderStepAction, prepareReplyAction, reviewMessageAction, sendCaseMessageAction, undoMessageAction,
 } from "@/app/panel/case-actions";
 import type { ActionState } from "@/app/panel/actions";
 import { MODE_HINT, MODE_LABEL, type Mode } from "@/lib/agency/decision-core";
@@ -14,7 +14,9 @@ import { when } from "@/components/panel/CaseBoard";
 
 type Person = { id: string; name: string; role: string; channel: string; revoked: boolean; lastSeen: string | null; hasPhone: boolean; hasEmail: boolean };
 type Msg = { id: string; lane: string | null; direction: string; author: string; authorParticipant: string | null; body: string; status: string; error: string | null; ai: boolean; at: string; channel: string; sendAfter: string | null; reasons: [string, string][] | null };
-type Order = { id: string; status: string; supplier: string | null; description: string; quote: number | null; needsQuote: boolean; scheduled: string | null; next: string; ownerNeeded: boolean };
+/** El paso que el Gestor IA dejó en la orden: con `applyAfter`, se aplica solo a esa hora; sin él, espera confirmación. */
+export type OrderPending = { label: [string, string]; reasons: [string, string][]; applyAfter: string | null; needsApprove: boolean };
+type Order = { id: string; status: string; supplier: string | null; description: string; quote: number | null; needsQuote: boolean; scheduled: string | null; next: string; ownerNeeded: boolean; pending: OrderPending | null };
 type Pick = { id: string; name: string; company: string | null; fit: boolean; why: string | null };
 
 const ROLE: Record<string, [string, string]> = {
@@ -105,7 +107,7 @@ export function CaseView({ thread, state, participants, messages, order, inciden
 
       <div className="cv-grid">
         <section className="cv-main" aria-label={t("Conversación", "Conversation")}>
-          {!closed && <Pilot threadId={thread.id} paused={thread.aiPaused} canWrite={canWrite} canPrepare={canWrite && thread.needsReply && !messages.some((m) => m.status === "aprobacion" || m.status === "programado")} onDone={setNotice} />}
+          {!closed && <Pilot threadId={thread.id} paused={thread.aiPaused} canWrite={canWrite} stepWaiting={!!order?.pending && !order.pending.applyAfter} canPrepare={canWrite && thread.needsReply && !messages.some((m) => m.status === "aprobacion" || m.status === "programado")} onDone={setNotice} />}
           <div className="bj-tabs cv-tabs" role="tablist" aria-label={t("Con quién se habla", "Who you're talking to")}>
             {people.map((p) => (
               <button key={p.id} type="button" role="tab" id={`${tabsId}-${p.id}`} aria-selected={tab === p.id} aria-controls={`${tabsId}-panel`} onClick={() => setTab(p.id)}>
@@ -134,10 +136,11 @@ export function CaseView({ thread, state, participants, messages, order, inciden
         </section>
 
         <aside className="cv-side" aria-label={t("Detalles del caso", "Case details")}>
-          <section className="card cv-box">
+          <section className="card cv-box" id="trabajo">
             <h2>{t("Trabajo", "Work")}</h2>
             {order ? (
               <>
+                {order.pending && <OrderStepCard threadId={thread.id} orderId={order.id} p={order.pending} canWrite={canWrite && !closed} canApprove={canApprove} onDone={setNotice} />}
                 <dl className="cv-dl">
                   <dt>{t("Proveedor", "Supplier")}</dt><dd>{order.supplier ?? "—"}</dd>
                   {order.quote != null && <><dt>{t("Presupuesto", "Quote")}</dt><dd>{eur(order.quote)}</dd></>}
@@ -287,19 +290,62 @@ function Reasons({ reasons, title }: { reasons: [string, string][]; title: strin
 }
 
 /** Mensaje que el Gestor IA envía solo: cuenta atrás y «Deshacer» hasta que sale. */
-function Scheduled({ m, threadId, canUndo, onDone }: { m: Msg; threadId: string; canUndo: boolean; onDone: (s: string | null) => void }) {
-  const t = useT();
+/** Segundos que faltan hasta `iso` y el texto «1:45». Se actualiza cada segundo mientras queda tiempo. */
+function useCountdown(iso: string | null) {
   const [now, setNow] = useState(() => Date.now());
-  const end = new Date(m.sendAfter!).getTime();
-  const left = Math.max(0, Math.round((end - now) / 1000));
+  const left = iso ? Math.max(0, Math.round((new Date(iso).getTime() - now) / 1000)) : 0;
   useEffect(() => {
     if (left <= 0) return;
     const i = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(i);
   }, [left]);
+  return { left, clock: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` };
+}
+
+/** El paso del Gestor IA en la orden: cuenta atrás con «Deshacer», o «Confirmar» y «Descartar» si es una propuesta. */
+function OrderStepCard({ threadId, orderId, p, canWrite, canApprove, onDone }: { threadId: string; orderId: string; p: OrderPending; canWrite: boolean; canApprove: boolean; onDone: (s: string | null) => void }) {
+  const t = useT();
+  const en = useLang() === "en";
+  const { left, clock } = useCountdown(p.applyAfter);
+  const [state, action, busy] = useActionState<ActionState, FormData>(orderStepAction, {});
+  useDone(state, (s) => onDone(s.message ?? null));
+  const label = en ? p.label[1] : p.label[0];
+  const timed = !!p.applyAfter;
+  const blocked = p.needsApprove && !canApprove;
+  return (
+    <form action={action} className={`cv-step${timed ? " timed" : ""}`}>
+      <input type="hidden" name="thread" value={threadId} />
+      <input type="hidden" name="order" value={orderId} />
+      <p className="cv-step-h">
+        <span className="cv-step-ic" aria-hidden="true">IA</span>
+        {timed
+          ? left > 0
+            ? <span>{t("El Gestor IA va a", "The AI manager will")} <b>{label.toLowerCase()}</b> {t("en", "in")} <b className="cv-clock" suppressHydrationWarning>{clock}</b></span>
+            : <span role="status">{t("Aplicando:", "Applying:")} <b>{label.toLowerCase()}</b>…</span>
+          : <span>{t("El Gestor IA propone:", "The AI manager proposes:")} <b>{label}</b></span>}
+      </p>
+      <Reasons reasons={p.reasons} title={timed ? t("Por qué", "Why") : t("Por qué te lo pregunta", "Why it's asking you")} />
+      {canWrite && (timed ? left > 0 : true) && (
+        <div className="cv-step-act">
+          {timed
+            ? <button type="submit" name="decision" value="deshacer" className="btn ghost sm" disabled={busy}>{busy ? t("Deshaciendo…", "Undoing…") : t("Deshacer", "Undo")}</button>
+            : <>
+                <button type="submit" name="decision" value="confirmar" className="btn acc sm" disabled={busy || blocked}>{busy ? t("Aplicando…", "Applying…") : t("Confirmar", "Confirm")}</button>
+                <button type="submit" name="decision" value="descartar" className="btn ghost sm" disabled={busy}>{t("Descartar", "Discard")}</button>
+              </>}
+        </div>
+      )}
+      {blocked && !timed && <p className="cv-fine">{t("Confirmarlo lo hace alguien con permiso para aprobar.", "Someone with approval rights has to confirm it.")}</p>}
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+    </form>
+  );
+}
+
+function Scheduled({ m, threadId, canUndo, onDone }: { m: Msg; threadId: string; canUndo: boolean; onDone: (s: string | null) => void }) {
+  const t = useT();
+  const { left, clock } = useCountdown(m.sendAfter);
   const [state, action, busy] = useActionState<ActionState, FormData>(undoMessageAction, {});
   useDone(state, (s) => onDone(s.message ?? null));
-  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   if (left <= 0) return <p className="cv-sched" role="status">{t("Enviado por el Gestor IA.", "Sent by the AI manager.")}</p>;
   return (
     <form action={action} className="cv-sched">
@@ -313,7 +359,7 @@ function Scheduled({ m, threadId, canUndo, onDone }: { m: Msg; threadId: string;
 }
 
 /** Quién lleva el caso: el Gestor IA (según tus reglas) o tú. Y pedirle una respuesta cuando alguien espera. */
-function Pilot({ threadId, paused, canWrite, canPrepare, onDone }: { threadId: string; paused: boolean; canWrite: boolean; canPrepare: boolean; onDone: (s: string | null) => void }) {
+function Pilot({ threadId, paused, canWrite, canPrepare, stepWaiting, onDone }: { threadId: string; paused: boolean; canWrite: boolean; canPrepare: boolean; stepWaiting: boolean; onDone: (s: string | null) => void }) {
   const t = useT();
   const [cState, cAction, cBusy] = useActionState<ActionState, FormData>(caseControlAction, {});
   const [pState, pAction, pBusy] = useActionState<ActionState, FormData>(prepareReplyAction, {});
@@ -324,7 +370,8 @@ function Pilot({ threadId, paused, canWrite, canPrepare, onDone }: { threadId: s
       <span className="cv-pilot-ic" aria-hidden="true">{paused ? "Tú" : "IA"}</span>
       <p className="cv-pilot-t">
         <b>{paused ? t("Lo llevas tú", "You're handling it") : t("Gestor IA activo", "AI manager on")}</b>
-        <span>{paused ? t("El Gestor IA no responde en este caso hasta que se lo devuelvas.", "The AI manager won't reply in this case until you hand it back.") : t("Responde según tus reglas. Lo que no puede decidir te lo deja aquí.", "Replies by your rules. What it can't decide, it leaves here for you.")}</span>
+        <span>{paused ? t("El Gestor IA no responde en este caso hasta que se lo devuelvas.", "The AI manager won't reply in this case until you hand it back.") : t("Responde y mueve el trabajo según tus reglas. Lo que no puede decidir te lo deja aquí.", "Replies and moves the work by your rules. What it can't decide, it leaves here for you.")}</span>
+        {stepWaiting && <a className="cv-pilot-link" href="#trabajo">{t("Hay un paso del trabajo por confirmar", "A work step is waiting for you")}</a>}
       </p>
       {canWrite && (
         <div className="cv-pilot-act">

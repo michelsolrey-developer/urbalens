@@ -193,9 +193,11 @@ const outboundStatus = (c: Channel): MessageStatus => (c === "enlace" ? "enviado
  * (la persona lo ve en su portal) y por WhatsApp o correo pasa a la cola de envío. Sin tareas programadas:
  * se resuelve al leer el caso, la bandeja o el portal.
  */
-async function settle(threadIds: string[]) {
+export async function settle(threadIds: string[]) {
   if (!threadIds.length) return;
   const now = new Date().toISOString();
+  // Pasos de órdenes que el Gestor IA dejó programados y ya han pasado su margen para deshacer.
+  await (await import("./gestor-orders")).settleOrders(threadIds).catch(() => {});
   await Promise.all([
     db().from("agency_messages").update({ status: "enviado", sent_at: now }).in("thread_id", threadIds).eq("status", "programado").eq("channel", "enlace").lte("send_after", now),
     db().from("agency_messages").update({ status: "en_cola" }).in("thread_id", threadIds).eq("status", "programado").neq("channel", "enlace").lte("send_after", now),
@@ -330,7 +332,7 @@ export async function inboundMessage(p: { id: string; agency_id: string; thread_
 export type InboxRow = {
   id: string; ref: string; subject: string; status: string; needsReply: boolean; lastAt: string; assetId: string | null; incidentId: string | null;
   address: string | null; people: { name: string; role: Role }[];
-  last: { body: string; direction: string; who: string | null } | null; pendingApproval: number; failed: number; order: { status: WOStatus } | null;
+  last: { body: string; direction: string; who: string | null } | null; pendingApproval: number; failed: number; stepPending: number; order: { status: WOStatus } | null;
 };
 
 /** Conversaciones de la agencia: primero las que esperan respuesta o aprobación. */
@@ -346,7 +348,7 @@ export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" 
     db().from("agency_messages").select("thread_id, body, direction, author_participant_id, status, created_at").in("thread_id", ids).neq("direction", "sistema").order("created_at", { ascending: false }).limit(1000),
     db().from("agency_messages").select("thread_id, status").in("thread_id", ids).in("status", ["aprobacion", "fallido"]).limit(1000),
     db().from("agency_thread_participants").select("id, thread_id, display_name, role, revoked_at").in("thread_id", ids).limit(2000),
-    db().from("agency_work_orders").select("thread_id, status, updated_at").in("thread_id", ids).order("updated_at", { ascending: false }).limit(1000),
+    db().from("agency_work_orders").select("thread_id, status, updated_at, ai_pending").in("thread_id", ids).order("updated_at", { ascending: false }).limit(1000),
   ]);
   const names = new Map((parts ?? []).map((p) => [p.id, p.display_name as string]));
   const rows = threads.map((t) => {
@@ -360,11 +362,12 @@ export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" 
       people: (parts ?? []).filter((x) => x.thread_id === t.id && !x.revoked_at).map((x) => ({ name: x.display_name as string, role: x.role as Role })),
       last: last ? { body: last.body.slice(0, 160), direction: last.direction, who: last.author_participant_id ? names.get(last.author_participant_id) ?? null : null } : null,
       pendingApproval: p.filter((x) => x.status === "aprobacion").length, failed: p.filter((x) => x.status === "fallido").length,
+      stepPending: (wos ?? []).filter((x) => x.thread_id === t.id && x.ai_pending && !(x.ai_pending as { apply_after?: string | null }).apply_after).length,
       order: wo ? { status: wo.status as WOStatus } : null,
     };
   });
   if (filter !== "pendientes") return rows;
-  return rows.filter((r) => r.needsReply || r.pendingApproval || r.failed || (r.order && ["presupuestada", "hecha"].includes(r.order.status)));
+  return rows.filter((r) => r.needsReply || r.pendingApproval || r.stepPending || r.failed || (r.order && ["presupuestada", "hecha"].includes(r.order.status)));
 }
 
 export type BoardRow = InboxRow & { state: CaseState };
@@ -392,8 +395,9 @@ export type OrderRow = WorkOrder & {
   id: string; incident_id: string; asset_id: string; supplier_id: string; thread_id: string; description: string; access_notes: string | null;
   quote_note: string | null; quote_at: string | null; final_amount: number | null; done_at: string | null; done_note: string | null;
   photos: { path: string; name: string }[]; verified_at: string | null; verified_via: string | null; rating: number | null; created_at: string; updated_at: string;
+  ai_pending?: import("./gestor-orders-core").Pending | null;
 };
-const O_COLS = "id, incident_id, asset_id, supplier_id, thread_id, status, description, access_notes, needs_quote, quote_amount, quote_note, quote_at, approved_override, final_amount, slots, scheduled_start, scheduled_end, done_at, done_note, photos, verified_at, verified_via, rating, history, created_at, updated_at";
+const O_COLS = "id, incident_id, asset_id, supplier_id, thread_id, ai_pending, status, description, access_notes, needs_quote, quote_amount, quote_note, quote_at, approved_override, final_amount, slots, scheduled_start, scheduled_end, done_at, done_note, photos, verified_at, verified_via, rating, history, created_at, updated_at";
 
 /** Todo lo de una conversación para el equipo: participantes (sin hash), mensajes por carril y órdenes. */
 export async function threadView(m: Membership, threadId: string) {
@@ -478,7 +482,8 @@ export async function createWorkOrder(m: Membership, incidentId: string, i: Orde
   return { orderId: o.id as string, threadId, supplierLink: link };
 }
 
-type Who = { kind: "equipo"; m: Membership } | { kind: "participante"; p: { id: string; agency_id: string; role: Role; supplier_id: string | null; display_name: string } };
+/** Quién mueve la orden: el equipo, una parte desde su enlace o el Gestor IA (según las reglas de la agencia). */
+export type Who = { kind: "equipo"; m: Membership } | { kind: "participante"; p: { id: string; agency_id: string; role: Role; supplier_id: string | null; display_name: string } } | { kind: "ia"; agencyId: string };
 
 /**
  * Único punto por el que cambia una orden de trabajo. Comprueba quién puede hacer qué (núcleo puro), guarda
@@ -486,7 +491,7 @@ type Who = { kind: "equipo"; m: Membership } | { kind: "participante"; p: { id: 
  */
 export async function advanceOrder(who: Who, orderId: string, action: WOAction, input: Input) {
   if (!UUID.test(orderId)) throw new Error("Orden no encontrada.");
-  const agencyId = who.kind === "equipo" ? who.m.agency.id : who.p.agency_id;
+  const agencyId = who.kind === "equipo" ? who.m.agency.id : who.kind === "ia" ? who.agencyId : who.p.agency_id;
   if (who.kind === "equipo") assertWritable(who.m.agency);
   const { data: row } = await db().from("agency_work_orders").select(`${O_COLS}, agency_suppliers(name)`).eq("id", orderId).eq("agency_id", agencyId).maybeSingle();
   if (!row) throw new Error("Orden no encontrada.");
@@ -522,7 +527,7 @@ export async function advanceOrder(who: Who, orderId: string, action: WOAction, 
   }
   const at = new Date().toISOString();
   const { extra, ...patch } = next;
-  const { data: saved } = await db().from("agency_work_orders").update({ ...patch, ...extra, updated_at: at }).eq("id", orderId).eq("status", o.status).eq("updated_at", o.updated_at).select("id").maybeSingle();
+  const { data: saved } = await db().from("agency_work_orders").update({ ...patch, ...extra, updated_at: at, ai_pending: null }).eq("id", orderId).eq("status", o.status).eq("updated_at", o.updated_at).select("id").maybeSingle();
   if (!saved) throw new Error("Alguien acaba de cambiar esta orden. Recarga la página y vuelve a intentarlo.");
 
   const after = { ...o, ...patch, ...extra } as OrderRow;
@@ -534,6 +539,9 @@ export async function advanceOrder(who: Who, orderId: string, action: WOAction, 
     await audit({ agencyId, actor: "sistema", action: by === "proveedor" ? "proveedor.orden" : "cliente.orden", label, entity: "orden", entityId: orderId, via: "sistema" });
     const href = `/panel/bandeja/${o.thread_id}`;
     await notifyTeam(agencyId, o.asset_id, `wo-${orderId}-${action}-${at.slice(0, 16)}`, `${by === "proveedor" ? supplierName : "El cliente"}: ${ACTION_TEXT[action].toLowerCase()}`, `${inc?.title ?? "Incidencia"} · ${label}`, href);
+  } else if (who.kind === "ia") {
+    await audit({ agencyId, actor: "ia", action: "ia.gestor", label: `Gestor IA · ${label}`, entity: "orden", entityId: orderId, via: "sistema" });
+    await notifyTeam(agencyId, o.asset_id, `wo-${orderId}-${action}-${at.slice(0, 16)}`, `Gestor IA: ${ACTION_TEXT[action].toLowerCase()}`, `${inc?.title ?? "Incidencia"} · ${label}`, `/panel/bandeja/${o.thread_id}`);
   } else if (inc) {
     await addActivity(who.m, { asset_id: inc.asset_id, kind: "sistema", section: "gestion", body: `Trabajo «${inc.title}»: ${label}.` });
   }

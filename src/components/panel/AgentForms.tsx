@@ -103,10 +103,11 @@ export function SendSettingsForm({ undo, from, to, canEdit }: { undo: number; fr
   const [s, action, busy] = useActionState(setSendSettingsAction, {});
   return (
     <form action={action} className="ag-send-form">
-      <label>{t("Minutos para deshacer", "Minutes to undo")}<input className="input" type="number" name="undo" min={0} max={60} defaultValue={undo} disabled={!canEdit} /></label>
+      <label>{t("Minutos para deshacer (riesgo medio)", "Minutes to undo (medium risk)")}<input className="input" type="number" name="undo" min={0} max={60} defaultValue={undo} disabled={!canEdit} /></label>
       <label>{t("Envía desde", "Sends from")}<input className="input" type="time" name="from" defaultValue={from} disabled={!canEdit} /></label>
       <label>{t("hasta", "until")}<input className="input" type="time" name="to" defaultValue={to} disabled={!canEdit} /></label>
       {canEdit && <button className="btn ghost sm" type="submit" disabled={busy}>{t("Guardar", "Save")}</button>}
+      <p className="cv-fine ag-send-hint">{t("Lo de riesgo bajo sale al momento; lo de riesgo alto espera al menos 5 minutos.", "Low-risk actions go out at once; high-risk ones wait at least 5 minutes.")}</p>
       {s.error && <p className="error" role="alert">{s.error}</p>}
       {s.ok && <p className="ok-msg" role="status">{s.message}</p>}
     </form>
