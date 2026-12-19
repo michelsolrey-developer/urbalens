@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
+import { safeEqual } from "@/lib/security/safe-equal";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { deliverPending, runDigests, syncAgency } from "@/lib/agency/notify";
 
@@ -10,7 +11,7 @@ export const maxDuration = 300;
  * envía las push guardadas durante la noche y, si el correo está configurado, los resúmenes.
  */
 export async function GET(req: Request) {
-  if (req.headers.get("authorization") !== `Bearer ${env.cronSecret()}`) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!safeEqual(req.headers.get("authorization"), `Bearer ${env.cronSecret()}`)) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   const { data: agencies } = await createAdminClient().from("agencies").select("id").limit(5000);
   let created = 0;
   for (const a of agencies ?? []) created += await syncAgency(a.id, { push: false }).catch((e) => { console.error("avisos", a.id, e); return 0; });

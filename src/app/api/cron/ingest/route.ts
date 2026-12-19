@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
+import { safeEqual } from "@/lib/security/safe-equal";
 import { runIngest } from "@/lib/ingest";
 import type { Job } from "@/lib/ingest/types";
 import { syncAllFeeds } from "@/lib/agency/feed";
@@ -13,7 +14,7 @@ const GROUPS = new Set(["diario", "semanal-a", "semanal-b", "semanal-c"]);
  * También a mano con el mismo Bearer y ?only=id1,id2 para lanzar fuentes concretas.
  */
 export async function GET(req: Request) {
-  if (req.headers.get("authorization") !== `Bearer ${env.cronSecret()}`) {
+  if (!safeEqual(req.headers.get("authorization"), `Bearer ${env.cronSecret()}`)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
   const url = new URL(req.url);

@@ -98,6 +98,12 @@ asignar) → `agency_messages` (`recibido`) → aviso al equipo.
   El panel (`LiveRefresh`) agrupa los avisos (uno cada 1,5 s como mucho), no hace nada con la pestaña oculta y pide
   la página al servidor, que aplica permisos como siempre. Sustituye al sondeo de 6 s de la vista general.
   Los portales sin cuenta no lo usan (fase 2).
+- **Eventos externos idempotentes (2026-12-19).** Todo lo que llega de fuera entra por `receiveEvent`
+  (`src/lib/channels/inbound.ts`): se guarda primero en `channel_events` (único por canal + id del proveedor), se
+  responde al momento y se procesa en la cola (`canal.evento`, con reintentos), marcando `processed_at` o `error`.
+  Un reenvío del proveedor no hace nada. Hoy lo usan los avisos de Gmail (id del mensaje de Pub/Sub); en la fase 3,
+  el webhook de WhatsApp entrará por el mismo sitio y además comprobará la firma de Meta. Los eventos procesados
+  se borran a los 30 días en la tarea diaria.
 - **Modelo por tarea (2026-12-19).** Lo corto y repetido (Gestor IA) va con el modelo rápido (`ANTHROPIC_FAST_MODEL`,
   Haiku) y caché de instrucciones; si lo rechaza, se repite con el completo (`ANTHROPIC_MODEL`).
 - Un número de WhatsApp de Urbalens al principio (mensajes firmados con el nombre de la agencia); cada agencia con

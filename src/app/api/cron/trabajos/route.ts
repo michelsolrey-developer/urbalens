@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { dailyConnections, purgeLeadDocuments } from "@/lib/agency/connections";
 import { runDue } from "@/lib/jobs/all";
+import { purgeChannelEvents } from "@/lib/channels/inbound";
+import { safeEqual } from "@/lib/security/safe-equal";
 import { settle } from "@/lib/messaging/service";
 import { weeklyImprovements } from "@/lib/agency/agents";
 import { dailyAgents } from "@/lib/agency/agents-ops";
@@ -11,9 +13,10 @@ export const maxDuration = 300;
 
 /** Tarea programada (vercel.json): renueva los avisos de Gmail, borra los documentos caducados, pone a trabajar a los agentes, prepara los informes mensuales al propietario (días 1 a 3), y ejecuta la cola. */
 export async function GET(req: Request) {
-  if (req.headers.get("authorization") !== `Bearer ${env.cronSecret()}`) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!safeEqual(req.headers.get("authorization"), `Bearer ${env.cronSecret()}`)) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   await dailyConnections().catch((e) => console.error("conexiones", e));
   const purged = await purgeLeadDocuments().catch((e) => { console.error("documentos", e); return 0; });
+  await purgeChannelEvents().catch((e) => console.error("eventos de canal", e));
   const suggested = await weeklyImprovements().catch((e) => { console.error("mejoras", e); return 0; });
   const agencies = await dailyAgents().catch((e) => { console.error("agentes", e); return 0; });
   const reports = await monthlyOwnerReports().catch((e) => { console.error("informes propietario", e); return 0; });

@@ -22,6 +22,10 @@ Portales de visita, propuesta, propietario, subida de documentos, autorización 
 - **Límite de peticiones.** Toda ruta o acción que escribe desde un enlace público lo tiene (`src/lib/rate-limit.ts`): `linkPrepare` y `uploadLink` por enlace, `ownerLink` y `visitBooking` por IP.
 - **Test.** `src/lib/security/public-links.test.ts` comprueba las dos reglas y falla si se añade una ruta nueva sin ellas.
 
+## Secretos de las rutas del servidor
+
+- Las claves del reloj diario (`CRON_SECRET`) y de los avisos de Gmail (`PUBSUB_TOKEN`) se comparan en tiempo constante (`safeEqual`), para no dar pistas por el tiempo de respuesta. El reloj de cada minuto comprueba su clave en el Vault (`cron_tick_ok`).
+
 ## Pendiente
 
 - **Protección de contraseñas filtradas** (HaveIBeenPwned) en Supabase Auth. Requiere el plan Pro de Supabase; Michel lo activará al pasar a Pro (decisión del 2026-12-19).
