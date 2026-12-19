@@ -22,6 +22,7 @@ export const LIMITS = {
   funnel: { limit: 300, window: 3600 },          // pasos del embudo de particulares, por IP
   checklist: { limit: 600, window: 3600 },       // guardar listas de visita y firma, por persona
   ownerLink: { limit: 30, window: 3600 },        // respuestas del propietario desde su enlace, por IP
+  linkPrepare: { limit: 60, window: 3600 },      // subidas preparadas desde un enlace público (subir, poder), por enlace
 } as const;
 
 export const RATE_LIMITED = "Has hecho muchas peticiones seguidas. Espera unos minutos y vuelve a intentarlo.";

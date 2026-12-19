@@ -345,6 +345,7 @@ export async function inviteMember(m: Membership, email: string, role: Exclude<R
 }
 
 export async function acceptInvite(token: string, user: { id: string; email?: string | null }) {
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return { ok: false as const, error: "Invitación no encontrada." };
   const db = createAdminClient();
   const { data: inv } = await db.from("agency_invites").select("id, agency_id, email, role, accepted_at").eq("token", token).maybeSingle();
   if (!inv) return { ok: false as const, error: "Invitación no encontrada." };

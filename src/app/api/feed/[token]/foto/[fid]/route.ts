@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(_req: Request, ctx: { params: Promise<{ token: string; fid: string }> }) {
   const { token, fid } = await ctx.params;
+  if (!/^[0-9a-f-]{36}$/i.test(fid)) return new NextResponse("Not found", { status: 404 });
   const ag = await agencyByFeedToken(token);
   if (!ag) return new NextResponse("Not found", { status: 404 });
   const url = await feedPhotoUrl(ag.id as string, fid);
