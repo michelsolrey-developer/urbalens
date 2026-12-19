@@ -162,7 +162,7 @@ export function PricingPage() {
 
         <section className="lp-sec">
           <div className="lp-sec-head"><div className="eyebrow">{c.compareEyebrow}</div><h2>{c.compareTitle}</h2></div>
-          <div className="pr-table-wrap">
+          <div className="pr-table-wrap" tabIndex={0} role="region" aria-label={t("Comparativa de planes", "Plan comparison")}>
             <table className="pr-table">
               <thead><tr><th scope="col"><span className="sr">{t("Característica", "Feature")}</span></th>{c.cols.map((h, i) => <th key={h} scope="col" className={i === 1 ? "hl" : undefined}>{h}</th>)}</tr></thead>
               <tbody>{c.rows.map(([k, ...v]) => <tr key={k}><th scope="row">{k}</th>{v.map((x, i) => <td key={i} className={i === 1 ? "hl" : undefined}>{x}</td>)}</tr>)}</tbody>

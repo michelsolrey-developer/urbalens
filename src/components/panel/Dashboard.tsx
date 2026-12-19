@@ -205,7 +205,7 @@ function Calendar({ month, lang }: { month: DashboardData["month"]; lang: Lang }
         <h2>{t("Agenda y caducidades", "Schedule and expiries")}</h2>
         <div className="dc-month"><Link href={`/panel?mes=${key(prev)}`} aria-label={t("Mes anterior", "Previous month")}>‹</Link><span>{mName[0].toUpperCase() + mName.slice(1)} {month.year}</span><Link href={`/panel?mes=${key(next)}`} aria-label={t("Mes siguiente", "Next month")}>›</Link></div>
       </div>
-      <div className="dc-cal" role="grid" aria-label={t(`Documentos que caducan en ${mName} de ${month.year}`, `Documents expiring in ${mName} ${month.year}`)}>
+      <div className="dc-cal" role="group" aria-label={t(`Documentos que caducan en ${mName} de ${month.year}`, `Documents expiring in ${mName} ${month.year}`)}>
         {(lang === "en" ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] : ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]).map((d) => <span key={d} className="wd">{d}</span>)}
         {cells.map((c, i) => {
           const hit = c.cur ? month.days[c.d] : undefined;

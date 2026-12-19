@@ -6,7 +6,7 @@ import { ALL_KINDS, NOTIF_KINDS } from "@/lib/agency/notify-core";
 import type { NotifPrefs } from "@/lib/agency/notify";
 import { Msg, Submit } from "./Forms";
 
-type DeviceState = "cargando" | "no-compatible" | "ios-instalar" | "bloqueado" | "apagado" | "encendido";
+type DeviceState = "cargando" | "sin-clave" | "no-compatible" | "ios-instalar" | "bloqueado" | "apagado" | "encendido";
 
 const toKey = (b64: string) => {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -15,7 +15,7 @@ const toKey = (b64: string) => {
 };
 
 /** Activar o desactivar los avisos push en este navegador o móvil, y enviar uno de prueba. */
-export function PushDevice({ publicKey }: { publicKey: string }) {
+export function PushDevice({ publicKey }: { publicKey: string | null }) {
   const t = useT();
   const [state, setState] = useState<DeviceState>("cargando");
   const [busy, setBusy] = useState(false);
@@ -27,6 +27,7 @@ export function PushDevice({ publicKey }: { publicKey: string }) {
       const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
       const standalone = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
       let next: DeviceState;
+      if (!publicKey) { if (alive) setState("sin-clave"); return; }
       if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) next = ios && !standalone ? "ios-instalar" : "no-compatible";
       else if (Notification.permission === "denied") next = "bloqueado";
       else {
@@ -36,7 +37,7 @@ export function PushDevice({ publicKey }: { publicKey: string }) {
       if (alive) setState(next);
     })().catch(() => { if (alive) setState("no-compatible"); });
     return () => { alive = false; };
-  }, []);
+  }, [publicKey]);
 
   async function enable() {
     setBusy(true); setMsg(null);
@@ -45,7 +46,7 @@ export function PushDevice({ publicKey }: { publicKey: string }) {
       if (perm !== "granted") { setState(perm === "denied" ? "bloqueado" : "apagado"); return; }
       const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(publicKey) });
+      const sub = (await reg.pushManager.getSubscription()) ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(publicKey!) });
       const r = await fetch("/api/panel/avisos/push", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sub.toJSON()) });
       if (!r.ok) throw new Error();
       setState("encendido");
@@ -80,6 +81,7 @@ export function PushDevice({ publicKey }: { publicKey: string }) {
     <section className="card nf-dev" aria-labelledby="nf-dev-h">
       <div className="eyebrow" id="nf-dev-h">{t("Este dispositivo", "This device")}</div>
       {state === "cargando" ? <p className="muted" style={{ margin: 0 }}>{t("Comprobando…", "Checking…")}</p>
+        : state === "sin-clave" ? <p style={{ margin: 0 }}>{t("Los avisos en este dispositivo no están disponibles ahora mismo. Vuelve a intentarlo más tarde.", "Alerts on this device aren't available right now. Please try again later.")}</p>
         : state === "no-compatible" ? <p style={{ margin: 0 }}>{t("Este navegador no admite avisos push. Prueba con Chrome, Edge, Firefox o Safari actualizados.", "This browser doesn't support push alerts. Try an up-to-date Chrome, Edge, Firefox or Safari.")}</p>
         : state === "ios-instalar" ? <p style={{ margin: 0 }}>{t("En iPhone y iPad, primero añade Urbalens a la pantalla de inicio: en Safari pulsa Compartir → «Añadir a pantalla de inicio», abre Urbalens desde ese icono y vuelve aquí.", "On iPhone and iPad, first add Urbalens to your home screen: in Safari tap Share → «Add to Home Screen», open Urbalens from that icon and come back here.")}</p>
         : state === "bloqueado" ? <p style={{ margin: 0 }}>{t("Has bloqueado los avisos de Urbalens en este navegador. Permítelos en los ajustes del sitio (el candado junto a la dirección) y recarga la página.", "You've blocked Urbalens alerts in this browser. Allow them in the site settings (the padlock next to the address) and reload the page.")}</p>

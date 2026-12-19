@@ -107,7 +107,7 @@ export function DocRequestPanel({ assetId, requests, createLink }: { assetId: st
       ) : (
         <form action={createLink}><input type="hidden" name="asset_id" value={assetId} /><input type="hidden" name="audience" value={r.audience} />{r.contactId && <input type="hidden" name="contact_id" value={r.contactId} />}<button className="btn ghost" type="submit">{t("Crear enlace de subida y añadirlo al mensaje", "Create upload link and add it to the message")}</button></form>
       )}
-      <textarea className="input txt" rows={10} value={text} onChange={(e) => setTexts((t) => ({ ...t, [r.audience]: e.target.value }))} />
+      <textarea className="input txt" rows={10} aria-label={t("Mensaje que se enviará", "Message to send")} value={text} onChange={(e) => setTexts((t) => ({ ...t, [r.audience]: e.target.value }))} />
       <div className="auto-actions">
         <a className="btn acc" href={mail}>{t("Enviar por correo", "Send by email")}</a>
         <a className="btn ghost" href={wa} target="_blank" rel="noreferrer">{t("Enviar por WhatsApp", "Send by WhatsApp")}</a>

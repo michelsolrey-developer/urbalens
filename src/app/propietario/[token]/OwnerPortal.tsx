@@ -41,17 +41,17 @@ export function OwnerPortal({ v, token }: { v: View; token: string }) {
 
         {v.contract && (
           <div className="cap-facts">
-            <dl><b>Contrato</b>
+            <div className="cap-dl"><b>Contrato</b><dl>
               <div><dt>Renta vigente</dt><dd>{v.contract.rent ? `${eur(v.contract.rent)} al mes` : "—"}</dd></div>
               {v.contract.tenant && <div><dt>Inquilino</dt><dd>{v.contract.tenant}</dd></div>}
               {v.contract.start && <div><dt>Inicio</dt><dd>{day(v.contract.start)}</dd></div>}
               {v.contract.end && <div><dt>Periodo en curso hasta</dt><dd>{day(v.contract.end)}</dd></div>}
               {v.contract.nextUpdate && <div><dt>Próxima actualización de la renta</dt><dd>{day(v.contract.nextUpdate)}</dd></div>}
-            </dl>
+            </dl></div>
             {v.contract.lau && (
-              <dl><b>Lo que dice la ley</b>
-                {v.contract.lau.lines.map((l) => <div key={l.source}><dd>{l.text}<small>Fuente: <a href={l.url} target="_blank" rel="noreferrer">{l.source}</a></small></dd></div>)}
-              </dl>
+              <div className="cap-dl"><b>Lo que dice la ley</b>
+                {v.contract.lau.lines.map((l) => <p key={l.source}>{l.text}<small>Fuente: <a href={l.url} target="_blank" rel="noreferrer">{l.source}</a></small></p>)}
+              </div>
             )}
           </div>
         )}

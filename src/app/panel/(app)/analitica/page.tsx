@@ -57,7 +57,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         )}
       </div>
 
-      <div className="ana-kpis">
+      <div className="ana-kpis" tabIndex={0} role="region" aria-label={t("Cifras clave", "Key figures")}>
         <div className="ana-kpi" style={{ ["--k" as string]: "var(--s1)" }}><span>{t("Oportunidades nuevas", "New opportunities")}</span><b><CountUp value={a.kpis.leads} /></b><small>{t("en", "in")} {period}</small></div>
         <div className="ana-kpi" style={{ ["--k" as string]: "var(--s3)" }}><span>{t("Tasa de cierre", "Win rate")}</span><b>{a.kpis.winRate === null ? "—" : <CountUp value={Math.round(a.kpis.winRate * 100)} suffix=" %" />}</b><small>{t(`${a.kpis.won} ganadas de las cerradas`, `${a.kpis.won} won of those closed`)}</small></div>
         <div className="ana-kpi" style={{ ["--k" as string]: "var(--s2)" }}><span>{t("Inmuebles dados de alta", "Properties added")}</span><b><CountUp value={a.kpis.assets} /></b><small>{t("en", "in")} {period}</small></div>

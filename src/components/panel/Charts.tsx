@@ -70,7 +70,7 @@ export function ColumnChart({ rows, series, label, height = 220, unit = "" }: { 
   const h = hover !== null ? rows[hover] : null;
   return (
     <div ref={ref} className={`ch${on ? " on" : ""}`}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="ch-svg" role="img" aria-label={label}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="ch-svg" role="group" aria-label={label}>
         <defs>{series.map((s) => (
           <linearGradient key={s.key} id={`${id}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={s.color} /><stop offset="1" stopColor={s.color} stopOpacity=".78" />
@@ -85,7 +85,7 @@ export function ColumnChart({ rows, series, label, height = 220, unit = "" }: { 
             <g key={r.key} className={`col${r.href ? " link" : ""}${hover === i ? " hl" : ""}${hover !== null && hover !== i ? " dim" : ""}`} style={{ ["--i" as string]: i }}
               onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}
               onClick={() => r.href && router.push(r.href)} onKeyDown={(e) => { if (r.href && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); router.push(r.href); } }}
-              tabIndex={0} role={r.href ? "link" : undefined} aria-label={`${r.label}: ${series.length > 1 ? segs.map((x) => `${x.s.label} ${x.v}`).join(", ") || "0" : totals[i]}${unit}`}>
+              tabIndex={0} role={r.href ? "link" : "img"} aria-label={`${r.label}: ${series.length > 1 ? segs.map((x) => `${x.s.label} ${x.v}`).join(", ") || "0" : totals[i]}${unit}`}>
               <rect x={cx - band / 2} y={pt} width={band} height={H - pt - pb} className="hit" />
               <g className="bars">{segs.map((x, k) => {
                 const y0 = y(acc), y1 = y(acc + x.v);

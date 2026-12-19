@@ -15,15 +15,15 @@ export function ProposalFactsView({ f }: { f: ProposalFacts }) {
       {(f.building.length > 0 || f.market.length > 0) && (
         <div className="cap-facts">
           {f.building.length > 0 && (
-            <dl><b>El inmueble</b>
+            <div className="cap-dl"><b>El inmueble</b><dl>
               {f.building.map((x) => <div key={x.label}><dt>{x.label}</dt><dd>{x.value}<small>Fuente: {x.source}</small></dd></div>)}
-            </dl>
+            </dl></div>
           )}
           {(f.market.length > 0 || f.reference) && (
-            <dl><b>El mercado de la zona</b>
+            <div className="cap-dl"><b>El mercado de la zona</b><dl>
               {f.reference && <div><dt>Referencia oficial para {Math.round(f.reference.m2)} m²</dt><dd>≈ {eur(f.reference.total)}<small>{Math.round(f.reference.eurM2).toLocaleString("es-ES")} €/m² × {Math.round(f.reference.m2)} m² · Fuente: {f.reference.source}. {f.reference.bigCity ? "Es la media de toda la ciudad: mezcla barrios muy distintos. " : ""}Es una referencia, no una tasación.</small></dd></div>}
               {f.market.map((x) => <div key={x.label}><dt>{x.label}</dt><dd>{x.value}<small>Fuente: {x.source}{x.note ? `. ${x.note}` : ""}</small></dd></div>)}
-            </dl>
+            </dl></div>
           )}
         </div>
       )}

@@ -106,8 +106,9 @@ export function AgencyShowcase() {
       <div className="mk-tabs" role="tablist" aria-label={t("Plataforma para inmobiliarias", "Platform for real estate agencies")}>
         {tabs.map((x, k) => <button key={x} type="button" role="tab" aria-selected={i === k} onClick={() => pick(k)}>{x}</button>)}
       </div>
-      <div className="mk-app">
-        <aside className="mk-side" aria-hidden="true">
+      <p className="sr-only">{t("Ejemplo del panel de una agencia: alertas de la cartera, agentes trabajando, oportunidades y analítica.", "Example of an agency panel: portfolio alerts, agents at work, opportunities and analytics.")}</p>
+      <div className="mk-app" aria-hidden="true">
+        <aside className="mk-side">
           <b>Finques Gràcia</b>
           {side.map(([k, l, badge]) => k === "crm" ? <em key={k}>CRM</em> : <span key={k} className={k === on ? "on" : ""}>{l}{badge && <i className={k === "alerts" ? "red" : k === "assistant" ? "ia" : ""}>{badge}</i>}</span>)}
         </aside>

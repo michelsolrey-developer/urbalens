@@ -123,7 +123,7 @@ export function Ecosystem() {
         <h3>{t("Del primer contacto a la firma", "From first contact to signing")}</h3>
         <Link href="/panel/alta" className="eco-pill">{t("Probar 30 días gratis", "Try it free for 30 days")}</Link>
       </div>
-      <div className="eco-grid">
+      <div className="eco-grid" tabIndex={0} role="region" aria-label={t("Del primer contacto a la firma", "From first contact to signing")}>
         {items.map(([k, title, text], i) => (
           <article key={k} className="eco-card" data-reveal style={{ "--d": `${(i % 4) * 0.08}s` } as React.CSSProperties}>
             <svg className="eco-art" viewBox="0 0 240 160" aria-hidden="true">{ART[k]}</svg>

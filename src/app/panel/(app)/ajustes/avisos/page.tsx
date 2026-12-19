@@ -16,11 +16,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AlertSettingsPage() {
   const m = await requireMembership("/panel/ajustes/avisos");
   const prefs = await getPrefs(m.userId, m.role);
+  // Sin clave del servidor, solo se apaga la parte de este dispositivo; el resto de la página sigue funcionando.
+  let publicKey: string | null = null;
+  try { publicKey = vapidKeys().publicKey; } catch { publicKey = null; }
   return (
     <PanelShell m={m} current="/panel/ajustes/avisos" back>
       <div className="two">
         <NotifPrefsForm prefs={prefs} emailReady={emailEnabled()} />
-        <PushDevice publicKey={vapidKeys().publicKey} />
+        <PushDevice publicKey={publicKey} />
       </div>
     </PanelShell>
   );
