@@ -146,6 +146,8 @@ export const AI_ACTION: Record<string, string> = {
   proponer_contacto: "Crear un contacto", proponer_oportunidad: "Crear una oportunidad", registrar_solicitud: "Registrar una solicitud",
   mover_oportunidad: "Mover una oportunidad", proponer_nota: "Añadir una nota", archivar_archivos: "Archivar documentos",
   proponer_proveedor: "Guardar un proveedor", activar_proveedor: "Pausar o reactivar un proveedor",
+  escribir_en_caso: "Escribir en un caso", revisar_mensaje: "Revisar un mensaje del Gestor IA", anadir_persona_caso: "Añadir a alguien a un caso",
+  acceso_persona_caso: "Cambiar el acceso de alguien a un caso", estado_caso: "Cerrar o reabrir un caso", encargar_trabajo: "Encargar un trabajo a un proveedor", mover_orden: "Avanzar una orden de trabajo",
 };
 export const AGENT_NAME: Record<string, string> = { interesados: "Agente de interesados", documentacion: "Agente de documentación", anuncios: "Agente de anuncios", seguimiento: "Agente de seguimiento" };
 

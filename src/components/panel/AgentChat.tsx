@@ -90,6 +90,23 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
       { path: "precio_salida", label: t("Precio de salida (€)", "Call-out fee (€)"), kind: "number" },
       { path: "notas", label: t("Notas internas", "Internal notes"), kind: "textarea" },
     ];
+    case "escribir_en_caso": return [{ path: "texto", label: a.input.persona_id ? t(`Mensaje a ${String(a.input.persona_nombre ?? "la persona")}`, `Message to ${String(a.input.persona_nombre ?? "the person")}`) : t("Nota interna (solo el equipo)", "Internal note (team only)"), kind: "textarea" }];
+    case "revisar_mensaje": return [{ path: "decision", label: t("Decisión", "Decision"), kind: "select", options: [["aprobar", t("Aprobar y enviar", "Approve and send")], ["descartar", t("Descartar", "Discard")]] }, { path: "texto", label: t("Texto (si lo corriges)", "Text (if you edit it)"), kind: "textarea" }];
+    case "anadir_persona_caso": return [
+      { path: "papel", label: t("Papel", "Role"), kind: "select", options: [["propietario", t("Propietario", "Owner")], ["inquilino", t("Inquilino", "Tenant")], ["residente", t("Residente", "Resident")], ["otro", t("Otro", "Other")]] },
+      { path: "nombre", label: t("Nombre", "Name"), kind: "text" }, { path: "telefono", label: t("Móvil", "Mobile"), kind: "text" }, { path: "email", label: "Email", kind: "text" },
+    ];
+    case "acceso_persona_caso": return [{ path: "accion", label: a.input.persona_nombre ? String(a.input.persona_nombre) : t("Persona", "Person"), kind: "select", options: [["nuevo_enlace", t("Crear un enlace nuevo", "Create a new link")], ["quitar", t("Quitar el acceso", "Remove access")]] }];
+    case "estado_caso": return [{ path: "estado", label: t("Caso", "Case"), kind: "select", options: [["cerrada", t("Cerrar", "Close")], ["abierta", t("Reabrir", "Reopen")]] }];
+    case "encargar_trabajo": return [
+      { path: "descripcion", label: t(`Trabajo para ${String(a.input.proveedor_nombre ?? "el proveedor")}`, `Job for ${String(a.input.proveedor_nombre ?? "the supplier")}`), kind: "textarea" },
+      { path: "acceso", label: t("Cómo entrar", "How to get in"), kind: "text" },
+      { path: "pedir_presupuesto", label: t("Pedir presupuesto antes", "Ask for a quote first"), kind: "select", options: [["si", t("Sí", "Yes")], ["no", "No"]] },
+    ];
+    case "mover_orden": return [
+      { path: "accion", label: t("Paso", "Step"), kind: "select", options: [["enviar", t("Enviar al proveedor", "Send to supplier")], ["aceptar", t("Marcar como aceptado", "Mark as accepted")], ["rechazar", t("Marcar como rechazado", "Mark as rejected")], ["aprobar", t("Aprobar el presupuesto", "Approve the quote")], ["propietario", t("Pedir al propietario", "Ask the owner")], ["verificar", t("Confirmar que está resuelto", "Confirm it's fixed")], ["no_resuelto", t("No está resuelto", "Not fixed")], ["cancelar", t("Cancelar la orden", "Cancel the job")]] },
+      { path: "nota", label: t("Nota (opcional)", "Note (optional)"), kind: "text" },
+    ];
     case "activar_proveedor": return [{ path: "estado", label: a.input.nombre ? String(a.input.nombre) : t("Proveedor", "Supplier"), kind: "select", options: [["activo", t("Activo", "Active")], ["pausado", t("Pausado", "Paused")]] }];
   }
 }

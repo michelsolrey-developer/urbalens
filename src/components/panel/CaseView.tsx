@@ -1,0 +1,431 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useLang, useT } from "@/i18n/client";
+import { Modal } from "@/components/panel/Modal";
+import {
+  addCasePersonAction, caseOrderAction, casePersonAccessAction, caseStatusAction, createCaseOrderAction,
+  reviewMessageAction, sendCaseMessageAction,
+} from "@/app/panel/case-actions";
+import type { ActionState } from "@/app/panel/actions";
+import { when } from "@/components/panel/CaseBoard";
+
+type Person = { id: string; name: string; role: string; channel: string; revoked: boolean; lastSeen: string | null; hasPhone: boolean; hasEmail: boolean };
+type Msg = { id: string; lane: string | null; direction: string; author: string; authorParticipant: string | null; body: string; status: string; error: string | null; ai: boolean; at: string; channel: string };
+type Order = { id: string; status: string; supplier: string | null; description: string; quote: number | null; needsQuote: boolean; scheduled: string | null; next: string; ownerNeeded: boolean };
+type Pick = { id: string; name: string; company: string | null; fit: boolean; why: string | null };
+
+const ROLE: Record<string, [string, string]> = {
+  inquilino: ["inquilino", "tenant"], propietario: ["propietario", "owner"], residente: ["residente", "resident"], proveedor: ["proveedor", "supplier"], otro: ["contacto", "contact"],
+};
+const VIA: Record<string, [string, string]> = { whatsapp: ["WhatsApp", "WhatsApp"], email: ["correo", "email"], enlace: ["enlace seguro", "secure link"], panel: ["panel", "panel"] };
+const STATUS: Record<string, [string, string]> = {
+  en_cola: ["en camino", "on its way"], enviado: ["enviado", "sent"], entregado: ["entregado", "delivered"], leido: ["leído", "read"], recibido: ["", ""], fallido: ["no entregado", "not delivered"],
+};
+const first = (s: string) => s.trim().split(/\s+/)[0];
+const eur = (n: number) => `${n.toLocaleString("es-ES")} €`;
+
+/** Pasos del trabajo, del aviso al cierre, para la barra lateral. */
+const STEPS: [string, string, string[]][] = [
+  ["Aviso recibido", "Report received", []],
+  ["Proveedor asignado", "Supplier assigned", ["enviada", "aceptada", "presupuestada", "aprobada", "programada", "hecha", "verificada"]],
+  ["Presupuesto aprobado", "Quote approved", ["aprobada", "programada", "hecha", "verificada"]],
+  ["Cita fijada", "Visit booked", ["programada", "hecha", "verificada"]],
+  ["Trabajo hecho", "Work done", ["hecha", "verificada"]],
+  ["Comprobado y cerrado", "Checked and closed", ["verificada"]],
+];
+
+function useDone(state: ActionState, cb: (s: ActionState) => void) {
+  const last = useRef<ActionState | null>(null);
+  useEffect(() => { if (state !== last.current && (state.ok || state.error)) { last.current = state; if (state.ok) cb(state); } }, [state, cb]);
+}
+
+export function CaseView({ thread, state, participants, messages, order, incident, threshold, suggest, canOrder, canWrite, canApprove }: {
+  thread: { id: string; ref: string; subject: string; status: string; needsReply: boolean; where: string | null; createdLabel: string | null };
+  state: { bucket: string; label: string; tone: string };
+  participants: Person[];
+  messages: Msg[];
+  order: Order | null;
+  incident: { id: string; title: string; description: string | null; urgency: string } | null;
+  threshold: number;
+  suggest: { trade: string; suppliers: Pick[] } | null;
+  canOrder: boolean; canWrite: boolean; canApprove: boolean;
+}) {
+  const t = useT();
+  const en = useLang() === "en";
+  const L = (p: [string, string]) => (en ? p[1] : p[0]);
+  const people = participants.filter((p) => !p.revoked);
+  const byId = useMemo(() => new Map(participants.map((p) => [p.id, p])), [participants]);
+  const closed = thread.status === "cerrada";
+
+  // Se abre en la pestaña de quien espera respuesta; si no, la vista completa.
+  const waiting = thread.needsReply ? [...messages].reverse().find((m) => m.direction === "entrante")?.lane ?? null : null;
+  const [tab, setTab] = useState<string>(waiting && byId.has(waiting) ? waiting : "todo");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [modal, setModal] = useState<null | "encargar" | "persona">(null);
+  const [link, setLink] = useState<string | null>(null);
+  const tabsId = useId();
+
+  const lane = tab === "todo" ? null : byId.get(tab) ?? null;
+  const shown = lane ? messages.filter((m) => m.lane === lane.id) : messages;
+  const tabCount = (id: string) => messages.filter((m) => m.lane === id && (m.status === "aprobacion" || m.status === "fallido")).length + (waiting === id ? 1 : 0);
+
+  const [stState, stAction, stBusy] = useActionState<ActionState, FormData>(caseStatusAction, {});
+  useDone(stState, (s) => setNotice(s.message ?? null));
+
+  return (
+    <div className="cv">
+      <header className="cv-head">
+        <div className="cv-head-main">
+          <nav aria-label={t("Ruta", "Breadcrumb")} className="cv-crumb"><Link href="/panel/bandeja">{t("Bandeja", "Inbox")}</Link><span aria-hidden="true">/</span><span>{thread.ref}</span></nav>
+          <h1>{thread.subject}</h1>
+          <p className="cv-meta">
+            <span className={`cv-state ${state.tone}`}><span className={`bj-dot ${state.tone}`} aria-hidden="true" />{state.label}</span>
+            {thread.where && <span>{thread.where}</span>}
+          </p>
+        </div>
+        {canWrite && (
+          <div className="cv-head-act">
+            {canOrder && <button type="button" className="btn acc" onClick={() => setModal("encargar")}>{t("Encargar a proveedor", "Assign to supplier")}</button>}
+            <form action={stAction}>
+              <input type="hidden" name="thread" value={thread.id} />
+              <input type="hidden" name="status" value={closed ? "abierta" : "cerrada"} />
+              <button className="btn ghost" type="submit" disabled={stBusy}>{closed ? t("Reabrir caso", "Reopen case") : t("Cerrar caso", "Close case")}</button>
+            </form>
+          </div>
+        )}
+      </header>
+      {stState.error && <p className="error" role="alert">{stState.error}</p>}
+      {notice && <p className="ok-msg" role="status">{notice}</p>}
+
+      <div className="cv-grid">
+        <section className="cv-main" aria-label={t("Conversación", "Conversation")}>
+          <div className="bj-tabs cv-tabs" role="tablist" aria-label={t("Con quién se habla", "Who you're talking to")}>
+            {people.map((p) => (
+              <button key={p.id} type="button" role="tab" id={`${tabsId}-${p.id}`} aria-selected={tab === p.id} aria-controls={`${tabsId}-panel`} onClick={() => setTab(p.id)}>
+                {first(p.name)} <span className="cv-tab-role">· {L(ROLE[p.role] ?? ROLE.otro)}</span>
+                {tabCount(p.id) > 0 && <span className="bj-n bj-n-no" aria-label={t("necesita atención", "needs attention")}> ●</span>}
+              </button>
+            ))}
+            <button type="button" role="tab" id={`${tabsId}-todo`} aria-selected={tab === "todo"} aria-controls={`${tabsId}-panel`} onClick={() => setTab("todo")}>{t("Todo el caso", "Whole case")}</button>
+          </div>
+
+          <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`}>
+            <p className="cv-ctx">
+              {lane
+                ? t(`Hablando con ${lane.name} por ${L(VIA[lane.channel] ?? VIA.enlace)} · solo ve esta conversación`, `Talking to ${lane.name} by ${L(VIA[lane.channel] ?? VIA.enlace)} · they only see this conversation`)
+                : t("Vista completa del caso · solo la ve tu equipo", "Whole case · only your team sees it")}
+            </p>
+
+            <ol className="cv-msgs" aria-label={t("Mensajes", "Messages")}>
+              {shown.length === 0 && <li className="cv-empty">{lane ? t(`Aún no hay mensajes con ${first(lane.name)}.`, `No messages with ${first(lane.name)} yet.`) : t("Aún no hay mensajes en este caso.", "No messages in this case yet.")}</li>}
+              {shown.map((m) => <MessageItem key={m.id} m={m} byId={byId} showLane={!lane} threadId={thread.id} canApprove={canApprove && !closed} onDone={setNotice} />)}
+            </ol>
+
+            {canWrite && !closed && <Composer key={tab} threadId={thread.id} lane={lane} onDone={setNotice} />}
+            {closed && <p className="cv-closed">{t("Caso cerrado. Reábrelo para seguir escribiendo.", "Case closed. Reopen it to keep writing.")}</p>}
+          </div>
+        </section>
+
+        <aside className="cv-side" aria-label={t("Detalles del caso", "Case details")}>
+          <section className="card cv-box">
+            <h2>{t("Trabajo", "Work")}</h2>
+            {order ? (
+              <>
+                <dl className="cv-dl">
+                  <dt>{t("Proveedor", "Supplier")}</dt><dd>{order.supplier ?? "—"}</dd>
+                  {order.quote != null && <><dt>{t("Presupuesto", "Quote")}</dt><dd>{eur(order.quote)}</dd></>}
+                  {order.scheduled && <><dt>{t("Cita", "Visit")}</dt><dd>{new Date(order.scheduled).toLocaleString(en ? "en-GB" : "es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" })}</dd></>}
+                </dl>
+                <p className="cv-next">{order.next}</p>
+                {canWrite && !closed && <OrderButtons threadId={thread.id} order={order} threshold={threshold} canApprove={canApprove} onDone={setNotice} />}
+                <ol className="cv-steps">
+                  {STEPS.filter(([, , on]) => order.needsQuote || on[0] !== "aprobada").map(([es, enL, on], i, list) => {
+                    const done = i === 0 || on.includes(order.status);
+                    const current = !done && (i === 0 || list[i - 1][2].includes(order.status) || i === 1);
+                    return <li key={es} className={done ? "done" : current ? "now" : ""}><span aria-hidden="true">{done ? "✓" : current ? "●" : "○"}</span>{en ? enL : es}{done ? <span className="sr-only"> ({t("hecho", "done")})</span> : current ? <span className="sr-only"> ({t("ahora", "now")})</span> : null}</li>;
+                  })}
+                </ol>
+              </>
+            ) : (
+              <p className="cv-muted">
+                {incident ? t("Aún no se ha encargado a ningún proveedor.", "Not assigned to a supplier yet.") : t("Este caso no tiene una incidencia asociada.", "This case has no linked incident.")}
+                {canOrder && canWrite && <> <button type="button" className="linkish" onClick={() => setModal("encargar")}>{t("Encargar ahora", "Assign now")}</button></>}
+              </p>
+            )}
+          </section>
+
+          <section className="card cv-box">
+            <div className="cv-box-h">
+              <h2>{t("Personas", "People")}</h2>
+              {canWrite && !closed && <button type="button" className="linkish" onClick={() => setModal("persona")}>{t("Añadir", "Add")}</button>}
+            </div>
+            <ul className="cv-people">
+              {participants.map((p) => <PersonRow key={p.id} p={p} threadId={thread.id} canWrite={canWrite && !closed} onLink={setLink} onDone={setNotice} />)}
+              {participants.length === 0 && <li className="cv-muted">{t("Nadie más en el caso todavía.", "No one else in the case yet.")}</li>}
+            </ul>
+            <p className="cv-fine">{t("Cada persona solo ve su conversación. Nunca ven el teléfono ni el correo de los demás.", "Each person only sees their own conversation. They never see the others' phone or email.")}</p>
+          </section>
+
+          {incident && (
+            <section className="card cv-box">
+              <h2>{t("Incidencia", "Incident")}</h2>
+              <p className="cv-inc-t">{incident.title}</p>
+              {incident.description && <p className="cv-muted">{incident.description}</p>}
+              <p className="cv-fine">{t(`Presupuestos de más de ${eur(threshold)}: decide el propietario.`, `Quotes over ${eur(threshold)}: the owner decides.`)}</p>
+            </section>
+          )}
+        </aside>
+      </div>
+
+      {modal === "encargar" && incident && suggest && (
+        <OrderModal threadId={thread.id} incident={incident} suggest={suggest} onClose={() => setModal(null)} onDone={(s) => { setModal(null); setNotice(s.message ?? null); if (s.data?.link) setLink(String(s.data.link)); }} />
+      )}
+      {modal === "persona" && (
+        <PersonModal threadId={thread.id} onClose={() => setModal(null)} onDone={(s) => { setModal(null); setNotice(s.message ?? null); if (s.data?.link) setLink(String(s.data.link)); }} />
+      )}
+      <Modal open={!!link} onClose={() => setLink(null)} title={t("Enlace seguro", "Secure link")}
+        description={t("Compártelo solo con esa persona. Por seguridad no lo guardamos: si lo pierdes, crea uno nuevo.", "Share it only with that person. For security we don't store it: if you lose it, create a new one.")}>
+        {link && <CopyLink link={link} onClose={() => setLink(null)} />}
+      </Modal>
+    </div>
+  );
+}
+
+function MessageItem({ m, byId, showLane, threadId, canApprove, onDone }: { m: Msg; byId: Map<string, Person>; showLane: boolean; threadId: string; canApprove: boolean; onDone: (s: string | null) => void }) {
+  const t = useT();
+  const en = useLang() === "en";
+  const to = m.lane ? byId.get(m.lane) : null;
+  const [now] = useState(() => Date.now());
+  const time = <time dateTime={m.at} suppressHydrationWarning>{when(m.at, now, en)}</time>;
+
+  if (m.direction === "sistema") {
+    return <li className="cv-sys"><span>{to ? t(`Aviso a ${first(to.name)}: `, `Notice to ${first(to.name)}: `) : ""}{m.body} · {time}</span></li>;
+  }
+  const from = m.direction === "entrante" ? byId.get(m.authorParticipant ?? "")?.name ?? t("Participante", "Participant")
+    : m.direction === "interno" ? t("Nota interna", "Internal note")
+    : m.ai || m.author === "ia" ? t("Gestor IA", "AI manager") : t("Tu equipo", "Your team");
+  const role = m.direction === "entrante" && to ? (en ? ROLE[to.role]?.[1] : ROLE[to.role]?.[0]) : null;
+  const status = STATUS[m.status];
+  const cls = m.direction === "entrante" ? "in" : m.direction === "interno" ? "note" : "out";
+  const initials = m.direction === "entrante" ? first(from)[0]?.toUpperCase() : m.direction === "interno" ? "N" : m.ai || m.author === "ia" ? "IA" : "E";
+
+  return (
+    <li className={`cv-msg ${cls}${m.status === "aprobacion" ? " pending" : ""}`}>
+      <span className={`bj-av cv-av${to && m.direction === "entrante" ? ` r-${to.role}` : ""}`} aria-hidden="true">{initials}</span>
+      <div className="cv-msg-b">
+        <p className="cv-msg-h">
+          <b>{from}</b>
+          {role && <span className="cv-muted"> · {role}</span>}
+          {showLane && to && m.direction === "saliente" && <span className="cv-to"> → {to.name}</span>}
+          <span className="cv-msg-t">{time}{m.direction === "saliente" && status?.[0] ? ` · ${en ? status[1] : status[0]}` : ""}</span>
+        </p>
+        {m.status === "aprobacion" && canApprove ? <ReviewForm m={m} threadId={threadId} onDone={onDone} /> : <p className="cv-msg-p">{m.body}</p>}
+        {m.status === "aprobacion" && !canApprove && <p className="cv-flag warn">{t("Pendiente de aprobación", "Waiting for approval")}</p>}
+        {m.status === "fallido" && <p className="cv-flag no">{t("No se ha podido entregar", "Could not be delivered")}{m.error ? `: ${m.error}` : "."}</p>}
+      </div>
+    </li>
+  );
+}
+
+function ReviewForm({ m, threadId, onDone }: { m: Msg; threadId: string; onDone: (s: string | null) => void }) {
+  const t = useT();
+  const [state, action, busy] = useActionState<ActionState, FormData>(reviewMessageAction, {});
+  useDone(state, (s) => onDone(s.message ?? null));
+  const id = useId();
+  return (
+    <form action={action} className="cv-review">
+      <p className="cv-flag warn">{t("El Gestor IA espera tu visto bueno para enviarlo. Puedes corregirlo.", "The AI manager is waiting for your OK to send it. You can edit it.")}</p>
+      <input type="hidden" name="thread" value={threadId} />
+      <input type="hidden" name="message" value={m.id} />
+      <label htmlFor={id} className="sr-only">{t("Texto del mensaje", "Message text")}</label>
+      <textarea id={id} name="body" className="input" defaultValue={m.body} rows={Math.min(8, Math.max(3, Math.ceil(m.body.length / 80) + 1))} maxLength={4000} />
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+      <div className="cv-review-act">
+        <button className="btn acc" type="submit" name="decision" value="aprobar" disabled={busy}>{busy ? t("Enviando…", "Sending…") : t("Aprobar y enviar", "Approve and send")}</button>
+        <button className="btn ghost" type="submit" name="decision" value="descartar" disabled={busy} formNoValidate>{t("Descartar", "Discard")}</button>
+      </div>
+    </form>
+  );
+}
+
+function Composer({ threadId, lane, onDone }: { threadId: string; lane: Person | null; onDone: (s: string | null) => void }) {
+  const t = useT();
+  const en = useLang() === "en";
+  const [note, setNote] = useState(!lane);
+  const [body, setBody] = useState("");
+  const [state, action, busy] = useActionState<ActionState, FormData>(sendCaseMessageAction, {});
+  useDone(state, (s) => { setBody(""); onDone(s.message ?? null); });
+  const id = useId();
+  const via = lane ? (en ? VIA[lane.channel]?.[1] : VIA[lane.channel]?.[0]) ?? "" : "";
+  return (
+    <form action={action} className={`cv-comp${note ? " note" : ""}`}>
+      <input type="hidden" name="thread" value={threadId} />
+      <input type="hidden" name="lane" value={note || !lane ? "" : lane.id} />
+      <div className="cv-comp-mode" role="radiogroup" aria-label={t("Tipo de mensaje", "Message type")}>
+        {lane && <button type="button" role="radio" aria-checked={!note} onClick={() => setNote(false)}>{t(`Mensaje a ${first(lane.name)}`, `Message to ${first(lane.name)}`)}</button>}
+        <button type="button" role="radio" aria-checked={note} onClick={() => setNote(true)}>{t("Nota interna", "Internal note")}</button>
+      </div>
+      <label htmlFor={id} className="sr-only">{note ? t("Nota interna", "Internal note") : t(`Mensaje a ${lane?.name}`, `Message to ${lane?.name}`)}</label>
+      <textarea id={id} name="body" rows={3} maxLength={4000} value={body} onChange={(e) => setBody(e.target.value)}
+        placeholder={note ? t("Nota solo para tu equipo…", "Note for your team only…") : t(`Escribe a ${first(lane!.name)}…`, `Write to ${first(lane!.name)}…`)}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }} />
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+      <div className="cv-comp-foot">
+        <span className="cv-fine">{note ? t("Nadie de fuera la verá.", "No one outside will see it.") : t(`Le llega por ${via}. Solo lo ve ${first(lane!.name)}.`, `Goes by ${via}. Only ${first(lane!.name)} sees it.`)}</span>
+        <button className="btn acc" type="submit" disabled={busy || !body.trim()}>{busy ? t("Enviando…", "Sending…") : note ? t("Guardar nota", "Save note") : t("Enviar", "Send")}</button>
+      </div>
+    </form>
+  );
+}
+
+function OrderButtons({ threadId, order, threshold, canApprove, onDone }: { threadId: string; order: Order; threshold: number; canApprove: boolean; onDone: (s: string | null) => void }) {
+  const t = useT();
+  const [state, action, busy] = useActionState<ActionState, FormData>(caseOrderAction, {});
+  useDone(state, (s) => onDone(s.message ?? null));
+  const buttons: [string, string, string][] = [];
+  if (order.status === "borrador") buttons.push(["enviar", t("Enviar al proveedor", "Send to supplier"), "acc"]);
+  if (order.status === "presupuestada") {
+    if (order.ownerNeeded) buttons.push(["propietario", t("Pedir al propietario", "Ask the owner"), "acc"]);
+    if (canApprove) buttons.push(["aprobar", order.ownerNeeded ? t("Aprobar igualmente", "Approve anyway") : t(`Aprobar ${order.quote != null ? eur(order.quote) : ""}`, `Approve ${order.quote != null ? eur(order.quote) : ""}`), order.ownerNeeded ? "ghost" : "acc"]);
+  }
+  if (order.status === "hecha") { buttons.push(["verificar", t("Confirmar que está resuelto", "Confirm it's fixed"), "acc"]); buttons.push(["no_resuelto", t("No está resuelto", "Not fixed"), "ghost"]); }
+  const cancellable = !["rechazada", "verificada", "cancelada"].includes(order.status);
+  if (!buttons.length && !cancellable) return null;
+  return (
+    <form action={action} className="cv-order-act">
+      <input type="hidden" name="thread" value={threadId} />
+      <input type="hidden" name="order" value={order.id} />
+      {order.ownerNeeded && <p className="cv-fine">{t(`Supera los ${eur(threshold)}: según tus reglas, decide el propietario.`, `Over ${eur(threshold)}: under your rules, the owner decides.`)}</p>}
+      {buttons.map(([a, label, kind]) => <button key={a} className={`btn ${kind}`} type="submit" name="action" value={a} disabled={busy}>{label}</button>)}
+      {cancellable && <button className="btn ghost cv-cancel" type="submit" name="action" value="cancelar" disabled={busy}
+        onClick={(e) => { if (!confirm(t("¿Cancelar este encargo? Se avisará al proveedor.", "Cancel this job? The supplier will be told."))) e.preventDefault(); }}>{t("Cancelar encargo", "Cancel job")}</button>}
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+    </form>
+  );
+}
+
+function PersonRow({ p, threadId, canWrite, onLink, onDone }: { p: Person; threadId: string; canWrite: boolean; onLink: (l: string) => void; onDone: (s: string | null) => void }) {
+  const t = useT();
+  const en = useLang() === "en";
+  const [state, action, busy] = useActionState<ActionState, FormData>(casePersonAccessAction, {});
+  useDone(state, (s) => { if (s.data?.link) onLink(String(s.data.link)); else onDone(s.message ?? null); });
+  return (
+    <li className={p.revoked ? "off" : ""}>
+      <span className={`bj-av r-${p.role}`} aria-hidden="true">{first(p.name)[0]?.toUpperCase()}</span>
+      <span className="cv-person">
+        <b>{p.name}</b>
+        <span className="cv-muted">{en ? ROLE[p.role]?.[1] : ROLE[p.role]?.[0]} · {p.revoked ? t("sin acceso", "no access") : (en ? (VIA[p.channel] ?? VIA.enlace)[1] : (VIA[p.channel] ?? VIA.enlace)[0])}</span>
+      </span>
+      {canWrite && (
+        <form action={action} className="cv-person-act">
+          <input type="hidden" name="thread" value={threadId} />
+          <input type="hidden" name="participant" value={p.id} />
+          <button type="submit" name="do" value="enlace" className="linkish" disabled={busy}>{p.revoked ? t("Dar acceso", "Give access") : t("Nuevo enlace", "New link")}</button>
+          {!p.revoked && <button type="submit" name="do" value="quitar" className="linkish no" disabled={busy}
+            onClick={(e) => { if (!confirm(t(`¿Quitar el acceso a ${p.name}? Su enlace dejará de funcionar.`, `Remove ${p.name}'s access? Their link will stop working.`))) e.preventDefault(); }}>{t("Quitar", "Remove")}</button>}
+        </form>
+      )}
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+    </li>
+  );
+}
+
+function OrderModal({ threadId, incident, suggest, onClose, onDone }: { threadId: string; incident: { id: string; title: string; description: string | null }; suggest: { trade: string; suppliers: Pick[] }; onClose: () => void; onDone: (s: ActionState) => void }) {
+  const t = useT();
+  const [state, action, busy] = useActionState<ActionState, FormData>(createCaseOrderAction, {});
+  useDone(state, onDone);
+  const [chosen, setChosen] = useState(suggest.suppliers[0]?.id ?? "");
+  const fits = suggest.suppliers.filter((s) => s.fit);
+  const rest = suggest.suppliers.filter((s) => !s.fit);
+  const group = (list: Pick[]) => list.map((s) => (
+    <label key={s.id} className={`cv-pick${chosen === s.id ? " on" : ""}`}>
+      <input type="radio" name="supplier" value={s.id} checked={chosen === s.id} onChange={() => setChosen(s.id)} />
+      <span><b>{s.name}</b>{s.company && <span className="cv-muted"> · {s.company}</span>}{s.why && <span className="cv-fine cv-why">{s.why}</span>}</span>
+    </label>
+  ));
+  return (
+    <Modal open onClose={onClose} size="lg" title={t("Encargar a proveedor", "Assign to supplier")}
+      description={t(`Parece un trabajo de ${suggest.trade.toLowerCase()}. El proveedor recibe solo lo necesario: nunca el teléfono del inquilino ni del propietario.`, `Looks like a ${suggest.trade.toLowerCase()} job. The supplier only gets what they need: never the tenant's or owner's phone.`)}>
+      {suggest.suppliers.length === 0 ? (
+        <p className="cv-muted">{t("No tienes proveedores activos. ", "You have no active suppliers. ")}<Link href="/panel/proveedores">{t("Añade uno en Proveedores", "Add one in Suppliers")}</Link>.</p>
+      ) : (
+        <form action={action} className="sp-form cv-form">
+          <input type="hidden" name="thread" value={threadId} />
+          <input type="hidden" name="incident" value={incident.id} />
+          <fieldset className="cv-picks">
+            <legend>{t("Proveedor", "Supplier")}</legend>
+            {fits.length > 0 && <p className="cv-fine">{t("Los que mejor encajan", "Best fit")}</p>}
+            {group(fits)}
+            {rest.length > 0 && <p className="cv-fine">{fits.length ? t("Otros proveedores activos", "Other active suppliers") : t("Ninguno tiene ese oficio; puedes elegir otro", "None has that trade; you can pick another")}</p>}
+            {group(rest)}
+          </fieldset>
+          <label className="field">{t("Qué hay que hacer", "What needs doing")}
+            <textarea className="input" name="description" rows={3} required minLength={3} maxLength={2000} defaultValue={[incident.title, incident.description].filter(Boolean).join(". ")} />
+          </label>
+          <label className="field">{t("Cómo entrar (opcional)", "How to get in (optional)")}
+            <input className="input" name="access" maxLength={600} placeholder={t("Llaves en portería, llamar antes…", "Keys at the porter's, call first…")} />
+          </label>
+          <label className="cv-check"><input type="checkbox" name="quote" value="1" defaultChecked /> {t("Pedir presupuesto antes de hacerlo", "Ask for a quote before doing it")}</label>
+          {state.error && <p className="error" role="alert">{state.error}</p>}
+          <div className="md-foot sp-foot">
+            <button type="button" className="btn ghost" onClick={onClose}>{t("Cancelar", "Cancel")}</button>
+            <button type="submit" className="btn ghost" name="send" value="0" disabled={busy || !chosen}>{t("Guardar borrador", "Save draft")}</button>
+            <button type="submit" className="btn acc" name="send" value="1" disabled={busy || !chosen}>{busy ? t("Encargando…", "Assigning…") : t("Encargar y avisar", "Assign and notify")}</button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+function PersonModal({ threadId, onClose, onDone }: { threadId: string; onClose: () => void; onDone: (s: ActionState) => void }) {
+  const t = useT();
+  const [state, action, busy] = useActionState<ActionState, FormData>(addCasePersonAction, {});
+  useDone(state, onDone);
+  return (
+    <Modal open onClose={onClose} title={t("Añadir persona al caso", "Add someone to the case")}
+      description={t("Tendrá su propia conversación con el Gestor IA. No verá a los demás ni sus datos.", "They'll have their own conversation with the AI manager. They won't see the others or their details.")}>
+      <form action={action} className="sp-form cv-form">
+        <input type="hidden" name="thread" value={threadId} />
+        <label className="field">{t("Papel en el caso", "Role in the case")}
+          <select className="input" name="role" defaultValue="propietario">
+            <option value="propietario">{t("Propietario", "Owner")}</option>
+            <option value="inquilino">{t("Inquilino", "Tenant")}</option>
+            <option value="residente">{t("Residente", "Resident")}</option>
+            <option value="otro">{t("Otro contacto", "Other contact")}</option>
+          </select>
+        </label>
+        <label className="field">{t("Nombre", "Name")}<input className="input" name="name" required maxLength={160} autoComplete="off" /></label>
+        <div className="sp-2">
+          <label className="field">{t("Móvil (opcional)", "Mobile (optional)")}<input className="input" name="phone" type="tel" inputMode="tel" maxLength={30} autoComplete="off" /></label>
+          <label className="field">{t("Correo (opcional)", "Email (optional)")}<input className="input" name="email" type="email" maxLength={200} autoComplete="off" /></label>
+        </div>
+        <p className="cv-fine">{t("Para proveedores, usa «Encargar a proveedor»: así entran con su orden de trabajo.", "For suppliers, use «Assign to supplier» so they join with their work order.")}</p>
+        {state.error && <p className="error" role="alert">{state.error}</p>}
+        <div className="md-foot sp-foot">
+          <button type="button" className="btn ghost" onClick={onClose}>{t("Cancelar", "Cancel")}</button>
+          <button type="submit" className="btn acc" disabled={busy}>{busy ? t("Añadiendo…", "Adding…") : t("Añadir", "Add")}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function CopyLink({ link, onClose }: { link: string; onClose: () => void }) {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const id = useId();
+  return (
+    <div className="cv-form">
+      <label htmlFor={id} className="sr-only">{t("Enlace", "Link")}</label>
+      <input id={id} className="input" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+      <p className="cv-fine" role="status">{copied ? t("Copiado.", "Copied.") : ""}</p>
+      <div className="md-foot sp-foot">
+        <button type="button" className="btn ghost" onClick={onClose}>{t("Cerrar", "Close")}</button>
+        <button type="button" className="btn acc" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { setCopied(false); } }}>{t("Copiar enlace", "Copy link")}</button>
+      </div>
+    </div>
+  );
+}

@@ -82,6 +82,7 @@ export const INPUTS = {
   consultar_vivienda: z.object({ direccion: z.string().trim().min(5).max(200) }),
   buscar_proveedores: z.object({ terminos: terms, oficio: TRADE.optional(), zona: z.string().trim().max(80).optional().nullable(), incluir_pausados: z.boolean().optional() }),
   ver_proveedor: z.object({ id: uuid }),
+  ver_caso: z.object({ id: uuid }),
   ver_bandeja: z.object({ vista: z.enum(["te_necesita", "esperando", "en_marcha", "todos", "cerrados"]).optional(), terminos: terms }),
   proponer_contacto: ContactFields,
   proponer_oportunidad: LeadFields.extend({ contacto_id: uuid }),
@@ -110,6 +111,13 @@ export const INPUTS = {
     notas: z.string().trim().max(1000).optional().nullable(),
   }),
   activar_proveedor: z.object({ id: uuid, estado: z.enum(["activo", "pausado"]), nombre: z.string().trim().max(160).optional().nullable() }),
+  escribir_en_caso: z.object({ caso_id: uuid, persona_id: uuid.optional().nullable(), persona_nombre: z.string().trim().max(160).optional().nullable(), texto: z.string().trim().min(1).max(4000) }),
+  revisar_mensaje: z.object({ caso_id: uuid, mensaje_id: uuid, decision: z.enum(["aprobar", "descartar"]), texto: z.string().trim().min(1).max(4000).optional().nullable() }),
+  anadir_persona_caso: z.object({ caso_id: uuid, papel: z.enum(["inquilino", "propietario", "residente", "otro"]), nombre: z.string().trim().min(1).max(160), telefono: z.string().trim().max(40).optional().nullable(), email: z.string().trim().max(200).optional().nullable() }),
+  acceso_persona_caso: z.object({ caso_id: uuid, persona_id: uuid, accion: z.enum(["nuevo_enlace", "quitar"]), persona_nombre: z.string().trim().max(160).optional().nullable() }),
+  estado_caso: z.object({ caso_id: uuid, estado: z.enum(["abierta", "cerrada"]) }),
+  encargar_trabajo: z.object({ caso_id: uuid, proveedor_id: uuid, proveedor_nombre: z.string().trim().max(160).optional().nullable(), descripcion: z.string().trim().min(3).max(2000), acceso: z.string().trim().max(600).optional().nullable(), pedir_presupuesto: z.enum(["si", "no"]).default("si") }),
+  mover_orden: z.object({ caso_id: uuid, orden_id: uuid, accion: z.enum(["enviar", "aceptar", "rechazar", "aprobar", "verificar", "no_resuelto", "cancelar", "propietario"]), nota: z.string().trim().max(600).optional().nullable() }),
   archivar_archivos: z.object({
     inmueble_id: uuid,
     archivos: z.array(z.object({
@@ -124,8 +132,8 @@ export const INPUTS = {
 } as const;
 
 export type ToolName = keyof typeof INPUTS;
-export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos", "proponer_proveedor", "activar_proveedor"]);
-export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos" | "proponer_proveedor" | "activar_proveedor";
+export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos", "proponer_proveedor", "activar_proveedor", "escribir_en_caso", "revisar_mensaje", "anadir_persona_caso", "acceso_persona_caso", "estado_caso", "encargar_trabajo", "mover_orden"]);
+export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos" | "proponer_proveedor" | "activar_proveedor" | "escribir_en_caso" | "revisar_mensaje" | "anadir_persona_caso" | "acceso_persona_caso" | "estado_caso" | "encargar_trabajo" | "mover_orden";
 
 export function parseInput<T extends ToolName>(name: T, input: unknown): { ok: true; data: z.infer<(typeof INPUTS)[T]> } | { ok: false; error: string } {
   const schema = INPUTS[name];
@@ -155,6 +163,14 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   buscar_proveedores: "Buscando en los proveedores",
   ver_proveedor: "Abriendo la ficha del proveedor",
   ver_bandeja: "Mirando la bandeja de casos",
+  ver_caso: "Abriendo el caso",
+  escribir_en_caso: "Preparando el mensaje",
+  revisar_mensaje: "Preparando la revisión del mensaje",
+  anadir_persona_caso: "Preparando a la persona",
+  acceso_persona_caso: "Preparando el cambio de acceso",
+  estado_caso: "Preparando el cambio del caso",
+  encargar_trabajo: "Preparando el encargo",
+  mover_orden: "Preparando el paso del trabajo",
   proponer_proveedor: "Preparando el proveedor",
   activar_proveedor: "Preparando el cambio del proveedor",
 };
@@ -178,6 +194,14 @@ export const TOOL_LABEL_EN: Record<ToolName, string> = {
   buscar_proveedores: "Searching suppliers",
   ver_proveedor: "Opening the supplier record",
   ver_bandeja: "Checking the case inbox",
+  ver_caso: "Opening the case",
+  escribir_en_caso: "Preparing the message",
+  revisar_mensaje: "Preparing the message review",
+  anadir_persona_caso: "Preparing the person",
+  acceso_persona_caso: "Preparing the access change",
+  estado_caso: "Preparing the case change",
+  encargar_trabajo: "Preparing the job",
+  mover_orden: "Preparing the work step",
   proponer_proveedor: "Preparing the supplier",
   activar_proveedor: "Preparing the supplier change",
 };
@@ -200,6 +224,13 @@ export const ACTION_TITLE: Record<ActionType, string> = {
   archivar_archivos: "Archivar en el expediente",
   proponer_proveedor: "Guardar proveedor",
   activar_proveedor: "Pausar o reactivar proveedor",
+  escribir_en_caso: "Enviar en el caso",
+  revisar_mensaje: "Revisar mensaje del Gestor IA",
+  anadir_persona_caso: "Añadir persona al caso",
+  acceso_persona_caso: "Cambiar acceso al caso",
+  estado_caso: "Cerrar o reabrir caso",
+  encargar_trabajo: "Encargar a proveedor",
+  mover_orden: "Avanzar el trabajo",
 };
 export const ACTION_TITLE_EN: Record<ActionType, string> = {
   proponer_contacto: "Create contact",
@@ -210,6 +241,13 @@ export const ACTION_TITLE_EN: Record<ActionType, string> = {
   archivar_archivos: "File in the property record",
   proponer_proveedor: "Save supplier",
   activar_proveedor: "Pause or reactivate supplier",
+  escribir_en_caso: "Send in the case",
+  revisar_mensaje: "Review AI manager message",
+  anadir_persona_caso: "Add person to the case",
+  acceso_persona_caso: "Change case access",
+  estado_caso: "Close or reopen case",
+  encargar_trabajo: "Assign to supplier",
+  mover_orden: "Move the job forward",
 };
 
 /** Lo que se le devuelve al modelo al preparar una propuesta: no está hecha hasta que la persona confirme. */
@@ -250,6 +288,7 @@ Qué puedes hacer:
 - Abrir una consulta sobre una vivienda concreta (Catastro y fuentes públicas) con «consultar_vivienda».
 - Consultar los proveedores de la agencia (fontaneros, electricistas, cerrajeros…) con «buscar_proveedores» y «ver_proveedor». Para «¿a quién llamo para…?» pasa el «oficio» y la «zona»: vienen ordenados del más adecuado al menos. Dar de alta o editar un proveedor con «proponer_proveedor» (busca antes si ya existe; para editar pasa su «id») y pausarlo o reactivarlo con «activar_proveedor», siempre como propuesta. Los proveedores nunca ven el teléfono del inquilino ni del propietario.
 - Ver la bandeja de casos (incidencias con inquilinos, propietarios y proveedores) con «ver_bandeja». Por defecto trae lo que «te_necesita»: mensajes sin entregar, por responder o por aprobar, presupuestos por aprobar y trabajos por comprobar. Enlaza cada caso para que la persona lo abra.
+- Abrir un caso con «ver_caso» (personas con su id, mensajes por persona, borradores por aprobar con su id, la orden de trabajo y los pasos posibles). Para actuar, siempre como propuesta: «escribir_en_caso» (con «persona_id» le llega solo a esa persona; sin él es una nota interna), «revisar_mensaje» (aprobar o descartar un borrador), «anadir_persona_caso», «acceso_persona_caso», «estado_caso», «encargar_trabajo» (mira antes «buscar_proveedores» con el oficio) y «mover_orden». Cada persona solo ve su conversación: nunca pases a una los datos de contacto de otra.
 - Archivar en el expediente del inmueble correcto los archivos que la persona adjunta en el chat (fotos, planos, vídeos y documentos) con «archivar_archivos».
 
 Archivos adjuntos:
@@ -310,6 +349,14 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   mover_oportunidad: "Prepara el cambio de etapa de una oportunidad (con motivo si se pierde). No se aplica hasta que la persona confirme.",
   proponer_nota: "Prepara una nota, llamada, correo o mensaje para la actividad, o una tarea o visita con fecha para la agenda. No se guarda hasta que la persona confirme.",
   buscar_proveedores: "Busca proveedores de la agencia. Con «oficio» (y «zona» si la sabes) los ordena del más adecuado al menos: oficio, zona, valoración y trabajos hechos. «terminos» busca en nombre, empresa, zonas y notas. Por defecto solo los activos.",
+  ver_caso: "Todo un caso de la bandeja: estado, inmueble, incidencia, personas (id, papel y canal), mensajes de cada conversación (los borradores pendientes llevan su id), la orden de trabajo con el siguiente paso y los pasos que puede dar el gestor.",
+  escribir_en_caso: "Prepara un mensaje en un caso. Con «persona_id» se envía solo a esa persona por su canal; sin él queda como nota interna que solo ve el equipo. No se envía hasta que la persona confirme.",
+  revisar_mensaje: "Prepara aprobar (con el texto corregido si hace falta) o descartar un borrador del Gestor IA que espera visto bueno. No se aplica hasta que la persona confirme.",
+  anadir_persona_caso: "Prepara añadir a alguien al caso (inquilino, propietario, residente u otro) con su propia conversación. Para proveedores usa «encargar_trabajo». Devuelve su enlace seguro al confirmar.",
+  acceso_persona_caso: "Prepara crear un enlace nuevo para alguien del caso (el anterior deja de funcionar) o quitarle el acceso. No se aplica hasta que la persona confirme.",
+  estado_caso: "Prepara cerrar o reabrir un caso. No se aplica hasta que la persona confirme.",
+  encargar_trabajo: "Prepara encargar la incidencia del caso a un proveedor activo y avisarle. «pedir_presupuesto»: si o no. El proveedor nunca recibe el teléfono del inquilino ni del propietario. No se encarga hasta que la persona confirme.",
+  mover_orden: "Prepara un paso de la orden de trabajo: enviar, aceptar, rechazar, aprobar el presupuesto, verificar, no_resuelto, cancelar o propietario (pedirle que apruebe un presupuesto que supera el umbral). Usa solo los pasos que «ver_caso» da como posibles. No se aplica hasta que la persona confirme.",
   ver_bandeja: "Casos de la bandeja con su estado («Responder a Elena», «Presupuesto por aprobar», «Esperando al proveedor»…), el inmueble, las personas y el último mensaje. «vista»: te_necesita (por defecto), esperando, en_marcha, todos o cerrados. «terminos» busca en referencia, asunto, dirección y nombres.",
   ver_proveedor: "Ficha de un proveedor: datos de contacto, oficios, zonas, canal de aviso, precio de salida, notas internas y sus últimas órdenes de trabajo.",
   proponer_proveedor: "Prepara el alta de un proveedor, o la edición de uno existente si pasas su «id» (manda entonces todos sus datos, no solo lo que cambia). «canal»: cómo se le avisa de un trabajo (enlace privado, WhatsApp o correo); WhatsApp necesita móvil y correo necesita email. No guarda nada hasta que la persona confirme.",

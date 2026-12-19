@@ -8,8 +8,10 @@ import { clip, dueIso, matchedTerms, matches, parseInput, toolJson, type AgentAc
 import { STAGE_LABEL, type LeadStage } from "./analytics-core";
 import { parseRejection, REJECT_PREFIX } from "./doc-verify";
 import { allowed } from "./audit";
-import { caseBoard, inbox, listSuppliers, ordersForSupplier, saveSupplier, setSupplierActive } from "@/lib/messaging/service";
+import { addParticipant, advanceOrder, approveMessage, askOwnerForQuote, caseBoard, createWorkOrder, discardMessage, inbox, listSuppliers, ordersForSupplier, postMessage, renewLink, revokeParticipant, setThreadStatus, threadView, saveSupplier, setSupplierActive } from "@/lib/messaging/service";
 import { suggestSuppliers, TRADES, type Trade } from "@/lib/messaging/messaging-core";
+import { actionsFor, nextStep, WO_LABEL, type WOAction } from "@/lib/messaging/workorder-core";
+import type { ActionKey } from "./audit-core";
 
 /*
  * Herramientas del agente. Todas las consultas se filtran por la agencia del usuario (el modelo nunca
@@ -193,6 +195,25 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
           actualizado: madrid(r.lastAt), enlace: `/panel/bandeja/${r.id}`,
         })) }) };
       }
+      case "ver_caso": {
+        const v = await threadView(m, (p.data as { id: string }).id);
+        if (!v) return { content: "No hay ningún caso con ese id en la agencia.", isError: true };
+        const who = new Map(v.participants.map((x) => [x.id, x.display_name]));
+        const o = v.orders[0] ?? null;
+        return { content: toolJson({
+          id: v.thread.id, referencia: v.thread.ref, asunto: v.thread.subject, estado: v.thread.status, pendiente_de_respuesta: v.thread.needsReply, inmueble: v.thread.where,
+          incidencia: v.incident ? { id: v.incident.id, titulo: v.incident.title, descripcion: clip(v.incident.description, 400), urgencia: v.incident.urgency } : null,
+          umbral_propietario_eur: v.threshold,
+          personas: v.participants.map((x) => ({ id: x.id, nombre: x.display_name, papel: x.role, canal: x.channel, con_acceso: !x.revoked_at })),
+          mensajes: v.messages.slice(-60).map((x) => ({
+            id: x.id, conversacion_con: x.lane_participant_id ? who.get(x.lane_participant_id) ?? null : "equipo (nota interna o aviso)", tipo: x.direction,
+            de: x.direction === "entrante" ? who.get(x.author_participant_id ?? "") ?? null : x.ai_generated ? "Gestor IA" : x.direction === "sistema" ? "Urbalens" : "equipo",
+            texto: clip(x.body, 600), estado: x.status, fecha: madrid(x.created_at),
+          })),
+          orden: o ? { id: o.id, proveedor: o.supplier?.name ?? null, estado: WO_LABEL[o.status], presupuesto_eur: o.quote_amount, cita: madrid(o.scheduled_start), siguiente_paso: nextStep(o).text, pasos_posibles: [...actionsFor(o, "gestor").filter((a) => !["presupuestar", "proponer_franjas", "programar", "hecha"].includes(a)), ...(o.status === "presupuestada" ? ["propietario"] : [])] } : null,
+          enlace: `/panel/bandeja/${v.thread.id}`,
+        }) };
+      }
       case "consultar_vivienda": {
         const chat = await startChat(m, (p.data as { direccion: string }).direccion);
         return { content: toolJson({ finca: chat.address ?? chat.query, viviendas_en_la_finca: chat.candidates.length, enlace: `/panel/asistente?c=${chat.id}`, nota: "La persona tiene que abrir el enlace y validar la vivienda (referencia catastral) para generar el informe." }) };
@@ -294,6 +315,57 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         if (!r) throw new Error("Ese proveedor no es de la agencia.");
         await setSupplierActive(m, r.id, i.estado === "activo");
         return { status: "hecha", result: { text: `proveedor «${r.name}» ${i.estado === "activo" ? "reactivado" : "pausado"}`, links: [{ label: "Ver proveedores", href: "/panel/proveedores" }] } };
+      }
+      case "escribir_en_caso": {
+        const i = p.data as { caso_id: string; persona_id?: string | null; texto: string };
+        const key: ActionKey = i.persona_id ? "conversacion.mensaje" : "conversacion.nota";
+        if (!(await allowed(m, key, "agente"))) throw new Error("No tienes permiso para escribir en los casos.");
+        const r = await postMessage(m, i.caso_id, { lane: i.persona_id ?? null, body: i.texto });
+        return { status: "hecha", result: { text: i.persona_id ? (r.status === "en_cola" ? "mensaje en camino" : "mensaje enviado") : "nota interna guardada", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "revisar_mensaje": {
+        const i = p.data as { caso_id: string; mensaje_id: string; decision: "aprobar" | "descartar"; texto?: string | null };
+        if (!(await allowed(m, "mensaje.aprobar", "agente"))) throw new Error("No tienes permiso para aprobar mensajes.");
+        if (i.decision === "descartar") await discardMessage(m, i.mensaje_id); else await approveMessage(m, i.mensaje_id, i.texto ?? undefined);
+        return { status: "hecha", result: { text: i.decision === "descartar" ? "borrador descartado" : "mensaje aprobado y enviado", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "anadir_persona_caso": {
+        const i = p.data as { caso_id: string; papel: "inquilino" | "propietario" | "residente" | "otro"; nombre: string; telefono?: string | null; email?: string | null };
+        if (!(await allowed(m, "conversacion.participante", "agente"))) throw new Error("No tienes permiso para añadir personas a los casos.");
+        const r = await addParticipant(m, i.caso_id, { role: i.papel, name: i.nombre, phone: i.telefono ?? null, email: i.email ?? null });
+        return { status: "hecha", result: { text: r.link ? `${r.participant.display_name} añadido al caso. Enlace seguro (compártelo solo con esa persona): ${r.link}` : `${r.participant.display_name} ya estaba en el caso`, links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "acceso_persona_caso": {
+        const i = p.data as { caso_id: string; persona_id: string; accion: "nuevo_enlace" | "quitar" };
+        const key: ActionKey = i.accion === "quitar" ? "conversacion.quitar" : "conversacion.participante";
+        if (!(await allowed(m, key, "agente"))) throw new Error("No tienes permiso para cambiar el acceso a los casos.");
+        const v = await threadView(m, i.caso_id);
+        if (!v?.participants.some((x) => x.id === i.persona_id)) throw new Error("Esa persona no está en el caso.");
+        if (i.accion === "quitar") { await revokeParticipant(m, i.persona_id); return { status: "hecha", result: { text: "acceso quitado", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } }; }
+        const link = await renewLink(m, i.persona_id);
+        return { status: "hecha", result: { text: `enlace nuevo (el anterior ya no funciona): ${link}`, links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "estado_caso": {
+        const i = p.data as { caso_id: string; estado: "abierta" | "cerrada" };
+        if (!(await allowed(m, "conversacion.estado", "agente"))) throw new Error("No tienes permiso para cerrar o reabrir casos.");
+        await setThreadStatus(m, i.caso_id, i.estado);
+        return { status: "hecha", result: { text: i.estado === "cerrada" ? "caso cerrado" : "caso reabierto", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "encargar_trabajo": {
+        const i = p.data as { caso_id: string; proveedor_id: string; descripcion: string; acceso?: string | null; pedir_presupuesto: "si" | "no" };
+        if (!(await allowed(m, "orden.crear", "agente"))) throw new Error("No tienes permiso para encargar trabajos.");
+        const v = await threadView(m, i.caso_id);
+        if (!v?.incident) throw new Error("Este caso no tiene una incidencia a la que encargar el trabajo.");
+        const r = await createWorkOrder(m, v.incident.id, { supplierId: i.proveedor_id, description: i.descripcion, accessNotes: i.acceso ?? null, needsQuote: i.pedir_presupuesto !== "no", send: true });
+        return { status: "hecha", result: { text: `trabajo encargado y enviado al proveedor (orden ${r.orderId})${r.supplierLink ? `. Enlace del proveedor: ${r.supplierLink}` : ""}`, links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "mover_orden": {
+        const i = p.data as { caso_id: string; orden_id: string; accion: WOAction | "propietario"; nota?: string | null };
+        const key: ActionKey = i.accion === "propietario" ? "orden.propietario" : i.accion === "aprobar" ? "orden.aprobar" : i.accion === "cancelar" ? "orden.cancelar" : "orden.avanzar";
+        if (!(await allowed(m, key, "agente"))) throw new Error("No tienes permiso para ese paso del trabajo.");
+        if (i.accion === "propietario") await askOwnerForQuote(m, i.orden_id);
+        else await advanceOrder({ kind: "equipo", m }, i.orden_id, i.accion, { note: i.nota ?? null });
+        return { status: "hecha", result: { text: i.accion === "propietario" ? "presupuesto enviado al propietario para que decida" : "paso del trabajo hecho", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
       }
       case "archivar_archivos": {
         const i = p.data as { inmueble_id: string; subidos?: { file_id: string; nombre: string; seccion: "multimedia" | "documentos"; detalle?: string | null }[] };
