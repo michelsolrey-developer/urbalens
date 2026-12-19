@@ -7,7 +7,7 @@ import { createHash, randomBytes } from "node:crypto";
 export type Role = "inquilino" | "propietario" | "residente" | "proveedor" | "otro";
 export type Channel = "whatsapp" | "email" | "enlace";
 export type Direction = "entrante" | "saliente" | "interno" | "sistema";
-export type MessageStatus = "borrador" | "aprobacion" | "en_cola" | "enviado" | "entregado" | "leido" | "fallido" | "recibido";
+export type MessageStatus = "borrador" | "aprobacion" | "programado" | "en_cola" | "enviado" | "entregado" | "leido" | "fallido" | "recibido";
 
 /** Token del enlace personal: 24 bytes aleatorios. En la base de datos solo se guarda su SHA-256. */
 export const newToken = () => randomBytes(24).toString("base64url");
@@ -37,12 +37,13 @@ type Visible = { direction: Direction; lane_participant_id: string | null; statu
 
 /**
  * Quién ve un mensaje. El equipo lo ve todo. Un participante solo ve su carril, nunca las notas internas ni lo que
- * aún no se ha enviado (borradores o pendientes de aprobar).
+ * aún no se ha enviado (borradores, pendientes de aprobar o programados para poder deshacerlos).
  */
 export function visibleTo(m: Visible, v: Viewer) {
   if (v.kind === "equipo") return true;
   if (m.direction === "interno" || m.lane_participant_id !== v.id) return false;
-  return m.status !== "borrador" && m.status !== "aprobacion" && m.status !== "fallido";
+  // «programado»: lo ha enviado el Gestor IA pero aún se puede deshacer; la persona lo ve al pasar ese rato.
+  return m.status !== "borrador" && m.status !== "aprobacion" && m.status !== "programado" && m.status !== "fallido";
 }
 
 /** WhatsApp solo admite texto libre 24 h después del último mensaje de la persona; fuera, plantilla aprobada. */

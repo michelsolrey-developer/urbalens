@@ -59,6 +59,10 @@ describe("mensajería", () => {
     expect(visibleTo(m({ status: "aprobacion" }), { kind: "participante", id: "p1" })).toBe(false);
     expect(visibleTo(m({ direction: "interno", lane_participant_id: null }), { kind: "participante", id: "p1" })).toBe(false);
     expect(visibleTo(m({ direction: "interno", lane_participant_id: null }), { kind: "equipo" })).toBe(true);
+    // Las notas del Gestor IA van en la pestaña de la persona, pero esa persona nunca las ve.
+    expect(visibleTo(m({ direction: "interno" }), { kind: "participante", id: "p1" })).toBe(false);
+    // Lo que el Gestor IA envía solo no llega hasta que pasa el rato de «Deshacer».
+    expect(visibleTo(m({ status: "programado" }), { kind: "participante", id: "p1" })).toBe(false);
   });
 
   it("tokens, referencias y teléfonos", () => {

@@ -6,14 +6,14 @@ import { useLang, useT } from "@/i18n/client";
 import { Modal } from "@/components/panel/Modal";
 import {
   addCasePersonAction, caseOrderAction, casePersonAccessAction, caseStatusAction, createCaseOrderAction,
-  reviewMessageAction, sendCaseMessageAction,
+  caseControlAction, prepareReplyAction, reviewMessageAction, sendCaseMessageAction, undoMessageAction,
 } from "@/app/panel/case-actions";
 import type { ActionState } from "@/app/panel/actions";
 import { MODE_HINT, MODE_LABEL, type Mode } from "@/lib/agency/decision-core";
 import { when } from "@/components/panel/CaseBoard";
 
 type Person = { id: string; name: string; role: string; channel: string; revoked: boolean; lastSeen: string | null; hasPhone: boolean; hasEmail: boolean };
-type Msg = { id: string; lane: string | null; direction: string; author: string; authorParticipant: string | null; body: string; status: string; error: string | null; ai: boolean; at: string; channel: string };
+type Msg = { id: string; lane: string | null; direction: string; author: string; authorParticipant: string | null; body: string; status: string; error: string | null; ai: boolean; at: string; channel: string; sendAfter: string | null; reasons: [string, string][] | null };
 type Order = { id: string; status: string; supplier: string | null; description: string; quote: number | null; needsQuote: boolean; scheduled: string | null; next: string; ownerNeeded: boolean };
 type Pick = { id: string; name: string; company: string | null; fit: boolean; why: string | null };
 
@@ -45,7 +45,7 @@ function useDone(state: ActionState, cb: (s: ActionState) => void) {
 export type AppliedRule = { label: [string, string]; mode: Mode; who: "gestor" | "propietario"; reasons: [string, string][]; canEdit: boolean };
 
 export function CaseView({ thread, state, participants, messages, order, incident, threshold, suggest, canOrder, canWrite, canApprove, rule }: {
-  thread: { id: string; ref: string; subject: string; status: string; needsReply: boolean; where: string | null; createdLabel: string | null };
+  thread: { id: string; ref: string; subject: string; status: string; needsReply: boolean; where: string | null; createdLabel: string | null; aiPaused: boolean };
   state: { bucket: string; label: string; tone: string };
   participants: Person[];
   messages: Msg[];
@@ -105,6 +105,7 @@ export function CaseView({ thread, state, participants, messages, order, inciden
 
       <div className="cv-grid">
         <section className="cv-main" aria-label={t("Conversación", "Conversation")}>
+          {!closed && <Pilot threadId={thread.id} paused={thread.aiPaused} canWrite={canWrite} canPrepare={canWrite && thread.needsReply && !messages.some((m) => m.status === "aprobacion" || m.status === "programado")} onDone={setNotice} />}
           <div className="bj-tabs cv-tabs" role="tablist" aria-label={t("Con quién se habla", "Who you're talking to")}>
             {people.map((p) => (
               <button key={p.id} type="button" role="tab" id={`${tabsId}-${p.id}`} aria-selected={tab === p.id} aria-controls={`${tabsId}-panel`} onClick={() => setTab(p.id)}>
@@ -124,7 +125,7 @@ export function CaseView({ thread, state, participants, messages, order, inciden
 
             <ol className="cv-msgs" aria-label={t("Mensajes", "Messages")}>
               {shown.length === 0 && <li className="cv-empty">{lane ? t(`Aún no hay mensajes con ${first(lane.name)}.`, `No messages with ${first(lane.name)} yet.`) : t("Aún no hay mensajes en este caso.", "No messages in this case yet.")}</li>}
-              {shown.map((m) => <MessageItem key={m.id} m={m} byId={byId} showLane={!lane} threadId={thread.id} canApprove={canApprove && !closed} onDone={setNotice} />)}
+              {shown.map((m) => <MessageItem key={m.id} m={m} byId={byId} showLane={!lane} threadId={thread.id} canApprove={canApprove && !closed} canUndo={canWrite} onDone={setNotice} />)}
             </ol>
 
             {canWrite && !closed && <Composer key={tab} threadId={thread.id} lane={lane} onDone={setNotice} />}
@@ -209,7 +210,7 @@ export function CaseView({ thread, state, participants, messages, order, inciden
   );
 }
 
-function MessageItem({ m, byId, showLane, threadId, canApprove, onDone }: { m: Msg; byId: Map<string, Person>; showLane: boolean; threadId: string; canApprove: boolean; onDone: (s: string | null) => void }) {
+function MessageItem({ m, byId, showLane, threadId, canApprove, canUndo, onDone }: { m: Msg; byId: Map<string, Person>; showLane: boolean; threadId: string; canApprove: boolean; canUndo: boolean; onDone: (s: string | null) => void }) {
   const t = useT();
   const en = useLang() === "en";
   const to = m.lane ? byId.get(m.lane) : null;
@@ -219,25 +220,32 @@ function MessageItem({ m, byId, showLane, threadId, canApprove, onDone }: { m: M
   if (m.direction === "sistema") {
     return <li className="cv-sys"><span>{to ? t(`Aviso a ${first(to.name)}: `, `Notice to ${first(to.name)}: `) : ""}{m.body} · {time}</span></li>;
   }
+  const aiNote = m.direction === "interno" && m.author === "ia";
   const from = m.direction === "entrante" ? byId.get(m.authorParticipant ?? "")?.name ?? t("Participante", "Participant")
+    : aiNote ? t("Gestor IA · nota interna", "AI manager · internal note")
     : m.direction === "interno" ? t("Nota interna", "Internal note")
     : m.ai || m.author === "ia" ? t("Gestor IA", "AI manager") : t("Tu equipo", "Your team");
   const role = m.direction === "entrante" && to ? (en ? ROLE[to.role]?.[1] : ROLE[to.role]?.[0]) : null;
   const status = STATUS[m.status];
   const cls = m.direction === "entrante" ? "in" : m.direction === "interno" ? "note" : "out";
-  const initials = m.direction === "entrante" ? first(from)[0]?.toUpperCase() : m.direction === "interno" ? "N" : m.ai || m.author === "ia" ? "IA" : "E";
+  const initials = m.direction === "entrante" ? first(from)[0]?.toUpperCase() : aiNote ? "IA" : m.direction === "interno" ? "N" : m.ai || m.author === "ia" ? "IA" : "E";
+  // Las notas del Gestor IA guardan los motivos aparte: se enseña la frase y la lista, sin repetir.
+  const body = aiNote && m.reasons?.length ? m.body.split("\n")[0] : m.body;
+  const sched = m.status === "programado";
 
   return (
-    <li className={`cv-msg ${cls}${m.status === "aprobacion" ? " pending" : ""}`}>
+    <li className={`cv-msg ${cls}${aiNote ? " ai" : ""}${m.status === "aprobacion" ? " pending" : ""}${sched ? " sched" : ""}`}>
       <span className={`bj-av cv-av${to && m.direction === "entrante" ? ` r-${to.role}` : ""}`} aria-hidden="true">{initials}</span>
       <div className="cv-msg-b">
         <p className="cv-msg-h">
           <b>{from}</b>
           {role && <span className="cv-muted"> · {role}</span>}
           {showLane && to && m.direction === "saliente" && <span className="cv-to"> → {to.name}</span>}
-          <span className="cv-msg-t">{time}{m.direction === "saliente" && status?.[0] ? ` · ${en ? status[1] : status[0]}` : ""}</span>
+          <span className="cv-msg-t">{time}{m.direction === "saliente" && !sched && status?.[0] ? ` · ${en ? status[1] : status[0]}` : ""}</span>
         </p>
-        {m.status === "aprobacion" && canApprove ? <ReviewForm m={m} threadId={threadId} onDone={onDone} /> : <p className="cv-msg-p">{m.body}</p>}
+        {m.status === "aprobacion" && canApprove ? <ReviewForm m={m} threadId={threadId} onDone={onDone} /> : <p className="cv-msg-p">{body}</p>}
+        {aiNote && m.reasons && m.reasons.length > 0 && <Reasons reasons={m.reasons} title={t("Por qué", "Why")} />}
+        {sched && m.sendAfter && <Scheduled m={m} threadId={threadId} canUndo={canUndo} onDone={onDone} />}
         {m.status === "aprobacion" && !canApprove && <p className="cv-flag warn">{t("Pendiente de aprobación", "Waiting for approval")}</p>}
         {m.status === "fallido" && <p className="cv-flag no">{t("No se ha podido entregar", "Could not be delivered")}{m.error ? `: ${m.error}` : "."}</p>}
       </div>
@@ -253,6 +261,7 @@ function ReviewForm({ m, threadId, onDone }: { m: Msg; threadId: string; onDone:
   return (
     <form action={action} className="cv-review">
       <p className="cv-flag warn">{t("El Gestor IA espera tu visto bueno para enviarlo. Puedes corregirlo.", "The AI manager is waiting for your OK to send it. You can edit it.")}</p>
+      {m.reasons && m.reasons.length > 0 && <Reasons reasons={m.reasons} title={t("Por qué te lo pregunta", "Why it's asking you")} />}
       <input type="hidden" name="thread" value={threadId} />
       <input type="hidden" name="message" value={m.id} />
       <label htmlFor={id} className="sr-only">{t("Texto del mensaje", "Message text")}</label>
@@ -263,6 +272,77 @@ function ReviewForm({ m, threadId, onDone }: { m: Msg; threadId: string; onDone:
         <button className="btn ghost" type="submit" name="decision" value="descartar" disabled={busy} formNoValidate>{t("Descartar", "Discard")}</button>
       </div>
     </form>
+  );
+}
+
+/** Los motivos concretos de una decisión del Gestor IA (nunca un porcentaje). */
+function Reasons({ reasons, title }: { reasons: [string, string][]; title: string }) {
+  const en = useLang() === "en";
+  return (
+    <div className="cv-why-ai">
+      <p>{title}</p>
+      <ul>{reasons.map((r, i) => <li key={i}>{en ? r[1] : r[0]}</li>)}</ul>
+    </div>
+  );
+}
+
+/** Mensaje que el Gestor IA envía solo: cuenta atrás y «Deshacer» hasta que sale. */
+function Scheduled({ m, threadId, canUndo, onDone }: { m: Msg; threadId: string; canUndo: boolean; onDone: (s: string | null) => void }) {
+  const t = useT();
+  const [now, setNow] = useState(() => Date.now());
+  const end = new Date(m.sendAfter!).getTime();
+  const left = Math.max(0, Math.round((end - now) / 1000));
+  useEffect(() => {
+    if (left <= 0) return;
+    const i = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(i);
+  }, [left]);
+  const [state, action, busy] = useActionState<ActionState, FormData>(undoMessageAction, {});
+  useDone(state, (s) => onDone(s.message ?? null));
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  if (left <= 0) return <p className="cv-sched" role="status">{t("Enviado por el Gestor IA.", "Sent by the AI manager.")}</p>;
+  return (
+    <form action={action} className="cv-sched">
+      <input type="hidden" name="thread" value={threadId} />
+      <input type="hidden" name="message" value={m.id} />
+      <span aria-live="off">{t("El Gestor IA lo envía solo en", "The AI manager sends it on its own in")} <b className="cv-clock" suppressHydrationWarning>{clock}</b></span>
+      {canUndo && <button type="submit" className="btn ghost sm" disabled={busy}>{busy ? t("Deshaciendo…", "Undoing…") : t("Deshacer", "Undo")}</button>}
+      {state.error && <p className="error" role="alert">{state.error}</p>}
+    </form>
+  );
+}
+
+/** Quién lleva el caso: el Gestor IA (según tus reglas) o tú. Y pedirle una respuesta cuando alguien espera. */
+function Pilot({ threadId, paused, canWrite, canPrepare, onDone }: { threadId: string; paused: boolean; canWrite: boolean; canPrepare: boolean; onDone: (s: string | null) => void }) {
+  const t = useT();
+  const [cState, cAction, cBusy] = useActionState<ActionState, FormData>(caseControlAction, {});
+  const [pState, pAction, pBusy] = useActionState<ActionState, FormData>(prepareReplyAction, {});
+  useDone(cState, (s) => onDone(s.message ?? null));
+  useDone(pState, (s) => onDone(s.message ?? null));
+  return (
+    <div className={`cv-pilot${paused ? " off" : ""}`}>
+      <span className="cv-pilot-ic" aria-hidden="true">{paused ? "Tú" : "IA"}</span>
+      <p className="cv-pilot-t">
+        <b>{paused ? t("Lo llevas tú", "You're handling it") : t("Gestor IA activo", "AI manager on")}</b>
+        <span>{paused ? t("El Gestor IA no responde en este caso hasta que se lo devuelvas.", "The AI manager won't reply in this case until you hand it back.") : t("Responde según tus reglas. Lo que no puede decidir te lo deja aquí.", "Replies by your rules. What it can't decide, it leaves here for you.")}</span>
+      </p>
+      {canWrite && (
+        <div className="cv-pilot-act">
+          {canPrepare && (
+            <form action={pAction}>
+              <input type="hidden" name="thread" value={threadId} />
+              <button type="submit" className="btn acc sm" disabled={pBusy}>{pBusy ? t("Preparando…", "Preparing…") : t("Preparar respuesta", "Draft a reply")}</button>
+            </form>
+          )}
+          <form action={cAction}>
+            <input type="hidden" name="thread" value={threadId} />
+            <input type="hidden" name="take" value={paused ? "0" : "1"} />
+            <button type="submit" className="btn ghost sm" disabled={cBusy}>{paused ? t("Devolver al Gestor IA", "Hand back to AI") : t("Tomar el control", "Take over")}</button>
+          </form>
+        </div>
+      )}
+      {(cState.error || pState.error) && <p className="error" role="alert">{cState.error ?? pState.error}</p>}
+    </div>
   );
 }
 

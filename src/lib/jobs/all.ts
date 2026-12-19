@@ -6,6 +6,7 @@ import "@/lib/agency/agents";
 import "@/lib/agency/agents-ops";
 import "@/lib/agency/visits";
 import "@/lib/agency/rentals";
+import "@/lib/messaging/gestor";
 import { runDue } from "./queue";
 export { runDue, enqueue } from "./queue";
 

@@ -8,6 +8,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { assertWritable, type Membership } from "@/lib/agency/service";
 import { addActivity } from "@/lib/agency/crm";
 import { audit } from "@/lib/agency/audit-log";
+import { enqueue } from "@/lib/jobs/queue";
+import { recordOutcome } from "@/lib/agency/decision";
 import { notifyTeam } from "@/lib/agency/selection";
 import { publicUrl } from "@/lib/agency/visits";
 import { updateIncident } from "@/lib/agency/rentals";
@@ -70,8 +72,9 @@ export type Message = {
   author_kind: "persona" | "ia" | "sistema" | "participante"; author_user_id: string | null; author_participant_id: string | null;
   body: string; attachments: { path: string; name: string; mime: string; size: number }[]; channel: Channel | "panel";
   status: MessageStatus; error: string | null; ai_generated: boolean; sent_at: string | null; created_at: string;
+  send_after?: string | null; rule_action?: string | null; ai_reasons?: [string, string][] | null;
 };
-const M_COLS = "id, thread_id, lane_participant_id, direction, author_kind, author_user_id, author_participant_id, body, attachments, channel, status, error, ai_generated, sent_at, created_at";
+const M_COLS = "id, thread_id, lane_participant_id, direction, author_kind, author_user_id, author_participant_id, body, attachments, channel, status, error, ai_generated, sent_at, created_at, send_after, rule_action, ai_reasons";
 
 const linkFor = (token: string) => `${publicUrl()}/c/${token}`;
 const expiry = () => new Date(Date.now() + LINK_DAYS * 86_400_000).toISOString();
@@ -186,6 +189,20 @@ const touch = (threadId: string, needsReply?: boolean) =>
 const outboundStatus = (c: Channel): MessageStatus => (c === "enlace" ? "enviado" : "en_cola");
 
 /**
+ * Lo que el Gestor IA dejó programado y ya ha pasado su rato para deshacerlo, sale: por enlace queda enviado
+ * (la persona lo ve en su portal) y por WhatsApp o correo pasa a la cola de envío. Sin tareas programadas:
+ * se resuelve al leer el caso, la bandeja o el portal.
+ */
+async function settle(threadIds: string[]) {
+  if (!threadIds.length) return;
+  const now = new Date().toISOString();
+  await Promise.all([
+    db().from("agency_messages").update({ status: "enviado", sent_at: now }).in("thread_id", threadIds).eq("status", "programado").eq("channel", "enlace").lte("send_after", now),
+    db().from("agency_messages").update({ status: "en_cola" }).in("thread_id", threadIds).eq("status", "programado").neq("channel", "enlace").lte("send_after", now),
+  ]);
+}
+
+/**
  * Mensaje del equipo. Sin carril es una nota interna (solo la ve el equipo). Con carril va a esa persona
  * y solo a ella. `review` lo deja pendiente de aprobación (por ejemplo, un borrador de la IA).
  */
@@ -243,6 +260,34 @@ export async function discardMessage(m: Membership, messageId: string): Promise<
   return { ai: data?.author_kind === "ia" };
 }
 
+/**
+ * Deshacer lo que el Gestor IA ha enviado solo, mientras aún no ha salido. Vuelve a borrador por aprobar y cuenta
+ * como «corregida» en las reglas (la autonomía se gana y también se pierde).
+ */
+export async function undoMessage(m: Membership, messageId: string) {
+  assertWritable(m.agency);
+  const now = new Date().toISOString();
+  const { data } = await db().from("agency_messages").update({ status: "aprobacion", send_after: null })
+    .eq("id", messageId).eq("agency_id", m.agency.id).eq("status", "programado").gt("send_after", now).select("thread_id, rule_action").maybeSingle();
+  if (!data) throw new Error("Ya no se puede deshacer: el mensaje ha salido. Si hace falta, escribe una aclaración.");
+  await db().from("agency_threads").update({ needs_reply: true }).eq("id", data.thread_id);
+  await db().from("agency_ai_outcomes").delete().eq("agency_id", m.agency.id).eq("ref", messageId);
+  if (data.rule_action) await recordOutcome(m.agency.id, "gestor", data.rule_action, "corregida", { ref: messageId, actor: m.userId });
+  return { threadId: data.thread_id as string };
+}
+
+/**
+ * Tomar el control de un caso (el Gestor IA deja de actuar en él) o devolvérselo. Al tomarlo, lo que estaba
+ * programado vuelve a borrador para que no salga nada sin que lo veas.
+ */
+export async function setControl(m: Membership, threadId: string, take: boolean) {
+  assertWritable(m.agency);
+  const t = await threadOf(m.agency.id, threadId);
+  const at = new Date().toISOString();
+  await db().from("agency_threads").update(take ? { ai_paused: true, ai_paused_by: m.userId, ai_paused_at: at } : { ai_paused: false, ai_paused_by: null, ai_paused_at: null }).eq("id", t.id);
+  if (take) await db().from("agency_messages").update({ status: "aprobacion", send_after: null }).eq("thread_id", t.id).eq("status", "programado").gt("send_after", at);
+}
+
 /** Aviso automático en el carril de alguien (o para el equipo, sin carril). */
 async function systemMessage(agencyId: string, threadId: string, lane: Participant | null, body: string) {
   const at = new Date().toISOString();
@@ -274,6 +319,8 @@ export async function inboundMessage(p: { id: string; agency_id: string; thread_
   await db().from("agency_thread_participants").update(patch).eq("id", p.id);
   await db().from("agency_threads").update({ last_message_at: at, needs_reply: true, status: "abierta" }).eq("id", p.thread_id);
   const { data: t } = await db().from("agency_threads").select("asset_id, subject").eq("id", p.thread_id).maybeSingle();
+  // El Gestor IA prepara la respuesta en segundo plano (patrones y plantillas primero; Claude solo si hace falta).
+  await enqueue("gestor.turn", { threadId: p.thread_id }, { agencyId: p.agency_id, dedupeKey: `gestor:${p.thread_id}:${at}`, maxAttempts: 2 }).catch((e) => console.error("gestor", e));
   await notifyTeam(p.agency_id, t?.asset_id ?? null, `msg-${p.thread_id}-${at.slice(0, 15)}`, `Mensaje de ${p.display_name}`, `${t?.subject ?? "Conversación"}: ${body.slice(0, 200)}`, `/panel/bandeja/${p.thread_id}`);
   return { duplicate: false };
 }
@@ -294,6 +341,7 @@ export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" 
   const threads = ts ?? [];
   if (!threads.length) return [];
   const ids = threads.map((t) => t.id);
+  await settle(ids);
   const [{ data: msgs }, { data: pend }, { data: parts }, { data: wos }] = await Promise.all([
     db().from("agency_messages").select("thread_id, body, direction, author_participant_id, status, created_at").in("thread_id", ids).neq("direction", "sistema").order("created_at", { ascending: false }).limit(1000),
     db().from("agency_messages").select("thread_id, status").in("thread_id", ids).in("status", ["aprobacion", "fallido"]).limit(1000),
@@ -350,8 +398,9 @@ const O_COLS = "id, incident_id, asset_id, supplier_id, thread_id, status, descr
 /** Todo lo de una conversación para el equipo: participantes (sin hash), mensajes por carril y órdenes. */
 export async function threadView(m: Membership, threadId: string) {
   if (!UUID.test(threadId)) return null;
-  const { data: t } = await db().from("agency_threads").select("id, ref, subject, status, needs_reply, asset_id, incident_id, created_at, agency_assets(title, address)").eq("id", threadId).eq("agency_id", m.agency.id).maybeSingle();
+  const { data: t } = await db().from("agency_threads").select("id, ref, subject, status, needs_reply, asset_id, incident_id, created_at, ai_paused, ai_paused_at, agency_assets(title, address)").eq("id", threadId).eq("agency_id", m.agency.id).maybeSingle();
   if (!t) return null;
+  await settle([threadId]);
   const [{ data: ps }, { data: ms }, { data: os }, { data: inc }, { data: ag }] = await Promise.all([
     db().from("agency_thread_participants").select(P_COLS).eq("thread_id", threadId).order("created_at"),
     db().from("agency_messages").select(M_COLS).eq("thread_id", threadId).order("created_at").limit(1000),
@@ -362,7 +411,7 @@ export async function threadView(m: Membership, threadId: string) {
   const viewer: Viewer = { kind: "equipo" };
   const asset = one(t.agency_assets as never) as { title: string | null; address: string | null } | null;
   return {
-    thread: { id: t.id as string, ref: t.ref as string, subject: t.subject as string, status: t.status as string, needsReply: t.needs_reply as boolean, assetId: t.asset_id as string | null, where: asset?.title || asset?.address || null },
+    thread: { id: t.id as string, ref: t.ref as string, subject: t.subject as string, status: t.status as string, needsReply: t.needs_reply as boolean, assetId: t.asset_id as string | null, where: asset?.title || asset?.address || null, aiPaused: !!t.ai_paused, aiPausedAt: (t.ai_paused_at as string | null) ?? null },
     participants: (ps ?? []) as Participant[],
     messages: ((ms ?? []) as Message[]).filter((x) => visibleTo(x, viewer)),
     orders: (os ?? []).map((o) => ({ ...(o as unknown as OrderRow), supplier: one(o.agency_suppliers as never) as { name: string; phone: string | null; email: string | null } | null })),
@@ -373,6 +422,7 @@ export async function threadView(m: Membership, threadId: string) {
 
 /** Lo que ve un participante en su portal: solo su carril y lo que le toca de la orden. */
 export async function participantView(p: { id: string; thread_id: string; agency_id: string; role: Role; supplier_id: string | null }) {
+  await settle([p.thread_id]);
   const [{ data: t }, { data: ms }, { data: os }] = await Promise.all([
     db().from("agency_threads").select("ref, subject, status, agency_assets(title, address), agencies(name, brand_color, logo_url, contact_phone, contact_email)").eq("id", p.thread_id).maybeSingle(),
     db().from("agency_messages").select(M_COLS).eq("thread_id", p.thread_id).eq("lane_participant_id", p.id).order("created_at").limit(500),

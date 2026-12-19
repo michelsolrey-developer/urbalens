@@ -5,8 +5,9 @@ import { requireMember } from "@/lib/agency/audit";
 import type { ActionKey } from "@/lib/agency/audit-core";
 import {
   addParticipant, advanceOrder, approveMessage, askOwnerForQuote, createWorkOrder, discardMessage,
-  postMessage, renewLink, revokeParticipant, setThreadStatus,
+  postMessage, renewLink, revokeParticipant, setControl, setThreadStatus, undoMessage,
 } from "@/lib/messaging/service";
+import { runGestor } from "@/lib/messaging/gestor";
 import type { Role } from "@/lib/messaging/messaging-core";
 import type { WOAction } from "@/lib/messaging/workorder-core";
 import type { ActionState } from "./actions";
@@ -150,5 +151,44 @@ export async function caseOrderAction(_: ActionState, fd: FormData): Promise<Act
     await advanceOrder({ kind: "equipo", m }, order, action as WOAction, { note });
     refresh(thread);
     return { ok: true, message: ORDER_DONE[action as WOAction] };
+  });
+}
+
+/** Deshacer lo que el Gestor IA ha enviado solo, mientras no ha salido: vuelve a borrador por aprobar. */
+export async function undoMessageAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const thread = id(fd, "thread", "Caso");
+    const msg = id(fd, "message", "Mensaje");
+    const m = await requireMember("mensaje.deshacer", at(thread), { entity: "mensaje", id: msg });
+    await undoMessage(m, msg);
+    refresh(thread);
+    return { ok: true, message: "Deshecho. Ha vuelto a borrador: corrígelo o descártalo." };
+  });
+}
+
+/** Tomar el control del caso (el Gestor IA deja de actuar) o devolvérselo. */
+export async function caseControlAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const thread = id(fd, "thread", "Caso");
+    const take = str(fd, "take") === "1";
+    const m = await requireMember("conversacion.control", at(thread), { entity: "conversacion", id: thread });
+    await setControl(m, thread, take);
+    refresh(thread);
+    return { ok: true, message: take ? "Lo llevas tú: el Gestor IA no actuará en este caso." : "El Gestor IA vuelve a llevar el caso." };
+  });
+}
+
+/** Pedir al Gestor IA que prepare la respuesta al último mensaje. Siempre queda para revisar. */
+export async function prepareReplyAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const thread = id(fd, "thread", "Caso");
+    const m = await requireMember("conversacion.gestor", at(thread), { entity: "conversacion", id: thread });
+    const r = await runGestor(m.agency.id, thread, { manual: true, actor: m.userId });
+    refresh(thread);
+    return r.result === "propuesta" ? { ok: true, message: "Respuesta preparada: revísala y apruébala." }
+      : r.result === "persona" ? { ok: true, message: "El Gestor IA no responde a esto: te deja una nota con el motivo." }
+      : r.result === "nada" ? { ok: true, message: "No hace falta responder: era un mensaje de cortesía." }
+      : r.result === "ya_respondido" ? { error: "Ese mensaje ya tiene respuesta." }
+      : { error: "No hay ningún mensaje al que responder en este caso." };
   });
 }

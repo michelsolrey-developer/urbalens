@@ -8,11 +8,12 @@ import { clip, dueIso, matchedTerms, matches, parseInput, toolJson, type AgentAc
 import { STAGE_LABEL, type LeadStage } from "./analytics-core";
 import { parseRejection, REJECT_PREFIX } from "./doc-verify";
 import { allowed } from "./audit";
-import { addParticipant, advanceOrder, approveMessage, askOwnerForQuote, caseBoard, createWorkOrder, discardMessage, inbox, listSuppliers, ordersForSupplier, postMessage, renewLink, revokeParticipant, setThreadStatus, threadView, saveSupplier, setSupplierActive } from "@/lib/messaging/service";
+import { addParticipant, advanceOrder, approveMessage, askOwnerForQuote, caseBoard, createWorkOrder, discardMessage, inbox, listSuppliers, ordersForSupplier, postMessage, renewLink, revokeParticipant, setControl, setThreadStatus, undoMessage, threadView, saveSupplier, setSupplierActive } from "@/lib/messaging/service";
 import { suggestSuppliers, TRADES, type Trade } from "@/lib/messaging/messaging-core";
 import { actionsFor, nextStep, WO_LABEL, type WOAction } from "@/lib/messaging/workorder-core";
 import type { ActionKey } from "./audit-core";
 import { rulesView, saveRule } from "./decision";
+import { runGestor } from "@/lib/messaging/gestor";
 import { MODE_LABEL, RISK_LABEL, type Scope } from "./decision-core";
 
 /*
@@ -216,6 +217,7 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
         const o = v.orders[0] ?? null;
         return { content: toolJson({
           id: v.thread.id, referencia: v.thread.ref, asunto: v.thread.subject, estado: v.thread.status, pendiente_de_respuesta: v.thread.needsReply, inmueble: v.thread.where,
+          lo_lleva: v.thread.aiPaused ? "una persona (control tomado)" : "el Gestor IA",
           incidencia: v.incident ? { id: v.incident.id, titulo: v.incident.title, descripcion: clip(v.incident.description, 400), urgencia: v.incident.urgency } : null,
           umbral_propietario_eur: v.threshold,
           personas: v.participants.map((x) => ({ id: x.id, nombre: x.display_name, papel: x.role, canal: x.channel, con_acceso: !x.revoked_at })),
@@ -358,6 +360,26 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         if (i.accion === "quitar") { await revokeParticipant(m, i.persona_id); return { status: "hecha", result: { text: "acceso quitado", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } }; }
         const link = await renewLink(m, i.persona_id);
         return { status: "hecha", result: { text: `enlace nuevo (el anterior ya no funciona): ${link}`, links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "preparar_respuesta_caso": {
+        const i = p.data as { caso_id: string };
+        if (!(await allowed(m, "conversacion.gestor", "agente"))) throw new Error("No tienes permiso para pedir respuestas al Gestor IA.");
+        if (!(await threadView(m, i.caso_id))) throw new Error("No hay ningún caso con ese id en la agencia.");
+        const r = await runGestor(m.agency.id, i.caso_id, { manual: true, actor: m.userId });
+        const text = { propuesta: "respuesta preparada, por aprobar en el caso", persona: "el Gestor IA no responde a esto; ha dejado una nota con el motivo", nada: "no hacía falta responder", ya_respondido: "ese mensaje ya tenía respuesta", sin_mensaje: "no hay mensaje al que responder", parado: "el caso está cerrado", programado: "respuesta programada" }[r.result];
+        return { status: "hecha", result: { text, links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "deshacer_mensaje": {
+        const i = p.data as { caso_id: string; mensaje_id: string };
+        if (!(await allowed(m, "mensaje.deshacer", "agente"))) throw new Error("No tienes permiso para deshacer mensajes.");
+        await undoMessage(m, i.mensaje_id);
+        return { status: "hecha", result: { text: "deshecho: ha vuelto a borrador", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "control_caso": {
+        const i = p.data as { caso_id: string; accion: "tomar" | "devolver" };
+        if (!(await allowed(m, "conversacion.control", "agente"))) throw new Error("No tienes permiso para tomar el control de los casos.");
+        await setControl(m, i.caso_id, i.accion === "tomar");
+        return { status: "hecha", result: { text: i.accion === "tomar" ? "control tomado: el Gestor IA no actuará en el caso" : "caso devuelto al Gestor IA", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
       }
       case "cambiar_regla": {
         const i = p.data as { ia: Scope; accion: string; riesgo?: string | null; modo?: string | null; max_eur?: number | null; desde?: string | null; hasta?: string | null; volver_a_defecto?: boolean };

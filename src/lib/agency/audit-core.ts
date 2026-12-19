@@ -101,6 +101,9 @@ export const ACTIONS = {
   "conversacion.quitar": { perm: "escribir", label: "Quitar el acceso de alguien a una conversación" },
   "conversacion.estado": { perm: "escribir", label: "Cerrar o reabrir una conversación" },
   "mensaje.aprobar": { perm: "aprobar", label: "Aprobar un mensaje antes de enviarlo" },
+  "mensaje.deshacer": { perm: "escribir", label: "Deshacer un mensaje del Gestor IA antes de que salga" },
+  "conversacion.control": { perm: "escribir", label: "Tomar el control de un caso o devolvérselo al Gestor IA" },
+  "conversacion.gestor": { perm: "escribir", label: "Pedir al Gestor IA que prepare una respuesta" },
   "orden.crear": { perm: "escribir", label: "Encargar un trabajo a un proveedor" },
   "orden.avanzar": { perm: "escribir", label: "Mover una orden de trabajo" },
   "orden.aprobar": { perm: "aprobar", label: "Aprobar el presupuesto de un proveedor" },
@@ -134,6 +137,7 @@ export const SYSTEM_LABEL: Record<string, string> = {
   "ia.accion": "La IA ha hecho una acción confirmada",
   "ia.envio": "Correo del agente de IA enviado",
   "ia.envio_programado": "Envío programado por la IA",
+  "ia.gestor": "El Gestor IA ha actuado en un caso",
   "sistema.envio": "Correo enviado desde Urbalens",
   "propietario.decision": "El propietario ha respondido a la terna",
   "propuesta.respuesta": "El propietario ha respondido a la propuesta",
@@ -148,7 +152,7 @@ export const AI_ACTION: Record<string, string> = {
   mover_oportunidad: "Mover una oportunidad", proponer_nota: "Añadir una nota", archivar_archivos: "Archivar documentos",
   proponer_proveedor: "Guardar un proveedor", activar_proveedor: "Pausar o reactivar un proveedor",
   escribir_en_caso: "Escribir en un caso", revisar_mensaje: "Revisar un mensaje del Gestor IA", anadir_persona_caso: "Añadir a alguien a un caso",
-  acceso_persona_caso: "Cambiar el acceso de alguien a un caso", estado_caso: "Cerrar o reabrir un caso", encargar_trabajo: "Encargar un trabajo a un proveedor", mover_orden: "Avanzar una orden de trabajo", cambiar_regla: "Cambiar una regla de la IA",
+  acceso_persona_caso: "Cambiar el acceso de alguien a un caso", estado_caso: "Cerrar o reabrir un caso", encargar_trabajo: "Encargar un trabajo a un proveedor", mover_orden: "Avanzar una orden de trabajo", cambiar_regla: "Cambiar una regla de la IA", preparar_respuesta_caso: "Preparar una respuesta del Gestor IA", deshacer_mensaje: "Deshacer un mensaje del Gestor IA", control_caso: "Tomar o devolver el control de un caso",
 };
 export const AGENT_NAME: Record<string, string> = { interesados: "Agente de interesados", documentacion: "Agente de documentación", anuncios: "Agente de anuncios", seguimiento: "Agente de seguimiento" };
 

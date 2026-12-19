@@ -59,7 +59,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         thread={{ ...v.thread, createdLabel: null }}
         state={state}
         participants={v.participants.map((p) => ({ id: p.id, name: p.display_name, role: p.role, channel: p.channel, revoked: !!p.revoked_at, lastSeen: p.last_seen_at, hasPhone: !!p.phone, hasEmail: !!p.email }))}
-        messages={v.messages.map((x) => ({ id: x.id, lane: x.lane_participant_id, direction: x.direction, author: x.author_kind, authorParticipant: x.author_participant_id, body: x.body, status: x.status, error: x.error, ai: x.ai_generated, at: x.created_at, channel: x.channel }))}
+        messages={v.messages.map((x) => ({ id: x.id, lane: x.lane_participant_id, direction: x.direction, author: x.author_kind, authorParticipant: x.author_participant_id, body: x.body, status: x.status, error: x.error, ai: x.ai_generated, at: x.created_at, channel: x.channel, sendAfter: x.send_after ?? null, reasons: x.ai_reasons ?? null }))}
         order={order ? {
           id: order.id, status: order.status, supplier: order.supplier?.name ?? null, description: order.description, quote: order.quote_amount, needsQuote: order.needs_quote,
           scheduled: order.scheduled_start, next: nextStep(order).text, ownerNeeded: order.status === "presupuestada" && needsOwner(order.quote_amount, v.threshold) && !(v.incident?.owner_decision?.approved),

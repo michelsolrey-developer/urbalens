@@ -97,6 +97,8 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
       { path: "nombre", label: t("Nombre", "Name"), kind: "text" }, { path: "telefono", label: t("Móvil", "Mobile"), kind: "text" }, { path: "email", label: "Email", kind: "text" },
     ];
     case "acceso_persona_caso": return [{ path: "accion", label: a.input.persona_nombre ? String(a.input.persona_nombre) : t("Persona", "Person"), kind: "select", options: [["nuevo_enlace", t("Crear un enlace nuevo", "Create a new link")], ["quitar", t("Quitar el acceso", "Remove access")]] }];
+    case "preparar_respuesta_caso": case "deshacer_mensaje": return [];
+    case "control_caso": return [{ path: "accion", label: t("Caso", "Case"), kind: "select", options: [["tomar", t("Tomar el control", "Take control")], ["devolver", t("Devolver al Gestor IA", "Hand back to the AI manager")]] }];
     case "cambiar_regla": return [
       { path: "modo", label: t(`Modo · ${String(a.input.accion_nombre ?? a.input.accion ?? "")}`, `Mode · ${String(a.input.accion_nombre ?? a.input.accion ?? "")}`), kind: "select", options: [["sola", t("Sola", "On its own")], ["propuesta", t("Propuesta", "Proposal")], ["persona", t("Siempre una persona", "Always a person")]] },
       { path: "riesgo", label: t("Riesgo", "Risk"), kind: "select", options: [["bajo", t("Bajo", "Low")], ["medio", t("Medio", "Medium")], ["alto", t("Alto", "High")]] },

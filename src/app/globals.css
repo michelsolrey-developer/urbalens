@@ -1991,6 +1991,23 @@ html:has(.md[open]) { overflow: hidden; }
 .cv-review .cv-flag { margin: 0; }
 .cv-review textarea { color: var(--ink); font-size: 14px; line-height: 1.5; resize: vertical; }
 .cv-review-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.cv-pilot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 12px; margin-bottom: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.cv-pilot-ic { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--info-soft); color: var(--info); }
+.cv-pilot.off .cv-pilot-ic { background: var(--ink); color: var(--surface); }
+.cv-pilot-t { margin: 0; flex: 1 1 260px; min-width: 0; display: grid; gap: 1px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.cv-pilot-t b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.cv-pilot-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.cv-pilot .error { flex-basis: 100%; margin: 0; }
+.cv-why-ai { margin-top: 8px; font-size: 13px; color: var(--ink); }
+.cv-why-ai p { margin: 0 0 2px; font-weight: 600; font-size: 12px; color: var(--muted); }
+.cv-why-ai ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; line-height: 1.45; }
+.cv-review .cv-why-ai { margin-top: 0; }
+.cv-msg.note.ai .cv-av { background: var(--info-soft); color: var(--info); }
+.cv-msg.note.ai .cv-msg-b { background: var(--soft); }
+.cv-msg.sched .cv-msg-b { border: 1px dashed var(--line-strong, var(--line)); border-radius: var(--r-md); padding: 10px 12px; }
+.cv-sched { margin: 10px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 13px; color: var(--muted); }
+.cv-clock { color: var(--ink); font-variant-numeric: tabular-nums; }
+.cv-sched .error { flex-basis: 100%; margin: 0; }
 .cv-comp { margin-top: 22px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); padding: 10px 12px; display: grid; gap: 8px; }
 .cv-comp:focus-within { border-color: var(--ink); }
 .cv-comp.note { background: var(--warn-soft); border-color: transparent; }
