@@ -53,6 +53,26 @@ Las acciones del panel empiezan con `requireMember("clave")` (o `member("clave")
 **Regla:** nada de `requireMembership(` en un archivo `*actions.ts`; lo que sale fuera (publicar, enviar, compartir)
 pide «aprobar», no «escribir».
 
+## Revisión de composición
+
+Los errores los encuentran axe y la consola; la composición, no. Antes de enseñar una pantalla:
+
+1. **Referencia primero.** Para pantallas conocidas (acceso, ajustes, listados, vacíos), mira cómo lo resuelven dos o
+   tres productos buenos y decide el enfoque antes de escribir código.
+2. **`npm run composicion`** con las reglas de la pantalla en `scripts/composicion.reglas.ts` (centrado, proximidad,
+   cabe sin scroll, jerarquía) y `-- --todo` para pasar las comprobaciones generales a toda la app. Sin avisos.
+3. **Repasa cada captura con esta lista** (lo que la máquina no mide):
+   - *Alineación:* ¿hay un eje claro? Nada queda pegado a un lado con medio lienzo vacío.
+   - *Proximidad:* lo que va junto está junto (logo y tarjeta, etiqueta y campo); lo distinto, separado.
+   - *Jerarquía:* una sola acción principal. Lo secundario (enlaces de ayuda, legal) es más pequeño o más claro,
+     sin bajar de 4,5:1 de contraste.
+   - *Tamaño:* la caja mide lo que necesita su contenido; ni campos ni márgenes de más.
+   - *Equilibrio:* en escritorio, el bloque principal queda centrado en vertical o con intención clara.
+   - *Aire:* el espacio entre bloques sigue una escala (8, 12, 16, 24, 32…), no números sueltos.
+   - *Ruido:* quita lo que no ayuda a hacer la tarea de esa pantalla.
+4. **Cada corrección de diseño que llegue de Michel se convierte en regla** en `composicion.reglas.ts` o en esta
+   lista, para que no vuelva a pasar.
+
 ## Revisar rápido
 
 - `npm run capturas`: 21 capturas en escritorio y móvil, comparadas píxel a píxel con `tests/capturas/referencia`,
@@ -75,4 +95,5 @@ pide «aprobar», no «escribir».
 - **Ningún campo de formulario se llama `reset` ni `submit` (2026-12-19).** `form.reset` queda tapado por el campo y React falla al limpiar el formulario tras la acción («fiber.reset is not a function»). Usa otro nombre (`defecto`).
 - **Enlaces mágicos abiertos en otro navegador (2026-12-19).** Con PKCE, el enlace del email solo funciona en el navegador que lo pidió: abierto desde Gmail en Chrome tras pedirlo en Safari, el canje falla y la persona vuelve al login sin saber por qué. El callback acepta `token_hash` (sirve en cualquier navegador) y, si falla, dice el motivo con `?error=navegador`. El acceso principal es email y contraseña; el enlace queda como alternativa.
 - **Las pantallas de acceso van solas (2026-12-19).** `/login` y `/clave` no llevan menú ni pie (`SiteChrome` las deja fuera): solo logo, idioma y una tarjeta centrada sobre el degradado de marca (`AuthShell`). Tarjeta sólida, sin cristal.
+- **Medir con Playwright: `boundingBox()` da `width`/`height` (2026-12-19).** Si lo lees como `w`/`h`, todas las medidas salen `NaN` y ninguna regla falla. Prueba siempre una regla imposible para ver que avisa.
 - **Validar antes de crear el cliente de Supabase (2026-12-19).** `createClient()` lanza si falta configuración: primero se validan los campos y la creación va dentro de `try`, con un error en español en pantalla.

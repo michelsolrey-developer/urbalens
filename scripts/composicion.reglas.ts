@@ -1,0 +1,35 @@
+import type { Reglas } from "../src/lib/composicion";
+
+/**
+ * Reglas de composición por pantalla. Cada corrección de diseño que se repite se añade aquí como regla,
+ * para que `npm run composicion` la compruebe sola la próxima vez.
+ * `tactil` (selector) limita la comprobación de 44 px a esa zona de la pantalla.
+ */
+export type Pagina = { nombre: string; ruta: string; reglas: Reglas; tactil?: string };
+
+export const PAGINAS: Pagina[] = [
+  {
+    nombre: "Acceso",
+    ruta: "/login?tipo=agencia",
+    tactil: ".auth-card",
+    reglas: {
+      centradoH: [".auth-mark", ".auth-card"],
+      centradoV: ".auth-main",
+      cerca: [[".auth-mark", ".auth-card", 24]],
+      cabe: [".auth-card"],
+      jerarquia: [[".auth-primary", ".pw-label .auth-link"], [".auth-title", ".auth-sub"]],
+    },
+  },
+  {
+    nombre: "Contraseña nueva",
+    ruta: "/clave?next=/panel",
+    tactil: ".auth-card",
+    reglas: {
+      centradoH: [".auth-mark", ".auth-card"],
+      centradoV: ".auth-main",
+      cerca: [[".auth-mark", ".auth-card", 24]],
+      cabe: [".auth-card"],
+      jerarquia: [[".auth-title", ".auth-sub"]],
+    },
+  },
+];

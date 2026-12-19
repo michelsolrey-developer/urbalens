@@ -12,6 +12,7 @@
     "ingest": "tsx scripts/ingest.ts",
     "lint": "eslint",
     "capturas": "node scripts/capturas.mjs",
+    "composicion": "tsx scripts/composicion.ts",
     "dev:prueba": "UL_FIXTURES=1 next dev -p 3005"
   },
   "engines": {
