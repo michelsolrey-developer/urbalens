@@ -3,6 +3,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useLang, useT } from "@/i18n/client";
 import { authErrorText, MIN_PASSWORD, passwordProblem } from "@/lib/auth-core";
+import { AuthShell } from "@/components/AuthShell";
 import { PasswordField } from "@/components/PasswordField";
 
 export function NewPasswordForm({ email, next }: { email: string; next: string }) {
@@ -25,21 +26,18 @@ export function NewPasswordForm({ email, next }: { email: string; next: string }
   }
 
   return (
-    <div className="login-grid plain">
-      <section className="hero login-head">
-        <div className="eyebrow">{t("Tu cuenta", "Your account")}</div>
-        <h1>{t("Elige una contraseña nueva.", "Choose a new password.")}</h1>
-        <p>{t(`Para ${email}. A partir de ahora podrás entrar con ella.`, `For ${email}. From now on you can log in with it.`)}</p>
-      </section>
-      <div className="login-side">
-      <form onSubmit={save} className="card login-card" noValidate>
+    <AuthShell>
+      <div className="auth-head">
+        <h1 className="auth-title">{t("Elige una contraseña nueva", "Choose a new password")}</h1>
+        <p className="auth-sub">{t(`Para ${email}. A partir de ahora entrarás con ella.`, `For ${email}. From now on you'll log in with it.`)}</p>
+      </div>
+      <form onSubmit={save} className="auth-form" noValidate aria-label={t("Contraseña nueva", "New password")}>
         <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
         <PasswordField id="pw" label={t("Contraseña nueva", "New password")} value={pw} onChange={setPw} autoComplete="new-password" hint={t(`Al menos ${MIN_PASSWORD} caracteres.`, `At least ${MIN_PASSWORD} characters.`)} />
         <PasswordField id="pw2" label={t("Repítela", "Repeat it")} value={pw2} onChange={setPw2} autoComplete="new-password" />
-        {err && <p className="error" role="alert">{err}</p>}
-        <button className="btn acc login-main" type="submit" disabled={busy}>{busy ? t("Guardando…", "Saving…") : t("Guardar y entrar", "Save and continue")}</button>
+        {err && <p className="error login-error" role="alert">{err}</p>}
+        <button className="btn auth-primary login-main" type="submit" disabled={busy}>{busy ? t("Guardando…", "Saving…") : t("Guardar y entrar", "Save and continue")}</button>
       </form>
-      </div>
-    </div>
+    </AuthShell>
   );
 }

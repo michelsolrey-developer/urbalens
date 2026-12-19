@@ -15,8 +15,6 @@ export default async function NewPasswordPage({ searchParams }: { searchParams: 
   const { data: { user } } = await (await createClient()).auth.getUser();
   if (!user) return lredirect("/login?error=enlace");
   return (
-    <div className="wrap login-page">
-      <NewPasswordForm email={user.email ?? ""} next={safeNext(next, "/")} />
-    </div>
+    <NewPasswordForm email={user.email ?? ""} next={safeNext(next, "/")} />
   );
 }
