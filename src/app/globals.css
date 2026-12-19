@@ -422,12 +422,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
     linear-gradient(150deg, #C9CFCC 0%, #DDE1DE 40%, #ECEEEB 70%, #D3D8D5 100%); }
 .auth-screen::before { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .12; mix-blend-mode: overlay; pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-.auth-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 20px 28px; }
-.auth-top .mark { justify-self: center; font-size: 30px; }
-.auth-top .auth-lang { justify-self: end; }
-.auth-top .mark { color: var(--ink); }
+.auth-top { display: flex; justify-content: flex-end; padding: 20px 28px; }
+.auth-mark { font-size: 32px; color: var(--ink); margin-bottom: -4px; }
 .auth-lang { background: rgb(255 255 255 / .9); border-color: transparent; margin: 0; }
-.auth-main { display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px 16px 56px; }
+.auth-main { display: grid; align-content: center; justify-items: center; gap: 14px; padding: 0 16px 76px; }
 .auth-card { width: min(372px, 100%); background: var(--surface); border-radius: 18px; padding: 30px 28px 22px; box-shadow: 0 30px 60px -30px rgb(16 40 36 / .45), 0 8px 24px -12px rgb(16 40 36 / .18); display: grid; gap: 18px; }
 .auth-head { text-align: center; display: grid; gap: 6px; }
 .auth-title { margin: 0; font-family: var(--f-display); font-weight: 400; font-size: 28px; line-height: 1.05; letter-spacing: -0.01em; }
@@ -450,7 +448,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
 .auth-foot a { color: inherit; }
 @media (max-width: 480px) {
   .auth-top { padding: 16px; }
-  .auth-main { place-content: start center; padding: 8px 16px 40px; }
+  .auth-main { align-content: start; padding: 28px 16px 40px; }
   .auth-card { padding: 24px 18px 18px; border-radius: 16px; gap: 16px; }
   .auth-title { font-size: 26px; }
 }
