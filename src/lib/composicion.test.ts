@@ -31,6 +31,7 @@ describe("composición", () => {
     expect(desborde({ w: 390, h: 844, scrollW: 420 })?.detalle).toContain("420");
     expect(desborde({ w: 390, h: 844, scrollW: 390 })).toBeNull();
     expect(tactil([{ nombre: "Mostrar", w: 80, h: 40 }, { nombre: "Entrar", w: 300, h: 44 }])).toHaveLength(1);
+    expect(tactil([{ nombre: "Redondeo", w: 88, h: 43.6 }])).toHaveLength(0);
   });
   it("luminancia", () => {
     expect(luminancia("rgb(255, 255, 255)")).toBeCloseTo(1);

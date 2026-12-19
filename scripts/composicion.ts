@@ -67,7 +67,17 @@ async function revisar(p: Page, pagina: (typeof PAGINAS)[number], vista: keyof t
   if (vista === "movil") {
     const zona = pagina.tactil ?? "main";
     const objetivos = await p.$$eval(`${zona} a, ${zona} button, ${zona} input:not([type=hidden]):not([hidden]), ${zona} select`, (els) =>
-      els.map((e) => { const b = e.getBoundingClientRect(); const inline = e.tagName === "A" && getComputedStyle(e).display === "inline"; return { nombre: (e.textContent || (e as HTMLInputElement).name || e.id || e.tagName).trim().slice(0, 40), w: b.width, h: b.height, visible: b.width > 0 && b.height > 0, inline }; })
+      els.map((e) => {
+        // Zona que de verdad se pulsa: la etiqueta de una casilla, y el área invisible (::after absoluto) que la amplía.
+        const caja = (/^(checkbox|radio)$/.test((e as HTMLInputElement).type) && e.closest("label")) || e;
+        const b = caja.getBoundingClientRect();
+        const a = getComputedStyle(caja, "::after");
+        // Sin funciones con nombre aquí: tsx les añade __name y en el navegador no existe.
+        const [l, r, t, bo] = [a.left, a.right, a.top, a.bottom].map((v) => (v.endsWith("px") ? Math.max(0, -parseFloat(v)) : 0));
+        const extra = a.content !== "none" && a.position === "absolute" ? { x: l + r, y: t + bo } : { x: 0, y: 0 };
+        const inline = e.tagName === "A" && getComputedStyle(e).display === "inline";
+        return { nombre: (e.textContent || (e as HTMLInputElement).name || e.id || e.tagName).trim().slice(0, 40), w: b.width + extra.x, h: b.height + extra.y, visible: b.width > 0 && b.height > 0, inline };
+      })
         .filter((o) => o.visible && !o.inline)); // los enlaces dentro de una frase quedan fuera (WCAG 2.5.8)
     avisos.push(...tactil(objetivos));
   }
