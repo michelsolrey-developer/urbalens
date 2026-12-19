@@ -93,9 +93,9 @@ export async function exportContact(m: Membership, id: string) {
   const contact = await getContact(m, id);
   if (!contact) return null;
   const [{ data: assets }, { data: leads }, { data: activities }] = await Promise.all([
-    db.from("agency_asset_contacts").select("role, created_at, agency_assets(address, ref_catastral, operation)").eq("contact_id", id),
-    db.from("agency_leads").select("kind, status, budget, zone, needs, source, created_at, updated_at").eq("contact_id", id),
-    db.from("agency_activities").select("kind, body, due_at, done_at, actor, section, created_at").eq("contact_id", id).order("created_at"),
+    db.from("agency_asset_contacts").select("role, created_at, agency_assets(address, ref_catastral, operation)").eq("agency_id", m.agency.id).eq("contact_id", id),
+    db.from("agency_leads").select("kind, status, budget, zone, needs, source, created_at, updated_at").eq("agency_id", m.agency.id).eq("contact_id", id),
+    db.from("agency_activities").select("kind, body, due_at, done_at, actor, section, created_at").eq("agency_id", m.agency.id).eq("contact_id", id).order("created_at"),
   ]);
   return { exportado_el: new Date().toISOString(), responsable: m.agency.name, contacto: contact, inmuebles: assets ?? [], oportunidades: leads ?? [], actividad: activities ?? [] };
 }
@@ -107,7 +107,7 @@ export async function linkContact(m: Membership, assetId: string, contactId: str
   if (!contact) throw new Error("Contacto no encontrado.");
   const { error } = await db.from("agency_asset_contacts").upsert({ asset_id: assetId, contact_id: contactId, agency_id: m.agency.id, role }, { onConflict: "asset_id,contact_id,role" });
   if (error) throw new Error(error.message);
-  if (!contact.roles.includes(role)) await db.from("agency_contacts").update({ roles: [...contact.roles, role], updated_at: new Date().toISOString() }).eq("id", contactId);
+  if (!contact.roles.includes(role)) await db.from("agency_contacts").update({ roles: [...contact.roles, role], updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", contactId);
   await addActivity(m, { contact_id: contactId, asset_id: assetId, kind: "sistema", body: `Vinculado al inmueble como ${ROLE_LABEL[role].toLowerCase()}.` });
 }
 
@@ -196,7 +196,7 @@ export async function upsertContacts(agency: Membership["agency"], userId: strin
     if (row.external_ref) id = (await db.from("agency_contacts").select("id").eq("agency_id", agency.id).eq("external_ref", row.external_ref).maybeSingle()).data?.id ?? null;
     if (!id) id = (await findDuplicates(agency.id, row))[0]?.id ?? null;
     if (id) {
-      await db.from("agency_contacts").update({ ...row, updated_at: new Date().toISOString() }).eq("id", id);
+      await db.from("agency_contacts").update({ ...row, updated_at: new Date().toISOString() }).eq("agency_id", agency.id).eq("id", id);
       updated++;
     } else {
       const { error } = await db.from("agency_contacts").insert({ ...row, agency_id: agency.id, created_by: userId });

@@ -45,8 +45,8 @@ export async function addOwner(m: Membership, i: NewOwner) {
 export async function proposalContext(m: Membership, a: AssetLite) {
   const [{ data: rep }, { data: docs }, { data: owner }, { data: last }] = await Promise.all([
     a.report_id ? db().from("reports").select("sections, properties(ref_catastral, year_built, built_m2)").eq("id", a.report_id).maybeSingle() : Promise.resolve({ data: null }),
-    db().from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted").eq("asset_id", a.id),
-    db().from("agency_asset_contacts").select("contact_id, agency_contacts(full_name, email, phone)").eq("asset_id", a.id).eq("role", "propietario").limit(1).maybeSingle(),
+    db().from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted").eq("agency_id", m.agency.id).eq("asset_id", a.id),
+    db().from("agency_asset_contacts").select("contact_id, agency_contacts(full_name, email, phone)").eq("agency_id", m.agency.id).eq("asset_id", a.id).eq("role", "propietario").limit(1).maybeSingle(),
     db().from("agency_proposals").select("fee").eq("agency_id", m.agency.id).not("fee", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   const op = normalizeOperation(a.operation) as Operation;
@@ -98,7 +98,7 @@ export async function publicProposal(token: string, count = true) {
   const { data: p } = await db().from("agency_proposals").select("id, agency_id, asset_id, lead_id, contact_id, operation, price_suggested, price_note, fee, plan, note, facts, views, response, expires_at, revoked_at, created_at, agencies(name, legal_name, brand_color, logo_url, contact_phone, contact_email, website), agency_contacts(full_name)").eq("token", token).maybeSingle();
   if (!p) return null;
   const expired = !!p.revoked_at || new Date(p.expires_at) < new Date();
-  if (count && !expired) await db().from("agency_proposals").update({ views: (p.views ?? 0) + 1, viewed_at: new Date().toISOString() }).eq("id", p.id);
+  if (count && !expired) await db().from("agency_proposals").update({ views: (p.views ?? 0) + 1, viewed_at: new Date().toISOString() }).eq("agency_id", p.agency_id).eq("id", p.id);
   return {
     id: p.id as string, agencyId: p.agency_id as string, assetId: p.asset_id as string, leadId: p.lead_id as string | null, contactId: p.contact_id as string | null,
     operation: p.operation as Operation, price: p.price_suggested == null ? null : Number(p.price_suggested), priceNote: p.price_note as string | null,
@@ -115,7 +115,7 @@ export async function respondProposal(token: string, kind: ProposalResponse["kin
   if (!p || p.expired) throw new Error("Este enlace ha caducado. Pide uno nuevo a la inmobiliaria.");
   if (p.response) throw new Error("Ya hemos recibido tu respuesta. Si quieres cambiarla, llámanos.");
   const response: ProposalResponse = { kind, comment: comment?.trim().slice(0, 800) || null, phone: phone?.replace(/[^\d+ ]/g, "").slice(0, 20) || null, at: new Date().toISOString() };
-  await db().from("agency_proposals").update({ response }).eq("id", p.id);
+  await db().from("agency_proposals").update({ response }).eq("agency_id", p.agencyId).eq("id", p.id);
   const body = `${RESPONSE_LABEL[kind]}${response.phone ? ` · teléfono ${response.phone}` : ""}${response.comment ? `: «${response.comment}»` : "."}`;
   await db().from("agency_activities").insert({ agency_id: p.agencyId, asset_id: p.assetId, lead_id: p.leadId, contact_id: p.contactId, kind: "sistema", actor: "sistema", section: "captacion", done_at: response.at, body: `Respuesta a la propuesta: ${body}` });
   if (kind !== "ahora_no" && p.leadId) await db().from("agency_activities").insert({ agency_id: p.agencyId, asset_id: p.assetId, lead_id: p.leadId, contact_id: p.contactId, kind: "tarea", actor: "sistema", section: "captacion", due_at: new Date(Date.now() + 86_400_000).toISOString(), body: kind === "encargar" ? "Llamar al propietario para firmar el encargo" : "Llamar al propietario: lo ha pedido desde la propuesta" });

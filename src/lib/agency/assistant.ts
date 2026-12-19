@@ -73,7 +73,7 @@ export async function verifyChat(m: Membership, chat: Chat, ref: string, kind: "
   const rep = await createReport({ query: r, kind }, m.userId);
   const db = createAdminClient();
   const now = new Date().toISOString();
-  const { data, error } = await db.from("agency_chats").update({ ref_catastral: r, verified_at: now, report_id: rep.id, updated_at: now }).eq("id", chat.id).select(COLS).single();
+  const { data, error } = await db.from("agency_chats").update({ ref_catastral: r, verified_at: now, report_id: rep.id, updated_at: now }).eq("agency_id", m.agency.id).eq("id", chat.id).select(COLS).single();
   if (error) throw new Error(error.message);
   return data as Chat;
 }
@@ -92,6 +92,7 @@ export async function answerStream(chat: Chat, question: string, lang: Lang = "e
     onDone: async (text) => {
       const at = new Date().toISOString();
       const next: ChatMessage[] = [...chat.messages, { role: "user" as const, text: question, at }, { role: "assistant" as const, text, at }].slice(-MAX_TURNS);
+      // aislado: el chat llega de getChat, ya filtrado por agencia y persona
       await createAdminClient().from("agency_chats").update({ messages: next, updated_at: at }).eq("id", chat.id);
     },
   });

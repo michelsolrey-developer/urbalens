@@ -40,7 +40,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (approve) { const no = await permit(r.m, "anuncio.aprobar", { entity: "inmueble", id: r.asset.id }); if (no) return no; }
   const listing: Listing = { ...prev, ...texts, approved_at: approve ? new Date().toISOString() : null, approved_by: approve ? r.m.userId : null };
   const db = createAdminClient();
-  await db.from("agency_assets").update({ listing, updated_at: new Date().toISOString() }).eq("id", r.asset.id);
+  await db.from("agency_assets").update({ listing, updated_at: new Date().toISOString() }).eq("agency_id", r.m.agency.id).eq("id", r.asset.id);
   if (approve) await db.from("agency_activities").insert({ agency_id: r.m.agency.id, asset_id: r.asset.id, kind: "sistema", actor: "sistema", section: "anuncio", done_at: new Date().toISOString(), body: `Anuncio aprobado por ${r.m.email ?? "la agencia"}.`, created_by: r.m.userId });
   return NextResponse.json({ listing });
 }

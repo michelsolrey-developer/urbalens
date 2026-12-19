@@ -32,6 +32,7 @@ export const currentUser = cache(async function currentUser() {
 
 export const getMembership = cache(async function getMembership(userId: string, email: string | null = null): Promise<Membership | null> {
   const db = createAdminClient();
+  // aislado: busca la agencia de la propia persona (user_id)
   const { data } = await db.from("agency_members").select(`role, agencies(${AGENCY_COLS})`).eq("user_id", userId).order("created_at").limit(1).maybeSingle();
   const agency = (Array.isArray(data?.agencies) ? data?.agencies[0] : data?.agencies) as Agency | undefined;
   return data && agency ? { agency, role: data.role as Role, userId, email } : null;
@@ -198,22 +199,23 @@ export async function processPending(agencyId: string, limit = 3) {
 
 export async function recomputeAlerts(assetId: string) {
   const db = createAdminClient();
-  const { data: a } = await db.from("agency_assets").select("id, operation, report_id, report_status").eq("id", assetId).single();
+  // aislado: lee la agencia del propio inmueble; todo lo que sigue se filtra por ella
+  const { data: a } = await db.from("agency_assets").select("id, agency_id, operation, report_id, report_status").eq("id", assetId).single();
   if (!a) return;
   const [{ data: docs }, report, { data: contracts }] = await Promise.all([
-    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted, checks").eq("asset_id", assetId),
+    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted, checks").eq("agency_id", a.agency_id).eq("asset_id", assetId),
     a.report_id ? db.from("reports").select("sections").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
-    db.from("agency_contracts").select("kind, status, start_date, end_date, data").eq("asset_id", assetId),
+    db.from("agency_contracts").select("kind, status, start_date, end_date, data").eq("agency_id", a.agency_id).eq("asset_id", assetId),
   ]);
   const [{ data: powers }, { data: procedures }, { data: rejections }] = await Promise.all([
-    db.from("agency_powers").select("status, expires_at").eq("asset_id", assetId),
-    db.from("agency_procedures").select("kind, status, submitted_at").eq("asset_id", assetId),
-    db.from("agency_activities").select("body, created_at").eq("asset_id", assetId).eq("section", "documentacion").like("body", "Documento rechazado%").gte("created_at", new Date(Date.now() - REJECT_ALERT_DAYS * 86_400_000).toISOString()),
+    db.from("agency_powers").select("status, expires_at").eq("agency_id", a.agency_id).eq("asset_id", assetId),
+    db.from("agency_procedures").select("kind, status, submitted_at").eq("agency_id", a.agency_id).eq("asset_id", assetId),
+    db.from("agency_activities").select("body, created_at").eq("agency_id", a.agency_id).eq("asset_id", assetId).eq("section", "documentacion").like("body", "Documento rechazado%").gte("created_at", new Date(Date.now() - REJECT_ALERT_DAYS * 86_400_000).toISOString()),
   ]);
   const alerts = computeAlerts({ operation: a.operation as Operation, docs: (docs ?? []) as AgencyDoc[], report: report as { sections: ReportSections } | null, reportStatus: a.report_status, contracts: (contracts ?? []) as ContractLite[] });
   alerts.push(...(rejectionAlerts((rejections ?? []) as { body: string; created_at: string }[], (docs ?? []) as { kind: string; created_at: string }[], DOC_LABEL) as Alert[]));
   alerts.push(...representationAlerts({ powers: powers ?? [], procedures: (procedures ?? []) as { kind: "ibi" | "cedula" | "catastro"; status: string; submitted_at: string | null }[] }));
-  await db.from("agency_assets").update({ alerts, alert_level: worstLevel(alerts, !!a.report_id), updated_at: new Date().toISOString() }).eq("id", assetId);
+  await db.from("agency_assets").update({ alerts, alert_level: worstLevel(alerts, !!a.report_id), updated_at: new Date().toISOString() }).eq("agency_id", a.agency_id).eq("id", assetId);
 }
 
 /** Recalcula todas las alertas de la agencia (las caducidades avanzan con el tiempo). */
@@ -326,7 +328,7 @@ export async function agencyFromApiKey(req: Request): Promise<string | null> {
   const db = createAdminClient();
   const { data } = await db.from("agency_api_keys").select("id, agency_id").eq("key_hash", hashKey(key)).is("revoked_at", null).maybeSingle();
   if (!data) return null;
-  await db.from("agency_api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", data.id);
+  await db.from("agency_api_keys").update({ last_used_at: new Date().toISOString() }).eq("agency_id", data.agency_id).eq("id", data.id);
   return data.agency_id as string;
 }
 
@@ -354,7 +356,7 @@ export async function acceptInvite(token: string, user: { id: string; email?: st
   if ((await claimAccountType(user.id, "agencia")) !== "agencia") return { ok: false as const, error: `${AGENCY_ONLY} Pide a la agencia que te invite con otro email.` };
   const { error } = await db.from("agency_members").upsert({ agency_id: inv.agency_id, user_id: user.id, role: inv.role }, { onConflict: "agency_id,user_id" });
   if (error) return { ok: false as const, error: error.message };
-  await db.from("agency_invites").update({ accepted_at: new Date().toISOString() }).eq("id", inv.id);
+  await db.from("agency_invites").update({ accepted_at: new Date().toISOString() }).eq("agency_id", inv.agency_id).eq("id", inv.id);
   return { ok: true as const, agencyId: inv.agency_id as string };
 }
 

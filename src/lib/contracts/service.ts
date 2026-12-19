@@ -23,11 +23,11 @@ export type ContractRow = {
 const COLS = "id, asset_id, kind, status, data, checks, body, notes_for_agent, template_version, checklist, start_date, end_date, monthly_rent, generated_at, validated_at, validated_by, created_at, updated_at";
 
 /** Lo que el expediente sabe del inmueble y que el contrato necesita. */
-export async function contractFacts(assetId: string): Promise<Facts> {
+export async function contractFacts(agencyId: string, assetId: string): Promise<Facts> {
   const db = createAdminClient();
-  const { data: a } = await db.from("agency_assets").select("address, ref_catastral, report_id").eq("id", assetId).single();
+  const { data: a } = await db.from("agency_assets").select("address, ref_catastral, report_id").eq("agency_id", agencyId).eq("id", assetId).single();
   const [{ data: docs }, rep] = await Promise.all([
-    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted, needs_review, reviewed_at").eq("asset_id", assetId),
+    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted, needs_review, reviewed_at").eq("agency_id", agencyId).eq("asset_id", assetId),
     a?.report_id ? db.from("reports").select("sections, properties(address, ref_catastral, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
   ]);
   const list = (docs ?? []) as AgencyDoc[];
@@ -72,7 +72,7 @@ export async function getContract(m: Membership, id: string) {
 /** Abre un borrador con todo lo que ya sabe el expediente (partes vinculadas, cargas, zona tensionada…). */
 export async function createContract(m: Membership, assetId: string, kind: ContractKind, prefill: { amount?: number | null; start?: string | null } = {}) {
   assertWritable(m.agency);
-  const [facts, links] = await Promise.all([contractFacts(assetId), assetContacts(m.agency.id, assetId)]);
+  const [facts, links] = await Promise.all([contractFacts(m.agency.id, assetId), assetContacts(m.agency.id, assetId)]);
   const base = defaultData(kind, facts, links.map((l) => ({ role: l.role, contact_id: l.contact.id })));
   // Desde la selección: la oferta aceptada pone la renta (o el precio) y la fecha de entrada.
   const data = "renta_mensual" in base
@@ -87,7 +87,7 @@ export async function createContract(m: Membership, assetId: string, kind: Contr
 export async function saveContractData(m: Membership, c: ContractRow, data: ContractData) {
   assertWritable(m.agency);
   if (c.status !== "borrador") throw new Error("El contrato está validado: vuelve a borrador para cambiarlo.");
-  const [facts, parties] = await Promise.all([contractFacts(c.asset_id), partiesFor(m.agency.id, data)]);
+  const [facts, parties] = await Promise.all([contractFacts(m.agency.id, c.asset_id), partiesFor(m.agency.id, data)]);
   const checks = contractChecks(c.kind, data, facts, parties);
   await createAdminClient().from("agency_contracts").update({ data, checks, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", c.id);
   return checks;
@@ -140,7 +140,7 @@ function vars(kind: ContractKind, d: ContractData, f: Facts, parties: Map<string
 export async function generateContract(m: Membership, c: ContractRow) {
   assertWritable(m.agency);
   if (c.status !== "borrador") throw new Error("El contrato está validado: vuelve a borrador para regenerarlo.");
-  const [facts, parties] = await Promise.all([contractFacts(c.asset_id), partiesFor(m.agency.id, c.data)]);
+  const [facts, parties] = await Promise.all([contractFacts(m.agency.id, c.asset_id), partiesFor(m.agency.id, c.data)]);
   const checks = contractChecks(c.kind, c.data, facts, parties);
   if (!canGenerate(checks)) {
     await createAdminClient().from("agency_contracts").update({ checks, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", c.id);
@@ -166,6 +166,7 @@ Sustituye cada {{variable}} por su valor de <datos>. Las partes están en _parte
   const now = new Date().toISOString();
   const rental = c.kind === "alquiler" ? (c.data as RentalData) : null;
   const end = rental?.inicio ? new Date(new Date(rental.inicio).setFullYear(new Date(rental.inicio).getFullYear() + rental.duracion_anos)).toISOString().slice(0, 10) : null;
+  // aislado: la sentencia ocupa varias líneas y termina con .eq("agency_id", m.agency.id)
   await createAdminClient().from("agency_contracts").update({
     body, notes_for_agent: [...qa, ...notes].join("\n"), checks, generated_at: now, updated_at: now, checklist: {},
     start_date: rental?.inicio ?? null, end_date: end, monthly_rent: rental?.renta_mensual ?? null,
@@ -179,7 +180,7 @@ export async function saveContractBody(m: Membership, c: ContractRow, body: stri
   if (c.status !== "borrador") throw new Error("El contrato está validado: vuelve a borrador para editarlo.");
   const missing = missingClauses(c.kind, body);
   if (missing.length) throw new Error(`Faltan cláusulas obligatorias: ${missing.join(", ")}.`);
-  await createAdminClient().from("agency_contracts").update({ body, checklist: {}, updated_at: new Date().toISOString() }).eq("id", c.id);
+  await createAdminClient().from("agency_contracts").update({ body, checklist: {}, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", c.id);
 }
 
 /** Validación por la persona: todos los puntos marcados, sin [PENDIENTE] y sin comprobaciones en rojo. Queda registrado. */
@@ -190,7 +191,7 @@ export async function validateContract(m: Membership, c: ContractRow, checked: R
   const missing = items.filter((i) => !checked[i.id]);
   if (missing.length) throw new Error("Marca todos los puntos de la revisión para validar.");
   if (pendingMarks(c.body)) throw new Error("Quedan datos [PENDIENTE] en el texto.");
-  const [facts, parties] = await Promise.all([contractFacts(c.asset_id), partiesFor(m.agency.id, c.data)]);
+  const [facts, parties] = await Promise.all([contractFacts(m.agency.id, c.asset_id), partiesFor(m.agency.id, c.data)]);
   const checks = contractChecks(c.kind, c.data, facts, parties);
   if (!canGenerate(checks)) throw new Error("Han aparecido comprobaciones en rojo desde que se generó: revísalas.");
   const now = new Date().toISOString();

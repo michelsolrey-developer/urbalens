@@ -46,8 +46,8 @@ export async function powerContext(token: string) {
   if (!power || power.status === "revocado" || power.status === "rechazado") return null;
   const agency = await agencyById(power.agency_id);
   if (!agency) return null;
-  const { data: asset } = await db.from("agency_assets").select("id, address, title, ref_catastral").eq("id", power.asset_id).single();
-  const { data: owner } = power.contact_id ? await db.from("agency_contacts").select("full_name").eq("id", power.contact_id).maybeSingle() : { data: null };
+  const { data: asset } = await db.from("agency_assets").select("id, address, title, ref_catastral").eq("agency_id", power.agency_id).eq("id", power.asset_id).single();
+  const { data: owner } = power.contact_id ? await db.from("agency_contacts").select("full_name").eq("agency_id", power.agency_id).eq("id", power.contact_id).maybeSingle() : { data: null };
   const m: Membership = { agency, role: "agent", userId: power.created_by as string, email: "el propietario (autorización)" };
   return { power: power as Power & { agency_id: string; created_by: string }, agency, asset: asset!, owner: owner?.full_name ?? null, m };
 }
@@ -57,7 +57,7 @@ export async function declarePower(token: string, registries: Registry[], expire
   const c = await powerContext(token);
   if (!c) throw new Error("Este enlace ya no está activo.");
   if (!registries.length) throw new Error("Indica dónde has otorgado la autorización.");
-  await createAdminClient().from("agency_powers").update({ status: c.power.status === "verificado" ? "verificado" : "declarado", registries, expires_at: expiresAt, declared_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", c.power.id);
+  await createAdminClient().from("agency_powers").update({ status: c.power.status === "verificado" ? "verificado" : "declarado", registries, expires_at: expiresAt, declared_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("agency_id", c.agency.id).eq("id", c.power.id);
   await log(c.agency.id, c.asset.id, c.power.created_by, `El propietario indica que ha otorgado la autorización en ${registries.map((r) => (r === "represent" ? "Represent@" : r === "rea" ? "el REA" : "un documento firmado")).join(" y ")}. Pendiente de verificar.`);
 }
 
@@ -70,7 +70,7 @@ export async function getPower(m: Membership, id: string) {
 /** La agencia comprueba el poder en el registro (o el documento) y lo da por bueno. */
 export async function setPowerStatus(m: Membership, p: Power, status: "verificado" | "rechazado" | "revocado", expiresAt?: string | null) {
   assertWritable(m.agency);
-  await createAdminClient().from("agency_powers").update({ status, expires_at: expiresAt ?? p.expires_at, verified_at: status === "verificado" ? new Date().toISOString() : null, verified_by: status === "verificado" ? m.userId : null, updated_at: new Date().toISOString() }).eq("id", p.id);
+  await createAdminClient().from("agency_powers").update({ status, expires_at: expiresAt ?? p.expires_at, verified_at: status === "verificado" ? new Date().toISOString() : null, verified_by: status === "verificado" ? m.userId : null, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", p.id);
   await log(m.agency.id, p.asset_id, m.userId, `Autorización de representación ${status === "verificado" ? "verificada" : status} por ${m.email ?? "la agencia"}.`);
   await recomputeAlerts(p.asset_id);
 }

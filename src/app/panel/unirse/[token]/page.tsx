@@ -19,6 +19,7 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
   const { token } = await params;
   if (!UUID.test(token)) notFound();
   const { error } = await searchParams;
+  // aislado: búsqueda por token aleatorio de invitación; la invitación decide la agencia
   const { data: inv } = await createAdminClient().from("agency_invites").select("email, role, accepted_at, agencies(name)").eq("token", token).maybeSingle();
   if (!inv) notFound();
   const agency = (Array.isArray(inv.agencies) ? inv.agencies[0] : inv.agencies) as { name: string } | null;

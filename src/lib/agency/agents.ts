@@ -122,15 +122,15 @@ async function draftFor(agent: Agent, ctx: LeadContext & { agencyName: string },
 }
 
 /** El agente estudia una oportunidad y deja su propuesta (decisión + borrador) para que la agencia la apruebe. */
-export async function leadDocs(leadId: string): Promise<LeadDoc[]> {
-  const { data } = await db().from("agency_lead_documents").select("kind, holder, net_monthly, contract_type").eq("lead_id", leadId);
+export async function leadDocs(agencyId: string, leadId: string): Promise<LeadDoc[]> {
+  const { data } = await db().from("agency_lead_documents").select("kind, holder, net_monthly, contract_type").eq("agency_id", agencyId).eq("lead_id", leadId);
   return (data ?? []).map((d) => ({ ...d, net_monthly: d.net_monthly == null ? null : Number(d.net_monthly) })) as LeadDoc[];
 }
 
 export async function runForLead(agencyId: string, leadId: string, o: { trial?: boolean; inboxId?: string | null } = {}) {
   const agent = await getAgent(agencyId, "interesados");
   if (!o.trial && !agent.enabled) return null;
-  const [ctx, docs] = await Promise.all([leadContext(agencyId, leadId), leadDocs(leadId)]);
+  const [ctx, docs] = await Promise.all([leadContext(agencyId, leadId), leadDocs(agencyId, leadId)]);
   if (!ctx) return null;
   const d0 = decideWithDocs({ ...ctx, incomes: incomesFrom(docs) }, agent.rules, docs);
   const d = wantsNoContact(ctx.message) ? { action: "revisar" as const, reason: "Pide no ser contactado o está molesto: respóndele tú, si procede." } : d0;

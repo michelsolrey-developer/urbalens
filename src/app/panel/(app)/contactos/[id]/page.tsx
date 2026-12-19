@@ -28,9 +28,9 @@ export default async function ContactPage({ params }: { params: Promise<{ id: st
   if (!c) notFound();
   const db = createAdminClient();
   const [{ data: links }, { data: leads }, { data: acts }] = await Promise.all([
-    db.from("agency_asset_contacts").select("role, agency_assets(id, address, title, operation)").eq("contact_id", id),
-    db.from("agency_leads").select("id, kind, status, budget, zone, needs, created_at, agency_assets(id, address, title)").eq("contact_id", id).order("created_at", { ascending: false }),
-    db.from("agency_activities").select("id, kind, body, due_at, done_at, actor, section, created_at").eq("contact_id", id).order("created_at", { ascending: false }).limit(80),
+    db.from("agency_asset_contacts").select("role, agency_assets(id, address, title, operation)").eq("agency_id", m.agency.id).eq("contact_id", id),
+    db.from("agency_leads").select("id, kind, status, budget, zone, needs, created_at, agency_assets(id, address, title)").eq("agency_id", m.agency.id).eq("contact_id", id).order("created_at", { ascending: false }),
+    db.from("agency_activities").select("id, kind, body, due_at, done_at, actor, section, created_at").eq("agency_id", m.agency.id).eq("contact_id", id).order("created_at", { ascending: false }).limit(80),
   ]);
   const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] : x);
   return (

@@ -26,7 +26,7 @@ export async function prepareListing(agencyId: string, assetId: string, o: { use
   const [{ data: docs }, { data: rep }, media, prefs] = await Promise.all([
     db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted").eq("agency_id", agencyId).eq("asset_id", a.id),
     db.from("reports").select("sections, properties(built_m2)").eq("id", a.report_id).single(),
-    mediaForListing(a.id),
+    mediaForListing(agencyId, a.id),
     o.prefs !== undefined ? Promise.resolve(o.prefs) : listingPrefs(agencyId),
   ]);
   const sections = rep?.sections as ReportSections | undefined;

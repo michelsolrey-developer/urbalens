@@ -67,14 +67,22 @@ export async function featureUsage(days: number) {
   const n = async (q: PromiseLike<{ count: number | null }>) => (await q).count ?? 0;
   const rows: [string, PromiseLike<{ count: number | null }>][] = [
     ["Agencias dadas de alta", db.from("agencies").select("id", head).gte("created_at", from)],
+    // aislado: métrica de plataforma del backoffice (todas las agencias)
     ["Inmuebles añadidos", db.from("agency_assets").select("id", head).gte("created_at", from)],
     ["Informes generados (agencias y particulares)", db.from("reports").select("id", head).gte("created_at", from)],
+    // aislado: métrica de plataforma del backoffice (todas las agencias)
     ["Documentos y fotos leídos por la IA", db.from("agency_files").select("id", head).eq("status", "leido").gte("created_at", from)],
+    // aislado: métrica de plataforma del backoffice (todas las agencias)
     ["Anuncios redactados por la IA", db.from("agency_activities").select("id", head).eq("actor", "ia").eq("section", "anuncio").gte("created_at", from)],
+    // aislado: métrica de plataforma del backoffice (todas las agencias)
     ["Contratos redactados", db.from("agency_contracts").select("id", head).not("body", "is", null).gte("created_at", from)],
+    // aislado: métrica de plataforma del backoffice (todas las agencias)
     ["Conversaciones con el asistente", db.from("agency_chats").select("id", head).gte("created_at", from)],
+    // aislado: métrica de plataforma del backoffice (todas las agencias)
     ["Informes compartidos con clientes", db.from("agency_shares").select("id", head).gte("created_at", from)],
+    // aislado: métrica de plataforma del backoffice (todas las agencias)
     ["Contactos nuevos", db.from("agency_contacts").select("id", head).gte("created_at", from)],
+    // aislado: métrica de plataforma del backoffice (todas las agencias)
     ["Oportunidades nuevas", db.from("agency_leads").select("id", head).gte("created_at", from)],
   ];
   const values = await Promise.all(rows.map(([, q]) => n(q)));

@@ -83,7 +83,7 @@ const fmtEur = (n: number) => `${Math.round(n).toLocaleString("es-ES")} €`;
 export async function addOffer(m: Membership, assetId: string, leadId: string, i: OfferInput) {
   assertWritable(m.agency);
   const lead = await leadOf(m, assetId, leadId);
-  await db().from("agency_offers").update({ status: "superada" }).eq("lead_id", leadId).eq("asset_id", assetId).eq("status", "abierta");
+  await db().from("agency_offers").update({ status: "superada" }).eq("agency_id", m.agency.id).eq("lead_id", leadId).eq("asset_id", assetId).eq("status", "abierta");
   const { data, error } = await db().from("agency_offers").insert({ agency_id: m.agency.id, asset_id: assetId, lead_id: leadId, party: "interesado", ...i, created_by: m.userId }).select("id").single();
   if (error) throw new Error(error.message);
   if (lead.status !== "oferta" && lead.status !== "ganado") await setLeadStatus(m, leadId, "oferta");
@@ -125,10 +125,10 @@ export async function chooseCandidate(m: Membership, a: AssetLite, leadId: strin
   assertWritable(m.agency);
   const lead = await leadOf(m, a.id, leadId);
   const at = new Date().toISOString();
-  await db().from("agency_assets").update({ chosen_lead_id: leadId, chosen_at: at, chosen_by: m.userId, chosen_reason: reason?.slice(0, 500) || null, updated_at: at }).eq("id", a.id);
+  await db().from("agency_assets").update({ chosen_lead_id: leadId, chosen_at: at, chosen_by: m.userId, chosen_reason: reason?.slice(0, 500) || null, updated_at: at }).eq("agency_id", m.agency.id).eq("id", a.id);
   if (lead.contact_id) {
     const role = isRental(a.operation) ? "inquilino" : "comprador";
-    const { data: linked } = await db().from("agency_asset_contacts").select("role").eq("asset_id", a.id).eq("contact_id", lead.contact_id).eq("role", role).maybeSingle();
+    const { data: linked } = await db().from("agency_asset_contacts").select("role").eq("agency_id", m.agency.id).eq("asset_id", a.id).eq("contact_id", lead.contact_id).eq("role", role).maybeSingle();
     if (!linked) await linkContact(m, a.id, lead.contact_id, role);
   }
   if (lead.status !== "oferta" && lead.status !== "ganado") await setLeadStatus(m, leadId, "oferta");
@@ -173,7 +173,7 @@ export async function declineOthers(m: Membership, a: AssetLite, leadIds: string
 export async function createOwnerShortlist(m: Membership, a: AssetLite, leadIds: string[], note: string | null) {
   assertWritable(m.agency);
   if (leadIds.length < 1 || leadIds.length > 5) throw new Error("Elige entre 1 y 5 candidatos para enviar al propietario.");
-  const { data: owner } = await db().from("agency_asset_contacts").select("contact_id, agency_contacts(full_name, email)").eq("asset_id", a.id).eq("role", "propietario").limit(1).maybeSingle();
+  const { data: owner } = await db().from("agency_asset_contacts").select("contact_id, agency_contacts(full_name, email)").eq("agency_id", m.agency.id).eq("asset_id", a.id).eq("role", "propietario").limit(1).maybeSingle();
   const token = randomBytes(18).toString("base64url");
   const { error } = await db().from("agency_owner_links").insert({
     token, agency_id: m.agency.id, asset_id: a.id, contact_id: owner?.contact_id ?? null, purpose: "seleccion", lead_ids: leadIds,
@@ -204,7 +204,7 @@ export async function ownerShortlist(token: string) {
   const rental = isRental(asset.operation);
   const ranked = rankCandidates(inputs.filter((c) => (l.lead_ids as string[]).includes(c.leadId)), ctx).map((r) => ownerView(r, rental));
   const expired = !!l.revoked_at || new Date(l.expires_at) < new Date();
-  if (!expired) await db().from("agency_owner_links").update({ views: (l.views ?? 0) + 1, viewed_at: new Date().toISOString() }).eq("id", l.id);
+  if (!expired) await db().from("agency_owner_links").update({ views: (l.views ?? 0) + 1, viewed_at: new Date().toISOString() }).eq("agency_id", l.agency_id).eq("id", l.id);
   return {
     id: l.id as string, agency, owner: owner?.full_name ?? null, rental, price: ctx.price, multiple: ctx.incomeMultiple ?? 3,
     where: asset.title || asset.address || "el inmueble", note: l.note as string | null, candidates: ranked as OwnerCandidate[],
@@ -220,7 +220,7 @@ export async function ownerDecide(token: string, leadId: string | null, comment:
   const pick = leadId ? s.candidates.find((c) => c.leadId === leadId) : null;
   if (leadId && !pick) throw new Error("Ese candidato no está en la lista.");
   const decision: OwnerDecision = { lead_id: pick?.leadId ?? null, alias: pick?.alias ?? null, comment: comment?.trim().slice(0, 800) || null, at: new Date().toISOString() };
-  await db().from("agency_owner_links").update({ decision }).eq("id", s.id);
+  await db().from("agency_owner_links").update({ decision }).eq("agency_id", s.agencyId).eq("id", s.id);
   const body = pick ? `El propietario prefiere a ${pick.alias}${decision.comment ? `: «${decision.comment}»` : "."}` : `El propietario prefiere hablarlo antes de decidir${decision.comment ? `: «${decision.comment}»` : "."}`;
   await db().from("agency_activities").insert({ agency_id: s.agencyId, asset_id: s.assetId, lead_id: pick?.leadId ?? null, kind: "sistema", actor: "sistema", section: "seleccion", done_at: decision.at, body });
   await audit({ agencyId: s.agencyId, actor: "sistema", action: "propietario.decision", label: pick ? `Prefiere a ${pick.alias}` : "Prefiere hablarlo", entity: "inmueble", entityId: s.assetId, via: "sistema" });

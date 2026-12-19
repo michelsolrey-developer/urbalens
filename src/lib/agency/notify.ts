@@ -89,6 +89,7 @@ export async function maybeSyncAgency(agencyId: string) {
  */
 export async function deliverPending(opts: { userIds?: string[]; morning?: boolean } = {}) {
   const d = db();
+  // aislado: reparto global de avisos pendientes (reloj); cada aviso va a su persona
   let q = d.from("agency_notifications").select("id, user_id, kind, title, body, href").is("pushed_at", null).gte("created_at", new Date(Date.now() - 86_400_000).toISOString()).order("created_at").limit(2000);
   if (opts.userIds) q = q.in("user_id", opts.userIds);
   const { data: pending } = await q;
@@ -111,6 +112,7 @@ export async function deliverPending(opts: { userIds?: string[]; morning?: boole
       ? { title: first.title, body: tr(first.body, lang), url: first.href ?? "/panel/avisos", tag: first.kind }
       : { title: lang === "en" ? `${mine.length} new alerts in Urbalens` : `${mine.length} avisos nuevos en Urbalens`, body: mine.slice(-3).reverse().map((m) => `${m.title}: ${tr(m.body, lang)}`).join("\n"), url: "/panel/avisos", tag: "resumen" };
     sent += await pushToUser(uid, payload).catch(() => 0);
+    // aislado: marca enviados los avisos encontrados justo arriba
     await d.from("agency_notifications").update({ pushed_at: new Date().toISOString() }).in("id", mine.map((m) => m.id));
   }
   return sent;
@@ -119,6 +121,7 @@ export async function deliverPending(opts: { userIds?: string[]; morning?: boole
 /* ------------------------------ Leer ------------------------------ */
 
 export async function listNotifications(userId: string, opts: { limit?: number; unread?: boolean } = {}): Promise<Notification[]> {
+  // aislado: avisos de la propia persona (user_id)
   let q = db().from("agency_notifications").select("id, kind, level, title, body, href, created_at, read_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(opts.limit ?? 50);
   if (opts.unread) q = q.is("read_at", null);
   const { data } = await q;
@@ -126,11 +129,13 @@ export async function listNotifications(userId: string, opts: { limit?: number; 
 }
 
 export async function unreadCount(userId: string): Promise<number> {
+  // aislado: avisos de la propia persona (user_id)
   const { count } = await db().from("agency_notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).is("read_at", null);
   return count ?? 0;
 }
 
 export async function markRead(userId: string, ids: string[] | "todos") {
+  // aislado: avisos de la propia persona (user_id)
   let q = db().from("agency_notifications").update({ read_at: new Date().toISOString() }).eq("user_id", userId).is("read_at", null);
   if (ids !== "todos") q = q.in("id", ids.slice(0, 200));
   await q;
@@ -160,6 +165,7 @@ export async function runDigests(site: string): Promise<{ sent: number; status: 
   if (!emailEnabled()) return { sent: 0, status: "desactivado" };
   const d = db();
   const monday = new Date().getDay() === 1;
+  // aislado: resumen diario global (reloj); cada aviso va a su persona
   const { data: unread } = await d.from("agency_notifications").select("user_id, kind, title, body, href, created_at").is("read_at", null).gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).order("created_at", { ascending: false }).limit(5000);
   const users = [...new Set((unread ?? []).map((u) => u.user_id))];
   if (!users.length) return { sent: 0, status: "ok" };

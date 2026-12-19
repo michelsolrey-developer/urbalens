@@ -40,10 +40,10 @@ export async function getFile(m: Membership, id: string): Promise<FileRow | null
 }
 
 /** Quita un archivo que no se queda en el expediente (almacén y registro). */
-async function discard(file: FileRow) {
+async function discard(agencyId: string, file: FileRow) {
   const db = createAdminClient();
   await db.storage.from(BUCKET).remove([file.path]);
-  await db.from("agency_files").delete().eq("id", file.id);
+  await db.from("agency_files").delete().eq("agency_id", agencyId).eq("id", file.id);
 }
 
 async function download(path: string): Promise<Buffer> {
@@ -63,7 +63,7 @@ export async function processFile(m: Membership, file: FileRow, opts: { preview?
   assertWritable(m.agency);
   const db = createAdminClient();
   const at = new Date().toISOString();
-  const update = (patch: Record<string, unknown>) => db.from("agency_files").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", file.id);
+  const update = (patch: Record<string, unknown>) => db.from("agency_files").update({ ...patch, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", file.id);
   const via = opts.via ? ` Enviado por ${opts.via}.` : "";
   const log = (section: string, body: string) => db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: file.asset_id, kind: "sistema", actor: section === "documentacion" ? "ia" : "sistema", section, body: body + via, done_at: at, created_by: m.userId });
 
@@ -97,14 +97,14 @@ export async function processFile(m: Membership, file: FileRow, opts: { preview?
         await log("documentacion", `Archivo guardado: ${file.name}${r.resumen ? ` (${r.resumen.slice(0, 140)})` : ""}.`);
         return { status: "leido" as const, docKind: "otro" };
       }
-      const { data: asset } = await db.from("agency_assets").select("id, property_id, ref_catastral, m2, address, floor, door").eq("id", file.asset_id).single();
+      const { data: asset } = await db.from("agency_assets").select("id, property_id, ref_catastral, m2, address, floor, door").eq("agency_id", m.agency.id).eq("id", file.asset_id).single();
       // Antes de aceptarlo: ¿es de este inmueble y está completo?
       const v = await verifyForAsset(asset!, r.doc);
       if (v.status === "invalido") {
         // No es de este inmueble o está incompleto: no se queda en el expediente (ni en el almacén).
         // Solo queda la línea de actividad con el motivo.
         await logRejection(m, file.asset_id, r.kind as DocKind, v.reasons, file.name);
-        await discard(file);
+        await discard(m.agency.id, file);
         return { status: "rechazado" as const, docKind: r.kind, label: DOC_LABEL[r.kind as DocKind], reasons: v.reasons, discarded: true };
       }
       const saved = await saveDocument(m, asset!, r.kind as DocKind, r.doc, { fileId: file.id, review: v.status === "dudoso" ? v.reasons[0] : null });
@@ -143,8 +143,8 @@ export async function listFiles(agencyId: string, assetId: string) {
 }
 
 /** Lo que el agente de anuncios sabe de las fotos, los planos y los vídeos del inmueble. */
-export async function mediaForListing(assetId: string) {
-  const { data } = await createAdminClient().from("agency_files").select("category, room, ai_description").eq("asset_id", assetId).in("category", ["foto", "plano", "video"]).neq("status", "pendiente").order("sort_order").order("created_at").limit(40);
+export async function mediaForListing(agencyId: string, assetId: string) {
+  const { data } = await createAdminClient().from("agency_files").select("category, room, ai_description").eq("agency_id", agencyId).eq("asset_id", assetId).in("category", ["foto", "plano", "video"]).neq("status", "pendiente").order("sort_order").order("created_at").limit(40);
   const rows = data ?? [];
   return {
     fotos: rows.filter((r) => r.category === "foto" && r.ai_description).slice(0, 20).map((r) => ({ estancia: r.room, descripcion: r.ai_description })),
@@ -174,7 +174,7 @@ export async function updateFileMeta(m: Membership, id: string, meta: { room: st
   if (!file) throw new Error("Archivo no encontrado.");
   const room = meta.room && (ROOMS as readonly string[]).includes(meta.room) ? meta.room : null;
   const description = meta.description?.trim().slice(0, 400) || null;
-  await createAdminClient().from("agency_files").update({ room, ai_description: description, updated_at: new Date().toISOString() }).eq("id", id);
+  await createAdminClient().from("agency_files").update({ room, ai_description: description, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", id);
   return { ...file, room, ai_description: description };
 }
 
@@ -187,7 +187,7 @@ export async function deleteFile(m: Membership, id: string) {
   const db = createAdminClient();
   const { error } = await db.storage.from(BUCKET).remove([file.path]);
   if (error) throw new Error("No se ha podido borrar el archivo. Vuelve a intentarlo.");
-  await db.from("agency_files").delete().eq("id", id);
+  await db.from("agency_files").delete().eq("agency_id", m.agency.id).eq("id", id);
   await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: file.asset_id, kind: "sistema", actor: "persona", section: file.category === "documento" ? "documentacion" : "multimedia", body: `Archivo borrado: ${file.name}.`, done_at: new Date().toISOString(), created_by: m.userId });
   return file;
 }

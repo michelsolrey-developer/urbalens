@@ -61,7 +61,7 @@ async function tokenFor(c: Conn) {
     return await gmail.accessToken(open(c.secret_enc, env.connectionsKey()));
   } catch (e) {
     if (e instanceof GoogleError && e.revoked) {
-      await db().from("agency_connections").update({ status: "error", last_error: "Google ha retirado el permiso: vuelve a conectar el correo." }).eq("id", c.id);
+      await db().from("agency_connections").update({ status: "error", last_error: "Google ha retirado el permiso: vuelve a conectar el correo." }).eq("agency_id", c.agency_id).eq("id", c.id);
       return null;
     }
     throw e;
@@ -78,7 +78,7 @@ async function syncGoogle(connectionId: string) {
   if (delta) ({ ids, historyId: cursor } = { ids: delta.ids, historyId: delta.historyId });
   else { ids = await gmail.recentMessageIds(token); cursor = (await gmail.profile(token)).historyId; }
   for (const id of ids) await enqueue("mail.process", { connectionId, messageId: id }, { agencyId: c.agency_id, dedupeKey: `gmail:${connectionId}:${id}` });
-  await db().from("agency_connections").update({ sync_cursor: cursor, last_synced_at: new Date().toISOString(), last_error: null }).eq("id", connectionId);
+  await db().from("agency_connections").update({ sync_cursor: cursor, last_synced_at: new Date().toISOString(), last_error: null }).eq("agency_id", c.agency_id).eq("id", connectionId);
 }
 
 const Extracted = z.object({ name: z.string().nullable(), email: z.string().nullable(), phone: z.string().nullable(), message: z.string().nullable(), ref: z.string().nullable() });
@@ -223,8 +223,10 @@ export async function sendPlain(agencyId: string, to: string, subject: string, b
 
 /** Borra los datos de documentos caducados (30 días) de interesados que no han seguido adelante. */
 export async function purgeLeadDocuments() {
+  // aislado: limpieza global diaria de documentos caducados (todas las agencias)
   const { data } = await db().from("agency_lead_documents").select("id, agency_leads(status)").lt("expires_at", new Date().toISOString()).limit(5000);
   const ids = (data ?? []).filter((d) => { const l = (Array.isArray(d.agency_leads) ? d.agency_leads[0] : d.agency_leads) as { status: string } | null; return l?.status !== "ganado"; }).map((d) => d.id);
+  // aislado: borra los ids caducados encontrados justo arriba
   for (let i = 0; i < ids.length; i += 500) await db().from("agency_lead_documents").delete().in("id", ids.slice(i, i + 500));
   return ids.length;
 }
@@ -247,7 +249,7 @@ export async function dailyConnections() {
     const token = await tokenFor(c).catch(() => null);
     if (!token) continue;
     const w = await gmail.watch(token, topic).catch((e) => { console.error("gmail watch", c.id, e); return null; });
-    if (w) await db().from("agency_connections").update({ watch_expires_at: w.expiresAt }).eq("id", c.id);
+    if (w) await db().from("agency_connections").update({ watch_expires_at: w.expiresAt }).eq("agency_id", c.agency_id).eq("id", c.id);
   }
 }
 

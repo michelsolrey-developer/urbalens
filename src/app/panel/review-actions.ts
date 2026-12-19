@@ -14,7 +14,7 @@ export async function approveListingAction(fd: FormData) {
   if (!asset || !prev || prev.approved_at) { revalidatePath("/panel"); return; }
   const now = new Date().toISOString();
   const db = createAdminClient();
-  await db.from("agency_assets").update({ listing: { ...prev, approved_at: now, approved_by: m.userId }, updated_at: now }).eq("id", asset.id);
+  await db.from("agency_assets").update({ listing: { ...prev, approved_at: now, approved_by: m.userId }, updated_at: now }).eq("agency_id", m.agency.id).eq("id", asset.id);
   await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: asset.id, kind: "sistema", actor: "sistema", section: "anuncio", done_at: now, body: `Anuncio aprobado por ${m.email ?? "la agencia"}.`, created_by: m.userId });
   revalidatePath("/panel");
 }

@@ -71,8 +71,8 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   const db = createAdminClient();
   // Todo lo de la ficha depende solo del inmueble: se pide a la vez, en una sola tanda (sin cascada).
   const [{ data: docs }, { data: shares }, report, links, contracts, { data: allContacts }, { data: acts }, { data: twins }, files, portal, { data: feedAg }, connected, uploadLinks, rep, h] = await Promise.all([
-    db.from("agency_documents").select("id, kind, issued_at, expires_at, summary, checks, extracted, created_at, needs_review, reviewed_at").eq("asset_id", id).order("created_at", { ascending: false }),
-    db.from("agency_shares").select("id, token, agent_name, views, revoked_at, created_at").eq("asset_id", id).order("created_at", { ascending: false }),
+    db.from("agency_documents").select("id, kind, issued_at, expires_at, summary, checks, extracted, created_at, needs_review, reviewed_at").eq("agency_id", m.agency.id).eq("asset_id", id).order("created_at", { ascending: false }),
+    db.from("agency_shares").select("id, token, agent_name, views, revoked_at, created_at").eq("agency_id", m.agency.id).eq("asset_id", id).order("created_at", { ascending: false }),
     a.report_id ? db.from("reports").select("id, summary, sections, properties(ref_catastral, address, year_built, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
     assetContacts(m.agency.id, id),
     listContracts(m.agency.id, id),
