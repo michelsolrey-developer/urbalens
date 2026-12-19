@@ -10,6 +10,7 @@ export function AuthShell({ children, foot }: { children: React.ReactNode; foot?
   return (
     <div className="auth-screen">
       <header className="auth-top">
+        <span aria-hidden="true" />
         <Link className="mark" href="/" aria-label={t("Urbalens, ir a la página principal", "Urbalens, go to the home page")}>Urbalens<span>.</span></Link>
         <Suspense><LangSwitch className="auth-lang" /></Suspense>
       </header>
