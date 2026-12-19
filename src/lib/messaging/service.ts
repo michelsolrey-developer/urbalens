@@ -339,32 +339,26 @@ export type InboxRow = {
 
 /** Conversaciones de la agencia: primero las que esperan respuesta o aprobación. */
 export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" | "cerradas" = "pendientes"): Promise<InboxRow[]> {
-  let q = db().from("agency_threads").select("id, ref, subject, status, needs_reply, last_message_at, asset_id, incident_id, agency_assets(address, title)").eq("agency_id", agencyId).order("last_message_at", { ascending: false }).limit(200);
+  // Una sola consulta con índice: el resumen de cada caso (último mensaje, pendientes, orden) lo mantienen
+  // triggers de la base de datos al escribir (thread_summary_*), no se calcula al leer.
+  let q = db().from("agency_threads").select("id, ref, subject, status, needs_reply, last_message_at, asset_id, incident_id, last_body, last_direction, last_author_participant_id, pending_approval, failed_count, order_status, step_pending, agency_assets(address, title)").eq("agency_id", agencyId).order("last_message_at", { ascending: false }).limit(200);
   q = filter === "cerradas" ? q.eq("status", "cerrada") : q.eq("status", "abierta");
   const { data: ts } = await q;
   const threads = ts ?? [];
   if (!threads.length) return [];
   const ids = threads.map((t) => t.id);
-  const [{ data: msgs }, { data: pend }, { data: parts }, { data: wos }] = await Promise.all([
-    db().from("agency_messages").select("thread_id, body, direction, author_participant_id, status, created_at").in("thread_id", ids).neq("direction", "sistema").order("created_at", { ascending: false }).limit(1000),
-    db().from("agency_messages").select("thread_id, status").in("thread_id", ids).in("status", ["aprobacion", "fallido"]).limit(1000),
-    db().from("agency_thread_participants").select("id, thread_id, display_name, role, revoked_at").in("thread_id", ids).limit(2000),
-    db().from("agency_work_orders").select("thread_id, status, updated_at, ai_pending").in("thread_id", ids).order("updated_at", { ascending: false }).limit(1000),
-  ]);
+  const { data: parts } = await db().from("agency_thread_participants").select("id, thread_id, display_name, role, revoked_at").in("thread_id", ids).limit(2000);
   const names = new Map((parts ?? []).map((p) => [p.id, p.display_name as string]));
   const rows = threads.map((t) => {
-    const last = (msgs ?? []).find((x) => x.thread_id === t.id);
-    const p = (pend ?? []).filter((x) => x.thread_id === t.id);
-    const wo = (wos ?? []).find((x) => x.thread_id === t.id);
     const asset = one(t.agency_assets as { address: string | null; title: string | null } | { address: string | null; title: string | null }[] | null);
+    const lastWho = t.last_author_participant_id as string | null;
     return {
       id: t.id, ref: t.ref, subject: t.subject, status: t.status, needsReply: t.needs_reply, lastAt: t.last_message_at, assetId: t.asset_id, incidentId: t.incident_id,
       address: asset?.address ?? asset?.title ?? null,
       people: (parts ?? []).filter((x) => x.thread_id === t.id && !x.revoked_at).map((x) => ({ name: x.display_name as string, role: x.role as Role })),
-      last: last ? { body: last.body.slice(0, 160), direction: last.direction, who: last.author_participant_id ? names.get(last.author_participant_id) ?? null : null } : null,
-      pendingApproval: p.filter((x) => x.status === "aprobacion").length, failed: p.filter((x) => x.status === "fallido").length,
-      stepPending: (wos ?? []).filter((x) => x.thread_id === t.id && x.ai_pending && !(x.ai_pending as { apply_after?: string | null }).apply_after).length,
-      order: wo ? { status: wo.status as WOStatus } : null,
+      last: t.last_body != null ? { body: t.last_body as string, direction: t.last_direction as string, who: lastWho ? names.get(lastWho) ?? null : null } : null,
+      pendingApproval: Number(t.pending_approval ?? 0), failed: Number(t.failed_count ?? 0), stepPending: Number(t.step_pending ?? 0),
+      order: t.order_status ? { status: t.order_status as WOStatus } : null,
     };
   });
   if (filter !== "pendientes") return rows;

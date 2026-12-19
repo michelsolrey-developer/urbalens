@@ -89,6 +89,11 @@ asignar) → `agency_messages` (`recibido`) → aviso al equipo.
   comprueba cada minuto `cron_work_due()` y, solo si hay algo, llama a `/api/cron/cola` con `pg_net`. La clave
   (`cron_tick_key`) se genera dentro de la base de datos, vive cifrada en el Vault y la ruta la comprueba allí
   (`cron_tick_ok`). Las lecturas (bandeja, caso, portal) ya no escriben. Respaldo: la tarea diaria de Vercel.
+- **Resumen de caso (2026-12-19).** Cada caso guarda su último mensaje, cuántos esperan aprobación o fallaron, el
+  estado de la orden y si hay un paso del Gestor IA por confirmar. Lo mantienen triggers (`thread_summary_*`) al
+  escribir, así que la bandeja es una consulta con índice en vez de leer 1.000 mensajes y órdenes por carga.
+- **Modelo por tarea (2026-12-19).** Lo corto y repetido (Gestor IA) va con el modelo rápido (`ANTHROPIC_FAST_MODEL`,
+  Haiku) y caché de instrucciones; si lo rechaza, se repite con el completo (`ANTHROPIC_MODEL`).
 - Un número de WhatsApp de Urbalens al principio (mensajes firmados con el nombre de la agencia); cada agencia con
   su propio número más adelante (alta integrada de Meta), sin cambiar el modelo.
 

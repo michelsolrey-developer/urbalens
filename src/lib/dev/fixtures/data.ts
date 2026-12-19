@@ -199,6 +199,17 @@ const CASE_INCIDENTS = [
 const wo = (t: number, status: string, o: A = {}): A => ({ id: U("7c7c7c7c", t), agency_id: AG, thread_id: TH(t), status, needs_quote: false, quote_amount: null, slots: [], history: [], scheduled_start: null, description: "Trabajo de la incidencia.", ...(status === "programada" ? { scheduled_start: ahead(2), scheduled_end: ahead(2.08) } : {}), updated_at: ago(t * 0.04), created_at: ago(2), ...o });
 const step = (move: string, rule: string, reasons: [string, string][], o: A = {}): A => ({ id: "st-" + move, move, rule, amount: null, slot: null, reasons, lane: null, who: null, message: null, at: ago(0.001), apply_after: null, from_status: "aceptada", ...o });
 const ORDERS = [wo(1, "presupuestada", { quote_amount: 380, needs_quote: true, supplier_id: U("5a000000", 1), incident_id: U("7b7b7b7b", 1), description: "Fuga bajo el lavabo del baño.", slots: [], history: [], agency_suppliers: { name: "Jordi Puig", phone: null, email: null } }), wo(5, "aceptada", { ai_pending: step("programar", "proponer_cita", [["Lucía propone el martes 22 de diciembre a las 17:00.", "Lucía proposes Tuesday 22 December at 17:00."], ["La fecha la propone el inquilino y el proveedor aún no la ha confirmado.", "The tenant proposed the date and the supplier hasn't confirmed it."]]) }), wo(6, "programada", { ai_pending: step("programar", "proponer_cita", [["Cerrajería 24h Ramos propone el lunes 21 de diciembre a las 10:00.", "The locksmith proposes Monday 21 December at 10:00."], ["Proponer o fijar una cita: riesgo medio, se hace sola.", "Propose or book a visit: medium risk, done on its own."]], { apply_after: ahead(0.0013), from_status: "programada" }) }), wo(7, "verificada")];
+// Resumen de cada caso, igual que lo mantienen los triggers de la base de datos (thread_summary_*).
+for (const t of THREADS) {
+  const ms = MSGS.filter((m: A) => m.thread_id === t.id);
+  const last = ms.filter((m: A) => m.direction !== "sistema").sort((a: A, b: A) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+  const os = ORDERS.filter((o: A) => o.thread_id === t.id).sort((a: A, b: A) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")));
+  Object.assign(t, {
+    last_body: last ? String(last.body).slice(0, 160) : null, last_direction: last?.direction ?? null, last_author_participant_id: last?.author_participant_id ?? null,
+    pending_approval: ms.filter((m: A) => m.status === "aprobacion").length, failed_count: ms.filter((m: A) => m.status === "fallido").length,
+    order_status: os[0]?.status ?? null, step_pending: os.filter((o: A) => o.ai_pending && !(o.ai_pending as A).apply_after).length,
+  });
+}
 
 /* Reglas de la IA (paso 6): una con horario, otra con importe; resultados para ver «Pasar a automático» y «Volver a propuesta». */
 const AI_RULES = [
