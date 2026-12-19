@@ -4,11 +4,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { canManage, requireMembership } from "@/lib/agency/service";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { portalSummary } from "@/lib/agency/portals";
-import { IcBell, IcBrush, IcChevron, IcGlobe, IcMail, IcShield, IcUpload, IcUsers } from "@/components/panel/Icons";
+import { IcAgent, IcBell, IcBrush, IcChevron, IcGlobe, IcMail, IcShield, IcUpload, IcUsers } from "@/components/panel/Icons";
 import { getPrefs } from "@/lib/agency/notify";
 import { NOTIF_KINDS } from "@/lib/agency/notify-core";
 import { getLang } from "@/i18n/server";
 import { makeT } from "@/i18n/core";
+import { rulesView } from "@/lib/agency/decision";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,7 +21,8 @@ export default async function SettingsHub() {
   const m = await requireMembership("/panel/ajustes");
   const t = makeT(await getLang());
   const db = createAdminClient();
-  const [portals, { count: keys }, { count: members }, prefs, { count: devices }, { count: mail }] = await Promise.all([
+  const [rules, portals, { count: keys }, { count: members }, prefs, { count: devices }, { count: mail }] = await Promise.all([
+    rulesView(m.agency.id).then((b) => b.flatMap((x) => x.rows)),
     portalSummary(m.agency.id),
     db.from("agency_api_keys").select("id", { count: "exact", head: true }).eq("agency_id", m.agency.id).is("revoked_at", null),
     db.from("agency_members").select("user_id", { count: "exact", head: true }).eq("agency_id", m.agency.id),
@@ -43,6 +45,11 @@ export default async function SettingsHub() {
       href: "/panel/ajustes/avisos", icon: IcBell, title: t("Avisos", "Alerts"),
       text: t("Caducidades, alertas bloqueantes, plazos y lo que prepare la IA, en el panel y en tu móvil u ordenador.", "Expiry dates, blocking alerts, deadlines and what the AI prepares, in the dashboard and on your phone or computer."),
       meta: [t(`${prefs.kinds.length} de ${Object.keys(NOTIF_KINDS).length} tipos activados`, `${prefs.kinds.length} of ${Object.keys(NOTIF_KINDS).length} types on`), devices ? t(`${devices} dispositivo${devices === 1 ? "" : "s"} con avisos`, `${devices} device${devices === 1 ? "" : "s"} with alerts`) : t("Sin avisos en el móvil", "No alerts on your phone")],
+    },
+    {
+      href: "/panel/ajustes/reglas", icon: IcAgent, title: t("Reglas de la IA", "AI rules"),
+      text: t("Qué hace sola cada IA, qué te deja preparado para aprobar y qué decide siempre una persona.", "What each AI does on its own, what it prepares for your approval and what a person always decides."),
+      meta: [t(`${rules.filter((r) => r.mode === "sola").length} solas`, `${rules.filter((r) => r.mode === "sola").length} on their own`), t(`${rules.filter((r) => r.mode === "propuesta").length} con tu aprobación`, `${rules.filter((r) => r.mode === "propuesta").length} with your approval`), t(`${rules.filter((r) => r.mode === "persona").length} siempre una persona`, `${rules.filter((r) => r.mode === "persona").length} always a person`)],
     },
     {
       href: "/panel/ajustes/marca", icon: IcBrush, title: t("Marca y datos legales", "Branding and legal details"),

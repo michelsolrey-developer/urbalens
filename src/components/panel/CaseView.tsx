@@ -9,6 +9,7 @@ import {
   reviewMessageAction, sendCaseMessageAction,
 } from "@/app/panel/case-actions";
 import type { ActionState } from "@/app/panel/actions";
+import { MODE_HINT, MODE_LABEL, type Mode } from "@/lib/agency/decision-core";
 import { when } from "@/components/panel/CaseBoard";
 
 type Person = { id: string; name: string; role: string; channel: string; revoked: boolean; lastSeen: string | null; hasPhone: boolean; hasEmail: boolean };
@@ -41,7 +42,9 @@ function useDone(state: ActionState, cb: (s: ActionState) => void) {
   useEffect(() => { if (state !== last.current && (state.ok || state.error)) { last.current = state; if (state.ok) cb(state); } }, [state, cb]);
 }
 
-export function CaseView({ thread, state, participants, messages, order, incident, threshold, suggest, canOrder, canWrite, canApprove }: {
+export type AppliedRule = { label: [string, string]; mode: Mode; who: "gestor" | "propietario"; reasons: [string, string][]; canEdit: boolean };
+
+export function CaseView({ thread, state, participants, messages, order, incident, threshold, suggest, canOrder, canWrite, canApprove, rule }: {
   thread: { id: string; ref: string; subject: string; status: string; needsReply: boolean; where: string | null; createdLabel: string | null };
   state: { bucket: string; label: string; tone: string };
   participants: Person[];
@@ -51,6 +54,7 @@ export function CaseView({ thread, state, participants, messages, order, inciden
   threshold: number;
   suggest: { trade: string; suppliers: Pick[] } | null;
   canOrder: boolean; canWrite: boolean; canApprove: boolean;
+  rule?: AppliedRule | null;
 }) {
   const t = useT();
   const en = useLang() === "en";
@@ -167,6 +171,18 @@ export function CaseView({ thread, state, participants, messages, order, inciden
             </ul>
             <p className="cv-fine">{t("Cada persona solo ve su conversación. Nunca ven el teléfono ni el correo de los demás.", "Each person only sees their own conversation. They never see the others' phone or email.")}</p>
           </section>
+
+          {rule && (
+            <section className="card cv-box cv-rule" aria-labelledby="cv-rule-h">
+              <div className="cv-box-h">
+                <h2 id="cv-rule-h">{t("Regla aplicada", "Rule applied")}</h2>
+                <Link href="/panel/ajustes/reglas" className="linkish">{rule.canEdit ? t("Editar reglas", "Edit rules") : t("Ver reglas", "View rules")}</Link>
+              </div>
+              <p className="cv-inc-t">{L(rule.label)}</p>
+              <p className="cv-rule-mode"><span className={`rl-mode ${rule.mode}`}>{L(MODE_LABEL[rule.mode])}</span>{rule.who === "propietario" ? t("Decide el propietario.", "The owner decides.") : L(MODE_HINT[rule.mode])}</p>
+              {rule.reasons.length > 0 && <ul className="cv-rule-why">{rule.reasons.map((r) => <li key={r[0]}>{L(r)}</li>)}</ul>}
+            </section>
+          )}
 
           {incident && (
             <section className="card cv-box">

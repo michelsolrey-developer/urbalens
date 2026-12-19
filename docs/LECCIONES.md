@@ -72,3 +72,4 @@ pide «aprobar», no «escribir».
 - **Plazo pactado ≠ fin del contrato (2026-12-07).** En alquiler de vivienda, al pasar la fecha pactada el contrato sigue por la prórroga anual de la LAU (arts. 9 y 10). No cortes cobros ni muestres «termina» con una fecha pasada: usa `termEnd()` («fin del periodo en curso»).
 - **Tablas anchas en móvil (2026-12-07).** Una tabla con 8 columnas no cabe en 390 px: por debajo de 700 px se convierte en tarjetas con `data-label` en cada celda (ver `.rt-table`). El primer hijo de la fila puede ser `th`: usa `tr > :first-child`.
 - **Fechas ISO en texto para personas (2026-12-07).** «hasta el 2030-10-01» no se lee: usa `fecha()` («1 de octubre de 2030») en textos generados.
+- **Ningún campo de formulario se llama `reset` ni `submit` (2026-12-19).** `form.reset` queda tapado por el campo y React falla al limpiar el formulario tras la acción («fiber.reset is not a function»). Usa otro nombre (`defecto`).

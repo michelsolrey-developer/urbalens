@@ -10,6 +10,7 @@ import { getAgentChat, type AgentMessage } from "@/lib/ai/agent";
 import { executeAction } from "@/lib/agency/agent-tools";
 import { decisionNote, rejectionMessage } from "@/lib/agency/agent-core";
 import { getLang } from "@/i18n/server";
+import { recordOutcome, sameAsProposed } from "@/lib/agency/decision";
 
 const Body = z.object({
   action_id: z.string().min(1).max(40),
@@ -42,6 +43,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     next = { ...next, input, status: done.status, result: done.result };
     if (done.status === "hecha") await audit({ agencyId: r.m.agency.id, actor: "ia", userId: r.m.userId, role: r.m.role, action: "ia.accion", label: AI_ACTION[action.type] ?? action.type, entity: "chat", entityId: chat.id, via: "agente" });
   }
+
+  // Cómo acabó la propuesta: cuenta para que la autonomía se gane (o se pierda).
+  if (next.status === "descartada") await recordOutcome(r.m.agency.id, "asistente", action.type, "descartada", { ref: action.id, actor: r.m.userId });
+  else if (next.status === "hecha") await recordOutcome(r.m.agency.id, "asistente", action.type, sameAsProposed(next.input, action.input) ? "tal_cual" : "corregida", { ref: action.id, actor: r.m.userId });
 
   const actions = chat.actions.map((a) => (a.id === action.id ? next : a));
   // La decisión entra en el historial para que el agente la tenga en cuenta en el siguiente mensaje.

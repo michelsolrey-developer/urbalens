@@ -216,9 +216,10 @@ export async function postMessage(m: Membership, threadId: string, i: { lane: st
 }
 
 /** Aprueba un mensaje que esperaba revisión (con el texto corregido si hace falta) y lo pone en marcha. */
-export async function approveMessage(m: Membership, messageId: string, body?: string) {
+/** Aprueba un borrador (con o sin cambios). Devuelve si lo redactó la IA y si la persona lo cambió. */
+export async function approveMessage(m: Membership, messageId: string, body?: string): Promise<{ ai: boolean; changed: boolean }> {
   assertWritable(m.agency);
-  const { data } = await db().from("agency_messages").select("id, thread_id, status, channel").eq("id", messageId).eq("agency_id", m.agency.id).maybeSingle();
+  const { data } = await db().from("agency_messages").select("id, thread_id, status, channel, author_kind, body").eq("id", messageId).eq("agency_id", m.agency.id).maybeSingle();
   if (!data) throw new Error("Mensaje no encontrado.");
   if (data.status !== "aprobacion" && data.status !== "borrador") throw new Error("Este mensaje ya no está pendiente.");
   const at = new Date().toISOString();
@@ -231,11 +232,15 @@ export async function approveMessage(m: Membership, messageId: string, body?: st
   const { data: ok } = await db().from("agency_messages").update(patch).eq("id", messageId).eq("status", data.status).select("id").maybeSingle();
   if (!ok) throw new Error("Alguien ha cambiado este mensaje. Recarga la página.");
   await touch(data.thread_id, false);
+  return { ai: data.author_kind === "ia", changed: body !== undefined && body.trim().replace(/\s+/g, " ") !== String(data.body ?? "").trim().replace(/\s+/g, " ") };
 }
 
-export async function discardMessage(m: Membership, messageId: string) {
+/** Descarta un borrador. Devuelve si lo había redactado la IA. */
+export async function discardMessage(m: Membership, messageId: string): Promise<{ ai: boolean }> {
   assertWritable(m.agency);
+  const { data } = await db().from("agency_messages").select("author_kind").eq("id", messageId).eq("agency_id", m.agency.id).maybeSingle();
   await db().from("agency_messages").delete().eq("id", messageId).eq("agency_id", m.agency.id).in("status", ["aprobacion", "borrador"]);
+  return { ai: data?.author_kind === "ia" };
 }
 
 /** Aviso automático en el carril de alguien (o para el equipo, sin carril). */

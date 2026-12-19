@@ -97,6 +97,11 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
       { path: "nombre", label: t("Nombre", "Name"), kind: "text" }, { path: "telefono", label: t("Móvil", "Mobile"), kind: "text" }, { path: "email", label: "Email", kind: "text" },
     ];
     case "acceso_persona_caso": return [{ path: "accion", label: a.input.persona_nombre ? String(a.input.persona_nombre) : t("Persona", "Person"), kind: "select", options: [["nuevo_enlace", t("Crear un enlace nuevo", "Create a new link")], ["quitar", t("Quitar el acceso", "Remove access")]] }];
+    case "cambiar_regla": return [
+      { path: "modo", label: t(`Modo · ${String(a.input.accion_nombre ?? a.input.accion ?? "")}`, `Mode · ${String(a.input.accion_nombre ?? a.input.accion ?? "")}`), kind: "select", options: [["sola", t("Sola", "On its own")], ["propuesta", t("Propuesta", "Proposal")], ["persona", t("Siempre una persona", "Always a person")]] },
+      { path: "riesgo", label: t("Riesgo", "Risk"), kind: "select", options: [["bajo", t("Bajo", "Low")], ["medio", t("Medio", "Medium")], ["alto", t("Alto", "High")]] },
+      ...(a.input.max_eur != null ? [{ path: "max_eur", label: t("Importe máximo (€)", "Maximum amount (€)"), kind: "number" as const }] : []),
+    ];
     case "estado_caso": return [{ path: "estado", label: t("Caso", "Case"), kind: "select", options: [["cerrada", t("Cerrar", "Close")], ["abierta", t("Reabrir", "Reopen")]] }];
     case "encargar_trabajo": return [
       { path: "descripcion", label: t(`Trabajo para ${String(a.input.proveedor_nombre ?? "el proveedor")}`, `Job for ${String(a.input.proveedor_nombre ?? "the supplier")}`), kind: "textarea" },

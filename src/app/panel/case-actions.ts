@@ -1,4 +1,5 @@
 "use server";
+import { recordOutcome } from "@/lib/agency/decision";
 import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/agency/audit";
 import type { ActionKey } from "@/lib/agency/audit-core";
@@ -46,12 +47,14 @@ export async function reviewMessageAction(_: ActionState, fd: FormData): Promise
     const msg = id(fd, "message", "Mensaje");
     const m = await requireMember("mensaje.aprobar", at(thread), { entity: "mensaje", id: msg });
     if (str(fd, "decision") === "descartar") {
-      await discardMessage(m, msg);
+      const d = await discardMessage(m, msg);
+      if (d.ai) await recordOutcome(m.agency.id, "gestor", "responder_libre", "descartada", { ref: msg, actor: m.userId });
       refresh(thread);
       return { ok: true, message: "Borrador descartado." };
     }
     const body = fd.has("body") ? str(fd, "body") : undefined;
-    await approveMessage(m, msg, body);
+    const r = await approveMessage(m, msg, body);
+    if (r.ai) await recordOutcome(m.agency.id, "gestor", "responder_libre", r.changed ? "corregida" : "tal_cual", { ref: msg, actor: m.userId });
     refresh(thread);
     return { ok: true, message: "Aprobado y enviado." };
   });

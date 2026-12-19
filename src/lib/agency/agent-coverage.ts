@@ -7,7 +7,7 @@
 import type { ActionKey } from "./audit-core";
 import type { ToolName } from "./agent-core";
 
-export const COVERED_PREFIXES = ["proveedor.", "conversacion.", "mensaje.", "orden."] as const;
+export const COVERED_PREFIXES = ["proveedor.", "conversacion.", "mensaje.", "orden.", "reglas."] as const;
 
 export const AGENT_COVERAGE: Partial<Record<ActionKey, ToolName[] | { pendiente: string }>> = {
   "proveedor.crear": ["proponer_proveedor"],
@@ -23,4 +23,5 @@ export const AGENT_COVERAGE: Partial<Record<ActionKey, ToolName[] | { pendiente:
   "orden.aprobar": ["mover_orden"],
   "orden.propietario": ["mover_orden"],
   "orden.cancelar": ["mover_orden"],
+  "reglas.editar": ["cambiar_regla"],
 };

@@ -156,16 +156,27 @@ export async function listRuns(agencyId: string, statuses: string[], limit = 30,
 
 /** Aprobar y enviar por Gmail, marcar como enviada a mano o descartar una propuesta. */
 export async function decideRun(m: Membership, runId: string, status: "enviada" | "descartada" | "enviar", draft?: string | null) {
+  const { data: before } = await db().from("agency_agent_runs").select("agent_kind, action, draft, status").eq("id", runId).eq("agency_id", m.agency.id).maybeSingle();
+  // Cómo acabó la propuesta: cuenta para que la autonomía se gane (Ajustes › Reglas).
+  const outcome = async () => {
+    if (!before || before.status !== "propuesta") return;
+    const { recordOutcome, sameAsProposed, isScope } = await import("./decision");
+    if (!isScope(before.agent_kind)) return;
+    const o = status === "descartada" ? "descartada" : draft == null || sameAsProposed(draft, before.draft ?? "") ? "tal_cual" : "corregida";
+    await recordOutcome(m.agency.id, before.agent_kind, before.action, o, { ref: runId, actor: m.userId });
+  };
   if (status === "enviar") {
     const { sendReply } = await import("./connections");
     const ok = await sendReply(m.agency.id, runId, (draft ?? "").trim(), m.userId);
     if (ok === "limite") throw new Error("Esta cuenta ha llegado al límite diario de envíos de Google. Se podrá enviar mañana.");
     if (!ok) throw new Error("No se ha podido enviar desde Urbalens: vuelve a conectar el correo con permiso para enviar, o copia el texto y márcalo como enviado.");
+    await outcome();
     return;
   }
   const patch: Record<string, unknown> = { status, sent_via: status === "enviada" ? "manual" : null, decided_by: m.userId, decided_at: new Date().toISOString() };
   if (draft != null) patch.draft = draft.slice(0, 8000);
   await db().from("agency_agent_runs").update(patch).eq("id", runId).eq("agency_id", m.agency.id).eq("status", "propuesta");
+  await outcome();
 }
 
 /* ------------------------------ Mejoras propuestas ------------------------------ */

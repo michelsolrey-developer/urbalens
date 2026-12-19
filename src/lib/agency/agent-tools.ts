@@ -12,6 +12,8 @@ import { addParticipant, advanceOrder, approveMessage, askOwnerForQuote, caseBoa
 import { suggestSuppliers, TRADES, type Trade } from "@/lib/messaging/messaging-core";
 import { actionsFor, nextStep, WO_LABEL, type WOAction } from "@/lib/messaging/workorder-core";
 import type { ActionKey } from "./audit-core";
+import { rulesView, saveRule } from "./decision";
+import { MODE_LABEL, RISK_LABEL, type Scope } from "./decision-core";
 
 /*
  * Herramientas del agente. Todas las consultas se filtran por la agencia del usuario (el modelo nunca
@@ -195,6 +197,18 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
           actualizado: madrid(r.lastAt), enlace: `/panel/bandeja/${r.id}`,
         })) }) };
       }
+      case "ver_reglas": {
+        const ia = (p.data as { ia?: Scope }).ia;
+        const blocks = (await rulesView(m.agency.id)).filter((b) => !ia || b.scope === ia);
+        return { content: toolJson({ ias: blocks.map((b) => ({
+          ia: b.scope, nombre: b.title[0], activo: b.enabled,
+          acciones: b.rows.map((r) => ({
+            accion: r.key, nombre: r.label[0], riesgo: RISK_LABEL[r.risk][0], modo: MODE_LABEL[r.mode][0], modos_posibles: r.modes,
+            importe_max_eur: r.values.max_eur, horario: r.values.from && r.values.to ? `${r.values.from}–${r.values.to}` : null,
+            suelo_fijo: r.floor?.[0] ?? null, aprobadas_tal_cual: `${r.stats.ok} de ${r.stats.n}`, se_puede_pasar_a_automatico: r.promote, conviene_volver_a_propuesta: r.demote,
+          })),
+        })), enlace: "/panel/ajustes/reglas" }) };
+      }
       case "ver_caso": {
         const v = await threadView(m, (p.data as { id: string }).id);
         if (!v) return { content: "No hay ningún caso con ese id en la agencia.", isError: true };
@@ -344,6 +358,12 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         if (i.accion === "quitar") { await revokeParticipant(m, i.persona_id); return { status: "hecha", result: { text: "acceso quitado", links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } }; }
         const link = await renewLink(m, i.persona_id);
         return { status: "hecha", result: { text: `enlace nuevo (el anterior ya no funciona): ${link}`, links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "cambiar_regla": {
+        const i = p.data as { ia: Scope; accion: string; riesgo?: string | null; modo?: string | null; max_eur?: number | null; desde?: string | null; hasta?: string | null; volver_a_defecto?: boolean };
+        if (!(await allowed(m, "reglas.editar", "agente"))) throw new Error("Solo quien administra la agencia puede cambiar las reglas de la IA.");
+        await saveRule(m, i.ia, i.accion, { risk: i.riesgo, mode: i.modo, max_eur: i.max_eur, from: i.desde, to: i.hasta, reset: i.volver_a_defecto });
+        return { status: "hecha", result: { text: i.volver_a_defecto ? "regla devuelta a lo que propone Urbalens" : "regla cambiada", links: [{ label: "Ver las reglas", href: "/panel/ajustes/reglas" }] } };
       }
       case "estado_caso": {
         const i = p.data as { caso_id: string; estado: "abierta" | "cerrada" };

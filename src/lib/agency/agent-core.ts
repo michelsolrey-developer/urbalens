@@ -116,6 +116,14 @@ export const INPUTS = {
   anadir_persona_caso: z.object({ caso_id: uuid, papel: z.enum(["inquilino", "propietario", "residente", "otro"]), nombre: z.string().trim().min(1).max(160), telefono: z.string().trim().max(40).optional().nullable(), email: z.string().trim().max(200).optional().nullable() }),
   acceso_persona_caso: z.object({ caso_id: uuid, persona_id: uuid, accion: z.enum(["nuevo_enlace", "quitar"]), persona_nombre: z.string().trim().max(160).optional().nullable() }),
   estado_caso: z.object({ caso_id: uuid, estado: z.enum(["abierta", "cerrada"]) }),
+  ver_reglas: z.object({ ia: z.enum(["gestor", "asistente", "interesados", "documentacion", "anuncios", "captacion", "seguimiento"]).optional() }),
+  cambiar_regla: z.object({
+    ia: z.enum(["gestor", "asistente", "interesados", "documentacion", "anuncios", "captacion", "seguimiento"]), accion: z.string().trim().min(1).max(60), accion_nombre: z.string().trim().max(160).optional().nullable(),
+    riesgo: z.enum(["bajo", "medio", "alto"]).optional().nullable(), modo: z.enum(["sola", "propuesta", "persona"]).optional().nullable(),
+    max_eur: z.number().min(0).max(1_000_000).optional().nullable(),
+    desde: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().nullable(), hasta: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().nullable(),
+    volver_a_defecto: z.boolean().optional(),
+  }),
   encargar_trabajo: z.object({ caso_id: uuid, proveedor_id: uuid, proveedor_nombre: z.string().trim().max(160).optional().nullable(), descripcion: z.string().trim().min(3).max(2000), acceso: z.string().trim().max(600).optional().nullable(), pedir_presupuesto: z.enum(["si", "no"]).default("si") }),
   mover_orden: z.object({ caso_id: uuid, orden_id: uuid, accion: z.enum(["enviar", "aceptar", "rechazar", "aprobar", "verificar", "no_resuelto", "cancelar", "propietario"]), nota: z.string().trim().max(600).optional().nullable() }),
   archivar_archivos: z.object({
@@ -132,8 +140,8 @@ export const INPUTS = {
 } as const;
 
 export type ToolName = keyof typeof INPUTS;
-export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos", "proponer_proveedor", "activar_proveedor", "escribir_en_caso", "revisar_mensaje", "anadir_persona_caso", "acceso_persona_caso", "estado_caso", "encargar_trabajo", "mover_orden"]);
-export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos" | "proponer_proveedor" | "activar_proveedor" | "escribir_en_caso" | "revisar_mensaje" | "anadir_persona_caso" | "acceso_persona_caso" | "estado_caso" | "encargar_trabajo" | "mover_orden";
+export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos", "proponer_proveedor", "activar_proveedor", "escribir_en_caso", "revisar_mensaje", "anadir_persona_caso", "acceso_persona_caso", "estado_caso", "encargar_trabajo", "mover_orden", "cambiar_regla"]);
+export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos" | "proponer_proveedor" | "activar_proveedor" | "escribir_en_caso" | "revisar_mensaje" | "anadir_persona_caso" | "acceso_persona_caso" | "estado_caso" | "encargar_trabajo" | "mover_orden" | "cambiar_regla";
 
 export function parseInput<T extends ToolName>(name: T, input: unknown): { ok: true; data: z.infer<(typeof INPUTS)[T]> } | { ok: false; error: string } {
   const schema = INPUTS[name];
@@ -169,6 +177,8 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   anadir_persona_caso: "Preparando a la persona",
   acceso_persona_caso: "Preparando el cambio de acceso",
   estado_caso: "Preparando el cambio del caso",
+  ver_reglas: "Mirando las reglas de la IA",
+  cambiar_regla: "Preparando el cambio de la regla",
   encargar_trabajo: "Preparando el encargo",
   mover_orden: "Preparando el paso del trabajo",
   proponer_proveedor: "Preparando el proveedor",
@@ -200,6 +210,8 @@ export const TOOL_LABEL_EN: Record<ToolName, string> = {
   anadir_persona_caso: "Preparing the person",
   acceso_persona_caso: "Preparing the access change",
   estado_caso: "Preparing the case change",
+  ver_reglas: "Checking the AI rules",
+  cambiar_regla: "Preparing the rule change",
   encargar_trabajo: "Preparing the job",
   mover_orden: "Preparing the work step",
   proponer_proveedor: "Preparing the supplier",
@@ -229,6 +241,7 @@ export const ACTION_TITLE: Record<ActionType, string> = {
   anadir_persona_caso: "Añadir persona al caso",
   acceso_persona_caso: "Cambiar acceso al caso",
   estado_caso: "Cerrar o reabrir caso",
+  cambiar_regla: "Cambiar una regla de la IA",
   encargar_trabajo: "Encargar a proveedor",
   mover_orden: "Avanzar el trabajo",
 };
@@ -246,6 +259,7 @@ export const ACTION_TITLE_EN: Record<ActionType, string> = {
   anadir_persona_caso: "Add person to the case",
   acceso_persona_caso: "Change case access",
   estado_caso: "Close or reopen case",
+  cambiar_regla: "Change an AI rule",
   encargar_trabajo: "Assign to supplier",
   mover_orden: "Move the job forward",
 };
@@ -289,6 +303,7 @@ Qué puedes hacer:
 - Consultar los proveedores de la agencia (fontaneros, electricistas, cerrajeros…) con «buscar_proveedores» y «ver_proveedor». Para «¿a quién llamo para…?» pasa el «oficio» y la «zona»: vienen ordenados del más adecuado al menos. Dar de alta o editar un proveedor con «proponer_proveedor» (busca antes si ya existe; para editar pasa su «id») y pausarlo o reactivarlo con «activar_proveedor», siempre como propuesta. Los proveedores nunca ven el teléfono del inquilino ni del propietario.
 - Ver la bandeja de casos (incidencias con inquilinos, propietarios y proveedores) con «ver_bandeja». Por defecto trae lo que «te_necesita»: mensajes sin entregar, por responder o por aprobar, presupuestos por aprobar y trabajos por comprobar. Enlaza cada caso para que la persona lo abra.
 - Abrir un caso con «ver_caso» (personas con su id, mensajes por persona, borradores por aprobar con su id, la orden de trabajo y los pasos posibles). Para actuar, siempre como propuesta: «escribir_en_caso» (con «persona_id» le llega solo a esa persona; sin él es una nota interna), «revisar_mensaje» (aprobar o descartar un borrador), «anadir_persona_caso», «acceso_persona_caso», «estado_caso», «encargar_trabajo» (mira antes «buscar_proveedores» con el oficio) y «mover_orden». Cada persona solo ve su conversación: nunca pases a una los datos de contacto de otra.
+- Reglas de la IA (quién decide cada cosa): «ver_reglas» enseña, por IA, cada acción con su riesgo, su modo (sola, propuesta o siempre una persona), sus límites, cuántas propuestas se aprobaron tal cual y si se puede pasar a automático. Para cambiar una, «cambiar_regla», siempre como propuesta y solo para quien administra la agencia. Lo que tiene suelo fijo de Urbalens (temas legales, borrar, datos personales hacia fuera, gastar por encima del umbral) nunca puede quedar en «sola».
 - Archivar en el expediente del inmueble correcto los archivos que la persona adjunta en el chat (fotos, planos, vídeos y documentos) con «archivar_archivos».
 
 Archivos adjuntos:
@@ -355,6 +370,8 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   anadir_persona_caso: "Prepara añadir a alguien al caso (inquilino, propietario, residente u otro) con su propia conversación. Para proveedores usa «encargar_trabajo». Devuelve su enlace seguro al confirmar.",
   acceso_persona_caso: "Prepara crear un enlace nuevo para alguien del caso (el anterior deja de funcionar) o quitarle el acceso. No se aplica hasta que la persona confirme.",
   estado_caso: "Prepara cerrar o reabrir un caso. No se aplica hasta que la persona confirme.",
+  ver_reglas: "Reglas de decisión de la IA de la agencia: por IA (gestor, asistente y cada agente), cada acción con su clave, riesgo, modo actual (sola, propuesta o persona), modos posibles, límites (importe máximo, horario), si tiene suelo fijo y por qué, y las aprobadas tal cual de las últimas 50. «ia» filtra por una.",
+  cambiar_regla: "Prepara cambiar la regla de una acción de una IA: «riesgo», «modo», «max_eur» (importe máximo), «desde»/«hasta» (horario, HH:MM) o «volver_a_defecto». Usa la clave de «ver_reglas» en «accion». Solo para administradores; el suelo fijo no se puede poner en «sola». No se aplica hasta que la persona confirme.",
   encargar_trabajo: "Prepara encargar la incidencia del caso a un proveedor activo y avisarle. «pedir_presupuesto»: si o no. El proveedor nunca recibe el teléfono del inquilino ni del propietario. No se encarga hasta que la persona confirme.",
   mover_orden: "Prepara un paso de la orden de trabajo: enviar, aceptar, rechazar, aprobar el presupuesto, verificar, no_resuelto, cancelar o propietario (pedirle que apruebe un presupuesto que supera el umbral). Usa solo los pasos que «ver_caso» da como posibles. No se aplica hasta que la persona confirme.",
   ver_bandeja: "Casos de la bandeja con su estado («Responder a Elena», «Presupuesto por aprobar», «Esperando al proveedor»…), el inmueble, las personas y el último mensaje. «vista»: te_necesita (por defecto), esperando, en_marcha, todos o cerrados. «terminos» busca en referencia, asunto, dirección y nombres.",

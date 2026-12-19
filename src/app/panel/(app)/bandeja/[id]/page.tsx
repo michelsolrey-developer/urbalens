@@ -9,6 +9,8 @@ import { caseState, TRADES } from "@/lib/messaging/messaging-core";
 import { FINAL, needsOwner, nextStep } from "@/lib/messaging/workorder-core";
 import { getLang } from "@/i18n/server";
 import { makeT } from "@/i18n/core";
+import { decideFor } from "@/lib/agency/decision";
+import { canManage } from "@/lib/agency/service";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -46,6 +48,11 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
     ...active.filter((s) => !top.has(s.id)).map((s) => ({ id: s.id, name: s.name, company: s.company, fit: false, why: s.trades.map((x) => TRADES[x as keyof typeof TRADES] ?? x).join(", ") || null })),
   ] : [];
 
+  // La regla que aplica ahora mismo (sin IA): presupuesto por aprobar, respuesta pendiente o encargo por hacer.
+  const pending = v.messages.some((x) => x.status === "aprobacion");
+  const ruleAction = openOrder?.status === "presupuestada" && openOrder.quote_amount != null ? "presupuesto" : pending || v.thread.needsReply ? "responder_libre" : canOrder ? "encargar" : null;
+  const applied = ruleAction && v.thread.status !== "cerrada" ? await decideFor(m.agency.id, "gestor", ruleAction, { amount: ruleAction === "presupuesto" ? openOrder?.quote_amount ?? null : null }) : null;
+
   return (
     <PanelShell m={m} current="/panel/bandeja/caso">
       <CaseView
@@ -63,6 +70,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
         canOrder={canOrder}
         canWrite={can(m.role, "escribir")}
         canApprove={can(m.role, "aprobar")}
+        rule={applied ? { label: applied.spec.label, mode: applied.decision.mode, who: applied.decision.who, reasons: applied.decision.reasons, canEdit: canManage(m) } : null}
       />
     </PanelShell>
   );

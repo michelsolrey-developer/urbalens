@@ -123,6 +123,7 @@ export const ACTIONS = {
   "portal.feed": { perm: "administrar", label: "Crear o cambiar el feed de portales" },
   "portal.conexion": { perm: "administrar", label: "Conectar un portal" },
   "registro.ver": { perm: "administrar", label: "Ver el registro de actividad" },
+  "reglas.editar": { perm: "administrar", label: "Cambiar las reglas de la IA" },
 } as const satisfies Record<string, { perm: Perm; label: string }>;
 
 export type ActionKey = keyof typeof ACTIONS;
@@ -147,7 +148,7 @@ export const AI_ACTION: Record<string, string> = {
   mover_oportunidad: "Mover una oportunidad", proponer_nota: "Añadir una nota", archivar_archivos: "Archivar documentos",
   proponer_proveedor: "Guardar un proveedor", activar_proveedor: "Pausar o reactivar un proveedor",
   escribir_en_caso: "Escribir en un caso", revisar_mensaje: "Revisar un mensaje del Gestor IA", anadir_persona_caso: "Añadir a alguien a un caso",
-  acceso_persona_caso: "Cambiar el acceso de alguien a un caso", estado_caso: "Cerrar o reabrir un caso", encargar_trabajo: "Encargar un trabajo a un proveedor", mover_orden: "Avanzar una orden de trabajo",
+  acceso_persona_caso: "Cambiar el acceso de alguien a un caso", estado_caso: "Cerrar o reabrir un caso", encargar_trabajo: "Encargar un trabajo a un proveedor", mover_orden: "Avanzar una orden de trabajo", cambiar_regla: "Cambiar una regla de la IA",
 };
 export const AGENT_NAME: Record<string, string> = { interesados: "Agente de interesados", documentacion: "Agente de documentación", anuncios: "Agente de anuncios", seguimiento: "Agente de seguimiento" };
 
