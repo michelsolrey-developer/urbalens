@@ -411,7 +411,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
 .pw-toggle { position: absolute; top: 0; right: 2px; bottom: 0; min-width: 44px; padding: 0 14px; border: 0; border-radius: var(--r-btn); background: transparent; color: var(--accent); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 .pw-toggle:hover { background: var(--accent-soft); }
 .pw-hint { font-size: 13px; color: var(--muted); }
-.pw-label .auth-link { margin-block: -10px; }
+.pw-label .auth-link { margin-block: -10px; font-size: 13px; color: var(--muted); text-decoration-color: color-mix(in oklab, var(--muted) 50%, transparent); }
+.pw-label .auth-link:hover { color: var(--ink); }
 .pw-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* Pantalla de acceso: tarjeta centrada sobre un degradado de marca con grano fino; sin menú ni pie. */
 .auth-screen { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; position: relative; isolation: isolate; overflow: hidden;
