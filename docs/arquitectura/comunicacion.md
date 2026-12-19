@@ -92,6 +92,12 @@ asignar) → `agency_messages` (`recibido`) → aviso al equipo.
 - **Resumen de caso (2026-12-19).** Cada caso guarda su último mensaje, cuántos esperan aprobación o fallaron, el
   estado de la orden y si hay un paso del Gestor IA por confirmar. Lo mantienen triggers (`thread_summary_*`) al
   escribir, así que la bandeja es una consulta con índice en vez de leer 1.000 mensajes y órdenes por carga.
+- **Avisos en directo (2026-12-19).** La bandeja, el caso y la vista general se actualizan solos. Triggers en casos,
+  informes, archivos y propuestas de agentes emiten con `realtime.send` un aviso sin contenido (`{tipo, id}`) al canal
+  privado `agencia:<agency_id>`; una política en `realtime.messages` deja escucharlo solo a miembros de la agencia.
+  El panel (`LiveRefresh`) agrupa los avisos (uno cada 1,5 s como mucho), no hace nada con la pestaña oculta y pide
+  la página al servidor, que aplica permisos como siempre. Sustituye al sondeo de 6 s de la vista general.
+  Los portales sin cuenta no lo usan (fase 2).
 - **Modelo por tarea (2026-12-19).** Lo corto y repetido (Gestor IA) va con el modelo rápido (`ANTHROPIC_FAST_MODEL`,
   Haiku) y caché de instrucciones; si lo rechaza, se repite con el completo (`ANTHROPIC_MODEL`).
 - Un número de WhatsApp de Urbalens al principio (mensajes firmados con el nombre de la agencia); cada agencia con

@@ -4,7 +4,8 @@ import { requireMembership } from "@/lib/agency/service";
 import { DOC_LABEL, type Alert, type DocKind } from "@/lib/agency/alerts";
 import { Dashboard, MONTHS_SHORT, type DashboardData } from "@/components/panel/Dashboard";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
-import { AgentsLive } from "@/components/panel/AgentsLive";
+import { LiveRefresh } from "@/components/panel/LiveRefresh";
+import { liveAgency } from "@/lib/agency/live";
 import { buildApprovals, buildWorking } from "@/lib/agency/overview-core";
 import { overviewAnalytics } from "@/lib/agency/analytics";
 import { madridDay, madridDayStartIso, madridMonth, madridMonthsBack } from "@/lib/time";
@@ -167,7 +168,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <ProcessQueue pending={pending} />
-      <AgentsLive active={working.length > 0} />
+      <LiveRefresh agencyId={liveAgency(m.agency.id)} />
       <Dashboard d={data} name={firstName(m.email)} lang={lang} />
     </>
   );

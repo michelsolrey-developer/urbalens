@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { CaseBoard, type CaseRow } from "@/components/panel/CaseBoard";
 import { requireMembership } from "@/lib/agency/service";
+import { LiveRefresh } from "@/components/panel/LiveRefresh";
+import { liveAgency } from "@/lib/agency/live";
 import { caseBoard, inbox } from "@/lib/messaging/service";
 import { getLang } from "@/i18n/server";
 import { makeT } from "@/i18n/core";
@@ -24,6 +26,7 @@ export default async function InboxPage() {
       title={t("Bandeja", "Inbox")}
       sub={t("El Gestor IA atiende a inquilinos, propietarios y proveedores. Aquí ves lo que necesita a una persona.", "The AI manager handles tenants, owners and suppliers. Here you see what needs a person.")}
     >
+      <LiveRefresh agencyId={liveAgency(m.agency.id)} kinds={["caso"]} />
       <CaseBoard rows={rows} closed={closed} />
     </PanelShell>
   );

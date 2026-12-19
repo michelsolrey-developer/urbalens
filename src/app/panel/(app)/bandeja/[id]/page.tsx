@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { CaseView } from "@/components/panel/CaseView";
+import { LiveRefresh } from "@/components/panel/LiveRefresh";
+import { liveAgency } from "@/lib/agency/live";
 import { requireMembership } from "@/lib/agency/service";
 import { can } from "@/lib/agency/roles-core";
 import { listSuppliers, suggestForIncident, threadView } from "@/lib/messaging/service";
@@ -57,6 +59,7 @@ export default async function CasePage({ params }: { params: Promise<{ id: strin
 
   return (
     <PanelShell m={m} current="/panel/bandeja/caso">
+      <LiveRefresh agencyId={liveAgency(m.agency.id)} kinds={["caso"]} id={v.thread.id} />
       <CaseView
         thread={{ ...v.thread, createdLabel: null }}
         state={state}
