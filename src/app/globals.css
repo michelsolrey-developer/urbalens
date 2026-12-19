@@ -315,7 +315,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
 .dc-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
 .dc-cal .wd { font-size: 12px; color: var(--muted); padding-bottom: 4px; font-weight: 500; }
 .dd { position: relative; height: 40px; display: grid; place-items: center; font-size: 14px; border-radius: var(--r-md); font-variant-numeric: tabular-nums; }
-.dd.out { color: var(--muted); opacity: .45; }
+.dd.out { color: #6B706D; }
 .dd.today { outline: 1.5px solid var(--accent); outline-offset: -1.5px; font-weight: 600; }
 .dd.hit { background: var(--warn-soft); color: var(--warn); font-weight: 600; cursor: help; }
 .dd i { position: absolute; top: 2px; right: 3px; font-size: 11px; font-style: normal; background: var(--warn); color: var(--surface); border-radius: 999px; min-width: 14px; height: 14px; display: grid; place-items: center; }
@@ -960,9 +960,30 @@ textarea.input.txt { font-family: var(--f-body); font-size: 15px; min-height: 0;
 @media (pointer: coarse) {
   .btn, .btn.sm, .input, .app-burger, .app-icbtn, .app-search button, .ag-clip, .toggle, .as-link, .dc-month a { min-height: 44px; }
   .app-burger, .app-icbtn, .dc-month a, .ag-clip, .app-search button { min-width: 44px; }
-  .mm-bar button, .ld-stages button, .af-picker li button, .auto-tabs button, .sf-kind button { min-height: 40px; }
+  .mm-bar button, .ld-stages button, .af-picker li button, .auto-tabs button, .sf-kind button, .bo-tab { min-height: 44px; }
   .app-nav a, .app-nav button { min-height: 44px; }
-  .pt-feats label, .crm-roles label:not(.field) { min-height: 40px; }
+  .pt-feats label, .crm-roles label:not(.field), .crm-check { min-height: 44px; }
+  .ov-input input { min-height: 44px; }
+  .dc-exp { gap: 0; }
+  .dc-exp li { align-items: center; min-height: 44px; }
+  .dc-exp a { padding-block: 12px; }
+  /* Controles pequeños a la vista: la zona que se pulsa crece con un área invisible y el diseño no cambia. */
+  .ov-chips a, .crm-filter .chip, .dc-more, .t-13:is(a), .mk-tabs button { position: relative; }
+  .ov-chips a::after, .crm-filter .chip::after, .dc-more::after, .t-13:is(a)::after, .mk-tabs button::after { content: ""; position: absolute; inset: -12px -4px; }
+  .ov-chips a::after { inset: -5px -2px; }
+  .dc-more::after { inset: -3px -2px; }
+  .ag-tabs a, .as-chips button, .ana-filters select { min-height: 44px; }
+  .ag-tabs a { display: inline-flex; align-items: center; }
+  .as-send { min-width: 44px; min-height: 44px; }
+  .ana-data summary { padding-block: 12px; }
+  .sp-filter button, .chips a.chip, .ana-filters .grp a, .ag-seg button { position: relative; }
+  .sp-filter button::after, .chips a.chip::after, .ana-filters .grp a::after, .ag-seg button::after { content: ""; position: absolute; inset: -8px -2px; }
+}
+/* Móvil: las pestañas del inmueble van en una sola fila que se desliza, en vez de varias filas altas. */
+@media (max-width: 640px) {
+  .vp-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: calc(100% + 16px); margin-right: -16px; }
+  .vp-tabs::-webkit-scrollbar { display: none; }
+  .vp-tabs > * { flex: none; }
 }
 
 /* Móvil: las cifras clave pasan a un carril horizontal que se desliza, en lugar de una columna muy alta. */
@@ -1810,7 +1831,9 @@ table.tbl.bo-compact { min-width: 0; }
 @media (max-width: 1180px) { .cap-board { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .cap-board { grid-template-columns: 1fr; } }
 .cap-facts { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
-.cap-facts dl { margin: 0; display: grid; gap: 8px; }
+.cap-facts dl, .cap-facts .cap-dl { margin: 0; display: grid; gap: 8px; }
+.cap-facts .cap-dl > p { margin: 0; }
+.cap-facts .cap-dl > p small { display: block; color: var(--muted); font-size: 12px; }
 .cap-facts dt { font-size: 13px; color: var(--muted); }
 .cap-facts dd { margin: 0; }
 .cap-facts dd small { display: block; color: var(--muted); font-size: 12px; }
@@ -1982,7 +2005,7 @@ html:has(.md[open]) { overflow: hidden; }
 .bj-addr { color: var(--muted); }
 .bj-last { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bj-people { display: flex; }
-.bj-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--soft); color: var(--muted); border: 2px solid var(--surface); flex: none; }
+.bj-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--soft); color: var(--muted); border: 2px solid var(--surface); flex: none; }
 .bj-av + .bj-av { margin-left: -8px; }
 .bj-av.r-inquilino, .bj-av.r-residente { background: #E6EEF7; color: #2F5D8A; }
 .bj-av.r-propietario { background: var(--no-soft); color: var(--no); }

@@ -95,6 +95,7 @@ footer.site .foot-legal { margin-top: 26px; padding-top: 16px; border-top: 1px s
 /* Banda de agencias (oscura en ambos temas) */
 .lp-dark { background: #0E1C1B; color: #E9EFEE; border-radius: 24px; padding: clamp(24px, 5vw, 56px); margin-top: 72px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 40px; align-items: center; }
 .lp-dark .eyebrow { color: #8FB8B3; }
+.lp-dark .mk .eyebrow { color: var(--accent); }
 .lp-dark h2 { font-family: var(--f-display); font-size: clamp(32px, 4.2vw, 52px); line-height: 1.02; margin: 10px 0 14px; }
 .lp-dark h2 em { color: #6FD3C8; }
 .lp-dark p { color: #B5C4C2; margin: 0 0 14px; }
