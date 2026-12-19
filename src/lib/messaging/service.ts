@@ -190,17 +190,19 @@ const outboundStatus = (c: Channel): MessageStatus => (c === "enlace" ? "enviado
 
 /**
  * Lo que el Gestor IA dejó programado y ya ha pasado su rato para deshacerlo, sale: por enlace queda enviado
- * (la persona lo ve en su portal) y por WhatsApp o correo pasa a la cola de envío. Sin tareas programadas:
- * se resuelve al leer el caso, la bandeja o el portal.
+ * (la persona lo ve en su portal) y por WhatsApp o correo pasa a la cola de envío. Sin `threadIds`, recorre
+ * todas las agencias: lo llama el reloj de cada minuto (/api/cron/cola). Con `threadIds`, solo esos casos:
+ * lo usa el Gestor IA cuando algo de riesgo bajo sale al momento. Las lecturas no escriben nunca.
  */
-export async function settle(threadIds: string[]) {
-  if (!threadIds.length) return;
+export async function settle(threadIds?: string[]) {
+  if (threadIds && !threadIds.length) return;
   const now = new Date().toISOString();
   // Pasos de órdenes que el Gestor IA dejó programados y ya han pasado su margen para deshacer.
-  await (await import("./gestor-orders")).settleOrders(threadIds).catch(() => {});
+  await (await import("./gestor-orders")).settleOrders(threadIds).catch((e) => console.error("pasos del gestor", e));
+  const scope = <Q extends { in: (c: string, v: string[]) => Q }>(q: Q) => (threadIds ? q.in("thread_id", threadIds) : q);
   await Promise.all([
-    db().from("agency_messages").update({ status: "enviado", sent_at: now }).in("thread_id", threadIds).eq("status", "programado").eq("channel", "enlace").lte("send_after", now),
-    db().from("agency_messages").update({ status: "en_cola" }).in("thread_id", threadIds).eq("status", "programado").neq("channel", "enlace").lte("send_after", now),
+    scope(db().from("agency_messages").update({ status: "enviado", sent_at: now })).eq("status", "programado").eq("channel", "enlace").lte("send_after", now),
+    scope(db().from("agency_messages").update({ status: "en_cola" })).eq("status", "programado").neq("channel", "enlace").lte("send_after", now),
   ]);
 }
 
@@ -343,7 +345,6 @@ export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" 
   const threads = ts ?? [];
   if (!threads.length) return [];
   const ids = threads.map((t) => t.id);
-  await settle(ids);
   const [{ data: msgs }, { data: pend }, { data: parts }, { data: wos }] = await Promise.all([
     db().from("agency_messages").select("thread_id, body, direction, author_participant_id, status, created_at").in("thread_id", ids).neq("direction", "sistema").order("created_at", { ascending: false }).limit(1000),
     db().from("agency_messages").select("thread_id, status").in("thread_id", ids).in("status", ["aprobacion", "fallido"]).limit(1000),
@@ -404,7 +405,6 @@ export async function threadView(m: Membership, threadId: string) {
   if (!UUID.test(threadId)) return null;
   const { data: t } = await db().from("agency_threads").select("id, ref, subject, status, needs_reply, asset_id, incident_id, created_at, ai_paused, ai_paused_at, agency_assets(title, address)").eq("id", threadId).eq("agency_id", m.agency.id).maybeSingle();
   if (!t) return null;
-  await settle([threadId]);
   const [{ data: ps }, { data: ms }, { data: os }, { data: inc }, { data: ag }] = await Promise.all([
     db().from("agency_thread_participants").select(P_COLS).eq("thread_id", threadId).order("created_at"),
     db().from("agency_messages").select(M_COLS).eq("thread_id", threadId).order("created_at").limit(1000),
@@ -426,7 +426,6 @@ export async function threadView(m: Membership, threadId: string) {
 
 /** Lo que ve un participante en su portal: solo su carril y lo que le toca de la orden. */
 export async function participantView(p: { id: string; thread_id: string; agency_id: string; role: Role; supplier_id: string | null }) {
-  await settle([p.thread_id]);
   const [{ data: t }, { data: ms }, { data: os }] = await Promise.all([
     db().from("agency_threads").select("ref, subject, status, agency_assets(title, address), agencies(name, brand_color, logo_url, contact_phone, contact_email)").eq("id", p.thread_id).maybeSingle(),
     db().from("agency_messages").select(M_COLS).eq("thread_id", p.thread_id).eq("lane_participant_id", p.id).order("created_at").limit(500),

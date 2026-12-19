@@ -84,6 +84,11 @@ asignar) → `agency_messages` (`recibido`) → aviso al equipo.
 
 - Índices por `(agency_id, …)` y por hilo y fecha; paginación por cursor en la bandeja.
 - Envíos y procesado en la cola con concurrencia por agencia; manejadores idempotentes.
+- **Reloj de cada minuto (2026-12-19).** Lo programado (pasos del Gestor IA, mensajes con rato para deshacer,
+  envíos de los agentes y trabajos de la cola) sale a su hora aunque nadie abra el panel. `pg_cron` en Supabase
+  comprueba cada minuto `cron_work_due()` y, solo si hay algo, llama a `/api/cron/cola` con `pg_net`. La clave
+  (`cron_tick_key`) se genera dentro de la base de datos, vive cifrada en el Vault y la ruta la comprueba allí
+  (`cron_tick_ok`). Las lecturas (bandeja, caso, portal) ya no escriben. Respaldo: la tarea diaria de Vercel.
 - Un número de WhatsApp de Urbalens al principio (mensajes firmados con el nombre de la agencia); cada agencia con
   su propio número más adelante (alta integrada de Meta), sin cambiar el modelo.
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { env } from "@/lib/env";
 import { dailyConnections, purgeLeadDocuments } from "@/lib/agency/connections";
 import { runDue } from "@/lib/jobs/all";
+import { settle } from "@/lib/messaging/service";
 import { weeklyImprovements } from "@/lib/agency/agents";
 import { dailyAgents } from "@/lib/agency/agents-ops";
 import { monthlyOwnerReports } from "@/lib/agency/rentals";
@@ -16,6 +17,8 @@ export async function GET(req: Request) {
   const suggested = await weeklyImprovements().catch((e) => { console.error("mejoras", e); return 0; });
   const agencies = await dailyAgents().catch((e) => { console.error("agentes", e); return 0; });
   const reports = await monthlyOwnerReports().catch((e) => { console.error("informes propietario", e); return 0; });
+  // Respaldo del reloj de cada minuto: si pg_cron fallara, lo programado sale al menos una vez al día.
+  await settle().catch((e) => console.error("programados", e));
   const r = await runDue({ budgetMs: 270_000, limit: 20 });
   return NextResponse.json({ ok: true, purged, suggested, agencies, reports, ...r });
 }

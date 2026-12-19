@@ -4,7 +4,7 @@
 - Antes de cada commit: `npm run typecheck`, `npm run lint` (sin errores) y `npm test`. Si tocas rutas o dependencias, también `npm run build`.
 - Cada push a `main` despliega en Vercel (producción). Comprueba que el despliegue queda en READY.
 - Migraciones de base de datos: un archivo en `supabase/migrations/` por cambio, y aplicado en el proyecto Supabase `urbalens` (kpnzyraggcpyjxfheyiy).
-- Secretos solo en variables de entorno de Vercel; nunca en el código ni en el chat.
+- Secretos solo en variables de entorno de Vercel; nunca en el código ni en el chat. Única excepción: la clave del reloj de cada minuto (`cron_tick_key`), que se genera y vive cifrada en el Vault de Supabase (decisión de Michel, 2026-12-19).
 - Textos de la interfaz en español. Urbalens da información con fuente, nunca asesoramiento jurídico.
 - Lee `docs/LECCIONES.md` antes de tocar la interfaz y añade ahí cada error que se repita.
 - **Paridad con el agente de IA.** Toda acción nueva del panel tiene su herramienta en el agente de la agencia (consulta, o propuesta que la persona confirma) y pasa por la misma función del servidor, el mismo permiso y el mismo registro. Se declara en `src/lib/agency/agent-coverage.ts`; el test falla si falta.

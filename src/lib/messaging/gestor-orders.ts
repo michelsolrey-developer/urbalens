@@ -116,9 +116,11 @@ async function ownerDecision(agencyId: string, incidentId: string, approved: boo
   await audit({ agencyId, actor: "ia", action: "propietario.presupuesto", label: body.slice(0, 200), entity: "incidencia", entityId: incidentId, via: "sistema" });
 }
 
-/** Aplica lo que ya ha pasado su margen para deshacer. Se llama al abrir la bandeja o un caso (sin cron). */
-export async function settleOrders(threadIds: string[]) {
-  const { data } = await db().from("agency_work_orders").select("id, agency_id, ai_pending").in("thread_id", threadIds).not("ai_pending", "is", null).limit(50);
+/** Aplica lo que ya ha pasado su margen para deshacer. Sin `threadIds`, en todas las agencias (reloj de cada minuto). */
+export async function settleOrders(threadIds?: string[]) {
+  let q = db().from("agency_work_orders").select("id, agency_id, ai_pending").not("ai_pending", "is", null);
+  if (threadIds) q = q.in("thread_id", threadIds);
+  const { data } = await q.limit(50);
   const now = Date.now();
   for (const r of data ?? []) {
     const p = r.ai_pending;
