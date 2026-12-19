@@ -89,7 +89,7 @@ export async function saveContractData(m: Membership, c: ContractRow, data: Cont
   if (c.status !== "borrador") throw new Error("El contrato está validado: vuelve a borrador para cambiarlo.");
   const [facts, parties] = await Promise.all([contractFacts(c.asset_id), partiesFor(m.agency.id, data)]);
   const checks = contractChecks(c.kind, data, facts, parties);
-  await createAdminClient().from("agency_contracts").update({ data, checks, updated_at: new Date().toISOString() }).eq("id", c.id);
+  await createAdminClient().from("agency_contracts").update({ data, checks, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", c.id);
   return checks;
 }
 
@@ -143,7 +143,7 @@ export async function generateContract(m: Membership, c: ContractRow) {
   const [facts, parties] = await Promise.all([contractFacts(c.asset_id), partiesFor(m.agency.id, c.data)]);
   const checks = contractChecks(c.kind, c.data, facts, parties);
   if (!canGenerate(checks)) {
-    await createAdminClient().from("agency_contracts").update({ checks, updated_at: new Date().toISOString() }).eq("id", c.id);
+    await createAdminClient().from("agency_contracts").update({ checks, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", c.id);
     throw new Error("Hay comprobaciones en rojo: resuélvelas antes de redactar el contrato.");
   }
   const clauses = c.kind === "alquiler" ? { obligatorias: RENTAL_CLAUSES, opcionales: RENTAL_OPTIONAL } : { obligatorias: DEPOSIT_CLAUSES, opcionales: DEPOSIT_OPTIONAL };
@@ -169,7 +169,7 @@ Sustituye cada {{variable}} por su valor de <datos>. Las partes están en _parte
   await createAdminClient().from("agency_contracts").update({
     body, notes_for_agent: [...qa, ...notes].join("\n"), checks, generated_at: now, updated_at: now, checklist: {},
     start_date: rental?.inicio ?? null, end_date: end, monthly_rent: rental?.renta_mensual ?? null,
-  }).eq("id", c.id);
+  }).eq("agency_id", m.agency.id).eq("id", c.id);
   await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: c.asset_id, kind: "sistema", actor: "ia", section: "contrato", done_at: new Date().toISOString(), body: `El agente de contratos ha redactado el ${c.kind === "alquiler" ? "contrato de alquiler" : "contrato de arras"}.`, created_by: m.userId });
 }
 
@@ -194,7 +194,7 @@ export async function validateContract(m: Membership, c: ContractRow, checked: R
   const checks = contractChecks(c.kind, c.data, facts, parties);
   if (!canGenerate(checks)) throw new Error("Han aparecido comprobaciones en rojo desde que se generó: revísalas.");
   const now = new Date().toISOString();
-  await createAdminClient().from("agency_contracts").update({ status: "validado", checklist: { ...checked, _por: m.email, _version: c.template_version }, validated_by: m.userId, validated_at: now, checks, updated_at: now }).eq("id", c.id);
+  await createAdminClient().from("agency_contracts").update({ status: "validado", checklist: { ...checked, _por: m.email, _version: c.template_version }, validated_by: m.userId, validated_at: now, checks, updated_at: now }).eq("agency_id", m.agency.id).eq("id", c.id);
   await createAdminClient().from("agency_activities").insert({ agency_id: m.agency.id, asset_id: c.asset_id, kind: "sistema", actor: "sistema", section: "contrato", done_at: new Date().toISOString(), body: `Contrato de ${c.kind} validado por ${m.email ?? "la agencia"} (plantilla ${c.template_version}).`, created_by: m.userId });
   await recomputeAlerts(c.asset_id);
 }

@@ -107,8 +107,8 @@ export async function addChatToPortfolio(m: Membership, chat: Chat) {
   const operation = operationFromReport(rep);
   const { ids } = await addAssets(m.agency.id, [{ address: chat.address, ref_catastral: chat.ref_catastral, operation }], { source: "asistente", agentId: m.userId });
   const assetId = ids[0];
-  await db.from("agency_assets").update({ report_id: chat.report_id, property_id: rep?.property_id ?? null, report_status: "listo", updated_at: new Date().toISOString() }).eq("id", assetId);
+  await db.from("agency_assets").update({ report_id: chat.report_id, property_id: rep?.property_id ?? null, report_status: "listo", updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", assetId);
   await recomputeAlerts(assetId);
-  await db.from("agency_chats").update({ asset_id: assetId, updated_at: new Date().toISOString() }).eq("id", chat.id);
+  await db.from("agency_chats").update({ asset_id: assetId, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", chat.id);
   return assetId;
 }

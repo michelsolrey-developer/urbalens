@@ -148,7 +148,7 @@ export function agentStream(m: Membership, chat: AgentChat, question: string, la
       try {
         const at = new Date().toISOString();
         const next: AgentMessage[] = [...chat.messages, { role: "user" as const, text: question, at, ...(attachments.length ? { attachments } : {}) }, { role: "assistant" as const, text: text.trim(), at, ...(actions.length ? { actions: actions.map((a) => a.id) } : {}) }].slice(-MAX_SAVED);
-        await createAdminClient().from("agency_chats").update({ messages: next, actions: [...chat.actions, ...actions].slice(-200), updated_at: at }).eq("id", chat.id);
+        await createAdminClient().from("agency_chats").update({ messages: next, actions: [...chat.actions, ...actions].slice(-200), updated_at: at }).eq("agency_id", m.agency.id).eq("id", chat.id);
       } catch (e) { console.error("agent save", e); }
       // Medición para comparar el modo código con el normal (Vercel → Logs, buscar «agent timing»).
       console.info("agent timing", JSON.stringify({ mode: codeMode ? "code" : "direct", ms: Date.now() - t0, finished, ...stats }));

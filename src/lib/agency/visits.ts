@@ -28,7 +28,7 @@ export async function saveVisitSettings(m: Membership, s: VisitSettings) {
 
 /** Enlace de reserva para un interesado y un inmueble (se reutiliza mientras no caduque). */
 export async function visitLink(agencyId: string, leadId: string, assetId: string) {
-  const { data: cur } = await db().from("agency_visit_links").select("token").eq("lead_id", leadId).eq("asset_id", assetId).gt("expires_at", new Date().toISOString()).limit(1).maybeSingle();
+  const { data: cur } = await db().from("agency_visit_links").select("token").eq("agency_id", agencyId).eq("lead_id", leadId).eq("asset_id", assetId).gt("expires_at", new Date().toISOString()).limit(1).maybeSingle();
   const token = cur?.token ?? randomBytes(18).toString("base64url");
   if (!cur) await db().from("agency_visit_links").insert({ token, agency_id: agencyId, lead_id: leadId, asset_id: assetId });
   return `${publicUrl()}/visita/${token}`;
@@ -43,7 +43,7 @@ export async function linkContext(token: string) {
   const asset = one(l.agency_assets as never) as { title: string | null; address: string | null } | null;
   const lead = one(l.agency_leads as never) as { contact_id: string | null; agency_contacts: { full_name: string } | { full_name: string }[] | null } | null;
   const contact = lead ? one(lead.agency_contacts) : null;
-  const { data: booked } = await db().from("agency_visit_bookings").select("id, starts_at, activity_id").eq("lead_id", l.lead_id).eq("asset_id", l.asset_id).eq("status", "reservada").gte("starts_at", new Date().toISOString()).limit(1).maybeSingle();
+  const { data: booked } = await db().from("agency_visit_bookings").select("id, starts_at, activity_id").eq("agency_id", l.agency_id).eq("lead_id", l.lead_id).eq("asset_id", l.asset_id).eq("status", "reservada").gte("starts_at", new Date().toISOString()).limit(1).maybeSingle();
   return { ...l, agency: ag, asset, contactName: contact?.full_name ?? null, contactId: lead?.contact_id ?? null, expired: new Date(l.expires_at) < new Date(), booked: booked?.starts_at ?? null, bookingId: booked?.id ?? null, bookingActivityId: booked?.activity_id ?? null };
 }
 
@@ -66,10 +66,10 @@ export async function book(token: string, startsAt: string) {
   const { data: act } = await db().from("agency_activities").insert({ agency_id: ctx.agency_id, lead_id: ctx.lead_id, contact_id: ctx.contactId, asset_id: ctx.asset_id, kind: "visita", actor: "ia", due_at: iso, body: `Visita con ${ctx.contactName ?? "el interesado"} (reservada por el interesado desde su enlace)` }).select("id").single();
   const { data: bk, error } = await db().from("agency_visit_bookings").insert({ agency_id: ctx.agency_id, lead_id: ctx.lead_id, asset_id: ctx.asset_id, starts_at: iso, activity_id: act?.id ?? null }).select("id").single();
   if (error) {
-    if (act?.id) await db().from("agency_activities").delete().eq("id", act.id);
+    if (act?.id) await db().from("agency_activities").delete().eq("agency_id", ctx.agency_id).eq("id", act.id);
     throw new Error(error.code === "23505" ? "Alguien acaba de reservar ese hueco. Elige otro." : error.message);
   }
-  await db().from("agency_leads").update({ status: "visita", stage_changed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", ctx.lead_id).in("status", ["nuevo", "contactado"]);
+  await db().from("agency_leads").update({ status: "visita", stage_changed_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("agency_id", ctx.agency_id).eq("id", ctx.lead_id).in("status", ["nuevo", "contactado"]);
   // Confirmación ahora y recordatorio el día antes (o 2 h antes si la visita es muy pronto), con el enlace para cambiarla.
   if (bk) {
     await enqueue("visit.mail", { bookingId: bk.id, token, kind: "confirmacion" }, { agencyId: ctx.agency_id, dedupeKey: `visit:${bk.id}:confirmacion` });
@@ -84,10 +84,10 @@ export async function book(token: string, startsAt: string) {
 export async function cancelBooking(token: string) {
   const ctx = await linkContext(token);
   if (!ctx || !ctx.bookingId) throw new Error("No hay ninguna visita reservada con este enlace.");
-  await db().from("agency_visit_bookings").update({ status: "cancelada" }).eq("id", ctx.bookingId);
-  if (ctx.bookingActivityId) await db().from("agency_activities").update({ done_at: new Date().toISOString(), body: `Visita con ${ctx.contactName ?? "el interesado"} · cancelada por el interesado` }).eq("id", ctx.bookingActivityId);
+  await db().from("agency_visit_bookings").update({ status: "cancelada" }).eq("agency_id", ctx.agency_id).eq("id", ctx.bookingId);
+  if (ctx.bookingActivityId) await db().from("agency_activities").update({ done_at: new Date().toISOString(), body: `Visita con ${ctx.contactName ?? "el interesado"} · cancelada por el interesado` }).eq("agency_id", ctx.agency_id).eq("id", ctx.bookingActivityId);
   await db().from("agency_activities").insert({ agency_id: ctx.agency_id, lead_id: ctx.lead_id, contact_id: ctx.contactId, asset_id: ctx.asset_id, kind: "nota", actor: "ia", done_at: new Date().toISOString(), body: `${ctx.contactName ?? "El interesado"} ha cancelado la visita del ${fmtLong(ctx.booked!)} desde su enlace. Puede elegir otra hora con el mismo enlace.` });
-  await db().from("agency_leads").update({ status: "contactado", updated_at: new Date().toISOString() }).eq("id", ctx.lead_id).eq("status", "visita");
+  await db().from("agency_leads").update({ status: "contactado", updated_at: new Date().toISOString() }).eq("agency_id", ctx.agency_id).eq("id", ctx.lead_id).eq("status", "visita");
 }
 
 const fmtLong = (iso: string) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
@@ -97,7 +97,7 @@ async function visitMail(bookingId: string, token: string, kind: "confirmacion" 
   const { data: b } = await db().from("agency_visit_bookings").select("status, starts_at, agency_id, lead_id, asset_id").eq("id", bookingId).maybeSingle();
   if (!b || b.status !== "reservada" || new Date(b.starts_at) < new Date()) return;
   const ctx = await linkContext(token);
-  const { data: lead } = await db().from("agency_leads").select("contact_id, agency_contacts(email)").eq("id", b.lead_id).maybeSingle();
+  const { data: lead } = await db().from("agency_leads").select("contact_id, agency_contacts(email)").eq("agency_id", b.agency_id).eq("id", b.lead_id).maybeSingle();
   const email = ((Array.isArray(lead?.agency_contacts) ? lead?.agency_contacts[0] : lead?.agency_contacts) as { email: string | null } | null)?.email;
   if (!ctx || !email) return;
   const where = ctx.asset?.address || ctx.asset?.title || "el inmueble";

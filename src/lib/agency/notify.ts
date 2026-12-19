@@ -64,6 +64,7 @@ export async function syncAgency(agencyId: string, opts: { push?: boolean } = {}
   let created = 0;
   const fresh: { id: string; user_id: string }[] = [];
   for (let i = 0; i < rows.length; i += 500) {
+    // aislado: cada aviso se construye arriba con agency_id: agencyId
     const { data, error } = await d.from("agency_notifications").upsert(rows.slice(i, i + 500), { onConflict: "user_id,dedupe_key", ignoreDuplicates: true }).select("id, user_id");
     if (error) { console.error("avisos", error.message); continue; }
     created += data?.length ?? 0;

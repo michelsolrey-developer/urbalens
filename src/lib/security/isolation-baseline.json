@@ -1,0 +1,21 @@
+{
+  "app/api/panel/inmuebles/[id]/anuncio/route.ts": 1,
+  "app/panel/(app)/contactos/[id]/page.tsx": 3,
+  "app/panel/(app)/inmuebles/[id]/page.tsx": 2,
+  "app/panel/review-actions.ts": 1,
+  "app/panel/unirse/[token]/page.tsx": 1,
+  "app/r/[token]/page.tsx": 1,
+  "lib/agency/agents.ts": 1,
+  "lib/agency/assistant.ts": 2,
+  "lib/agency/captacion.ts": 4,
+  "lib/agency/connections.ts": 5,
+  "lib/agency/crm.ts": 5,
+  "lib/agency/files.ts": 6,
+  "lib/agency/notify.ts": 6,
+  "lib/agency/rentals.ts": 11,
+  "lib/agency/representation.ts": 4,
+  "lib/agency/selection.ts": 6,
+  "lib/agency/service.ts": 10,
+  "lib/backoffice/data.ts": 8,
+  "lib/contracts/service.ts": 4
+}

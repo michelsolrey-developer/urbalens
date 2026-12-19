@@ -46,7 +46,7 @@ export async function proposeOrderStep(agencyId: string, orderId: string, fromSt
   // Solo si la orden sigue como estaba al leer el mensaje: si alguien la ha movido, el paso ya no vale.
   const { data: saved } = await db().from("agency_work_orders").update({ ai_pending: pending }).eq("id", orderId).eq("agency_id", agencyId).eq("status", fromStatus).select("id, thread_id").maybeSingle();
   if (!saved) return { result: "persona", reasons: [...reasons, ["La orden ha cambiado mientras tanto.", "The order changed in the meantime."]] };
-  await db().from("agency_threads").update({ needs_reply: false }).eq("id", saved.thread_id);
+  await db().from("agency_threads").update({ needs_reply: false }).eq("agency_id", agencyId).eq("id", saved.thread_id);
   const label = MOVE_LABEL[step.move][0];
   await audit({ agencyId, actor: "ia", action: "ia.gestor", label: minutes === 0 ? `Gestor IA · ${label}` : minutes ? `Gestor IA · ${label} (se aplica en ${minutes} min, se puede deshacer)` : `Gestor IA propone: ${label}`, entity: "orden", entityId: orderId, via: "sistema" });
   if (minutes === 0) {
@@ -65,7 +65,7 @@ export async function applyPending(agencyId: string, orderId: string, m: Members
   const p = row?.ai_pending;
   if (!row || !isPending(p)) return false;
   if (!o.force && (!p.apply_after || Date.parse(p.apply_after) > Date.now())) return false;
-  const { data: claimed } = await db().from("agency_work_orders").update({ ai_pending: null }).eq("id", orderId).eq("ai_pending->>id", p.id).select("id").maybeSingle();
+  const { data: claimed } = await db().from("agency_work_orders").update({ ai_pending: null }).eq("agency_id", agencyId).eq("id", orderId).eq("ai_pending->>id", p.id).select("id").maybeSingle();
   if (!claimed) return false;
 
   const who: Who = m ? { kind: "equipo", m } : { kind: "ia", agencyId };
@@ -84,7 +84,7 @@ export async function applyPending(agencyId: string, orderId: string, m: Members
   } catch (e) {
     const msg = e instanceof Error ? e.message : "Error desconocido.";
     await db().from("agency_messages").insert({ agency_id: agencyId, thread_id: row.thread_id, lane_participant_id: p.lane, direction: "interno", author_kind: "ia", body: `El Gestor IA no ha podido «${MOVE_LABEL[p.move][0].toLowerCase()}»: ${msg}`.slice(0, 4000), channel: "panel", status: "enviado", ai_generated: true, sent_at: new Date().toISOString(), rule_action: p.rule });
-    await db().from("agency_threads").update({ needs_reply: true }).eq("id", row.thread_id);
+    await db().from("agency_threads").update({ needs_reply: true }).eq("agency_id", agencyId).eq("id", row.thread_id);
     if (m) throw e;
     return false;
   }
@@ -93,7 +93,7 @@ export async function applyPending(agencyId: string, orderId: string, m: Members
 /** Respuesta con plantilla a quien escribió, una vez aplicado el paso. Sale al momento: el paso ya está hecho. */
 async function reply(agencyId: string, threadId: string, p: Pending, supplier: string | null) {
   if (!p.lane) return;
-  const { data: lane } = await db().from("agency_thread_participants").select("id, display_name, channel, revoked_at").eq("id", p.lane).eq("thread_id", threadId).maybeSingle();
+  const { data: lane } = await db().from("agency_thread_participants").select("id, display_name, channel, revoked_at").eq("agency_id", agencyId).eq("id", p.lane).eq("thread_id", threadId).maybeSingle();
   if (!lane || lane.revoked_at) return;
   const body = replyFor(p.move, lane.display_name as string, { supplier, amount: p.amount, slot: p.slot });
   if (!body) return;
@@ -102,7 +102,7 @@ async function reply(agencyId: string, threadId: string, p: Pending, supplier: s
     agency_id: agencyId, thread_id: threadId, lane_participant_id: lane.id, direction: "saliente", author_kind: "ia", body, channel: lane.channel,
     status: lane.channel === "enlace" ? "enviado" : "en_cola", sent_at: lane.channel === "enlace" ? now : null, ai_generated: true, rule_action: p.rule,
   });
-  await db().from("agency_threads").update({ last_message_at: now }).eq("id", threadId);
+  await db().from("agency_threads").update({ last_message_at: now }).eq("agency_id", agencyId).eq("id", threadId);
 }
 
 /** El propietario responde por mensaje (no desde su portal): se anota igual que en el portal, con «via: mensaje». */
@@ -110,7 +110,7 @@ async function ownerDecision(agencyId: string, incidentId: string, approved: boo
   const { data: inc } = await db().from("agency_incidents").select("id, asset_id, title, status, cost_estimate").eq("id", incidentId).eq("agency_id", agencyId).maybeSingle();
   if (!inc || inc.status !== "aprobacion") throw new Error("El presupuesto ya no espera la respuesta del propietario.");
   const decision = { approved, comment: null, at: new Date().toISOString(), via: "mensaje" };
-  await db().from("agency_incidents").update({ status: approved ? "aprobada" : "rechazada", owner_decision: decision, updated_at: decision.at }).eq("id", incidentId).eq("status", "aprobacion");
+  await db().from("agency_incidents").update({ status: approved ? "aprobada" : "rechazada", owner_decision: decision, updated_at: decision.at }).eq("agency_id", agencyId).eq("id", incidentId).eq("status", "aprobacion");
   const body = `${approved ? "Aprobado" : "Rechazado"} por el propietario${who ? ` (${who})` : ""} por mensaje: ${inc.title}${inc.cost_estimate != null ? ` (${Number(inc.cost_estimate).toLocaleString("es-ES")} €)` : ""}.`;
   await db().from("agency_activities").insert({ agency_id: agencyId, asset_id: inc.asset_id, kind: "sistema", actor: "sistema", section: "gestion", done_at: decision.at, body });
   await audit({ agencyId, actor: "ia", action: "propietario.presupuesto", label: body.slice(0, 200), entity: "incidencia", entityId: incidentId, via: "sistema" });
@@ -145,12 +145,12 @@ export async function reviewOrderStep(m: Membership, orderId: string, decision: 
   if (decision === "deshacer") {
     if (!p.apply_after || Date.parse(p.apply_after) <= Date.now()) throw new Error("Ya no se puede deshacer: el paso ya se ha aplicado. Si hace falta, cámbialo a mano en la orden.");
     const next: Pending = { ...p, apply_after: null, reasons: [...p.reasons, ["Lo has deshecho: queda para que decidas tú.", "You undid it: it's left for you to decide."]] };
-    const { data: ok } = await db().from("agency_work_orders").update({ ai_pending: next }).eq("id", orderId).eq("ai_pending->>id", p.id).select("id").maybeSingle();
+    const { data: ok } = await db().from("agency_work_orders").update({ ai_pending: next }).eq("agency_id", m.agency.id).eq("id", orderId).eq("ai_pending->>id", p.id).select("id").maybeSingle();
     if (!ok) throw new Error("Ya no se puede deshacer: el paso ya se ha aplicado.");
     await recordOutcome(m.agency.id, "gestor", p.rule, "corregida", { ref: p.id, actor: m.userId });
     return "Deshecho. El paso queda como propuesta: confírmalo o descártalo cuando quieras.";
   }
-  const { data: ok } = await db().from("agency_work_orders").update({ ai_pending: null }).eq("id", orderId).eq("ai_pending->>id", p.id).select("id").maybeSingle();
+  const { data: ok } = await db().from("agency_work_orders").update({ ai_pending: null }).eq("agency_id", m.agency.id).eq("id", orderId).eq("ai_pending->>id", p.id).select("id").maybeSingle();
   if (!ok) throw new Error("Ya no hay ningún paso pendiente en esta orden.");
   await recordOutcome(m.agency.id, "gestor", p.rule, "descartada", { ref: p.id, actor: m.userId });
   return "Descartado. La orden sigue como estaba.";

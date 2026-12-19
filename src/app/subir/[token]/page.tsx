@@ -23,9 +23,9 @@ export default async function UploadPage({ params }: { params: Promise<{ token: 
   if (!c) notFound();
   const db = createAdminClient();
   const [{ data: asset }, { data: docs }, { data: sent }] = await Promise.all([
-    db.from("agency_assets").select("operation, report_id").eq("id", c.asset.id).single(),
-    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted").eq("asset_id", c.asset.id),
-    db.from("agency_files").select("name, doc_kind, created_at").eq("link_id", c.link.id).order("created_at", { ascending: false }),
+    db.from("agency_assets").select("operation, report_id").eq("agency_id", c.link.agency_id).eq("id", c.asset.id).single(),
+    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted").eq("agency_id", c.link.agency_id).eq("asset_id", c.asset.id),
+    db.from("agency_files").select("name, doc_kind, created_at").eq("agency_id", c.link.agency_id).eq("link_id", c.link.id).order("created_at", { ascending: false }),
   ]);
   const sections = asset?.report_id ? ((await db.from("reports").select("sections").eq("id", asset.report_id).single()).data?.sections as ReportSections | undefined) : undefined;
   const pending = docRequests((asset?.operation ?? "venta") as Operation, (docs ?? []) as AgencyDoc[], new Date(), sections)[c.link.audience];

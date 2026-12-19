@@ -46,14 +46,14 @@ export async function savePortalData(m: Membership, assetId: string, input: z.in
 }
 
 /** Lo que ya sabemos y sirve para rellenar los datos del anuncio (Catastro, certificado energético, dirección). */
-export async function portalContext(assetId: string) {
+export async function portalContext(agencyId: string, assetId: string) {
   const db = createAdminClient();
-  const { data: a } = await db.from("agency_assets").select("id, address, floor, property_id, report_id").eq("id", assetId).single();
+  const { data: a } = await db.from("agency_assets").select("id, address, floor, property_id, report_id").eq("agency_id", agencyId).eq("id", assetId).single();
   const [{ data: prop }, { data: rep }, { data: docs }, { count: photos }] = await Promise.all([
     a?.property_id ? db.from("properties").select("address, municipality, province, use, built_m2, lat, lon").eq("id", a.property_id).maybeSingle() : Promise.resolve({ data: null }),
     a?.report_id ? db.from("reports").select("sections").eq("id", a.report_id).maybeSingle() : Promise.resolve({ data: null }),
-    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted").eq("asset_id", assetId),
-    db.from("agency_files").select("id", { count: "exact", head: true }).eq("asset_id", assetId).eq("category", "foto").neq("status", "pendiente"),
+    db.from("agency_documents").select("kind, issued_at, expires_at, created_at, extracted").eq("agency_id", agencyId).eq("asset_id", assetId),
+    db.from("agency_files").select("id", { count: "exact", head: true }).eq("agency_id", agencyId).eq("asset_id", assetId).eq("category", "foto").neq("status", "pendiente"),
   ]);
   const sections = (rep?.sections ?? null) as ReportSections | null;
   const cee = ceeLetterFrom((docs ?? []) as AgencyDoc[], sections?.edificio?.find((c) => c.id === "cee")?.detail);
@@ -128,7 +128,7 @@ export async function feedPhotoUrl(agencyId: string, fileId: string): Promise<st
   const { data: f } = await db.from("agency_files").select("path, asset_id, category, mime").eq("id", fileId).eq("agency_id", agencyId).maybeSingle();
   if (!f || f.category !== "foto" || !String(f.mime).startsWith("image/")) return null;
   // Solo fotos de inmuebles que la agencia publica en portales.
-  const { data: a } = await db.from("agency_assets").select("publish_portals, market_status").eq("id", f.asset_id).maybeSingle();
+  const { data: a } = await db.from("agency_assets").select("publish_portals, market_status").eq("agency_id", agencyId).eq("id", f.asset_id).maybeSingle();
   if (!a?.publish_portals || OFF_MARKET.includes(a.market_status)) return null;
   const { data: s } = await db.storage.from(BUCKET).createSignedUrl(f.path as string, 3600);
   return s?.signedUrl ?? null;

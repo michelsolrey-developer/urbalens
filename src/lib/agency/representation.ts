@@ -91,7 +91,7 @@ export async function updateProcedure(m: Membership, id: string, status: "presen
   const { data: t } = await db.from("agency_procedures").select(TCOLS).eq("id", id).eq("agency_id", m.agency.id).maybeSingle();
   if (!t) throw new Error("Trámite no encontrado.");
   const now = new Date().toISOString();
-  await db.from("agency_procedures").update({ status, entry_number: input.entryNumber ?? t.entry_number, notes: input.notes ?? t.notes, submitted_at: status === "presentado" ? now : t.submitted_at, received_at: status === "recibido" ? now : t.received_at, updated_at: now }).eq("id", id);
+  await db.from("agency_procedures").update({ status, entry_number: input.entryNumber ?? t.entry_number, notes: input.notes ?? t.notes, submitted_at: status === "presentado" ? now : t.submitted_at, received_at: status === "recibido" ? now : t.received_at, updated_at: now }).eq("agency_id", m.agency.id).eq("id", id);
   const label = lcFirst(SCOPES[t.kind as Scope].label);
   await log(m.agency.id, t.asset_id, m.userId, status === "presentado" ? `Trámite presentado: ${label}${input.entryNumber ? ` (registro ${input.entryNumber})` : ""}.` : status === "recibido" ? `Respuesta recibida: ${label}.` : `Trámite rechazado: ${label}${input.notes ? ` · ${input.notes}` : ""}.`);
   await recomputeAlerts(t.asset_id);

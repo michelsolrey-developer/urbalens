@@ -60,10 +60,10 @@ export async function listRentals(agencyId: string, today = new Date()): Promise
   const period = `${today.toISOString().slice(0, 7)}-01`;
   const prev = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1)).toISOString().slice(0, 10);
   const [{ data: pays }, { data: ups }, { data: incs }, { data: reps }, ppl] = await Promise.all([
-    db().from("agency_rent_payments").select("contract_id, period, amount_due, amount_paid, paid_at").in("contract_id", ids).limit(5000),
-    db().from("agency_rent_updates").select("contract_id, effective_date, old_rent, new_rent, pct, index_name").in("contract_id", ids).limit(2000),
+    db().from("agency_rent_payments").select("contract_id, period, amount_due, amount_paid, paid_at").eq("agency_id", agencyId).in("contract_id", ids).limit(5000),
+    db().from("agency_rent_updates").select("contract_id, effective_date, old_rent, new_rent, pct, index_name").eq("agency_id", agencyId).in("contract_id", ids).limit(2000),
     db().from("agency_incidents").select("asset_id, contract_id, status").eq("agency_id", agencyId).in("asset_id", assets).limit(2000),
-    db().from("agency_owner_reports").select("contract_id, period, status").in("contract_id", ids).in("period", [period, prev]).limit(2000),
+    db().from("agency_owner_reports").select("contract_id, period, status").eq("agency_id", agencyId).in("contract_id", ids).in("period", [period, prev]).limit(2000),
     people(assets),
   ]);
   return list.map((k) => {
@@ -90,10 +90,10 @@ export async function rentalDetail(m: Membership, contractId: string, today = ne
   if (!k) return null;
   const kk = k as unknown as KRow;
   const [{ data: pays }, { data: ups }, { data: incs }, { data: reps }, ppl, { data: link }, { data: ag }] = await Promise.all([
-    db().from("agency_rent_payments").select("period, amount_due, amount_paid, paid_at, note").eq("contract_id", contractId).limit(500),
-    db().from("agency_rent_updates").select("effective_date, old_rent, new_rent, pct, index_name, index_ref, created_at").eq("contract_id", contractId).order("effective_date", { ascending: false }).limit(50),
+    db().from("agency_rent_payments").select("period, amount_due, amount_paid, paid_at, note").eq("agency_id", m.agency.id).eq("contract_id", contractId).limit(500),
+    db().from("agency_rent_updates").select("effective_date, old_rent, new_rent, pct, index_name, index_ref, created_at").eq("agency_id", m.agency.id).eq("contract_id", contractId).order("effective_date", { ascending: false }).limit(50),
     db().from("agency_incidents").select(I_COLS).eq("agency_id", m.agency.id).eq("asset_id", kk.asset_id).order("created_at", { ascending: false }).limit(100),
-    db().from("agency_owner_reports").select("id, period, data, draft, status, approved_at, sent_at, sent_via").eq("contract_id", contractId).order("period", { ascending: false }).limit(24),
+    db().from("agency_owner_reports").select("id, period, data, draft, status, approved_at, sent_at, sent_via").eq("agency_id", m.agency.id).eq("contract_id", contractId).order("period", { ascending: false }).limit(24),
     people([kk.asset_id]),
     db().from("agency_owner_links").select("token, views, viewed_at, expires_at").eq("agency_id", m.agency.id).eq("asset_id", kk.asset_id).eq("purpose", "gestion").is("revoked_at", null).gt("expires_at", today.toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     db().from("agencies").select("incident_threshold").eq("id", m.agency.id).maybeSingle(),
@@ -178,7 +178,7 @@ export async function updateIncident(m: Membership, id: string, i: { status?: In
   if (i.final !== undefined) patch.cost_final = i.final;
   if (i.payer !== undefined) patch.payer = i.payer || null;
   if (status === "resuelta") patch.resolved_at = at;
-  await db().from("agency_incidents").update(patch).eq("id", id);
+  await db().from("agency_incidents").update(patch).eq("agency_id", m.agency.id).eq("id", id);
   await addActivity(m, { asset_id: inc.asset_id, kind: "sistema", section: "gestion", body: `Incidencia «${inc.title}»: ${status === "aprobacion" ? `presupuesto de ${Number(estimate).toLocaleString("es-ES")} € pendiente del propietario` : status}.` });
   let notice: { link: string; text: string; email: string | null; sent: boolean } | null = null;
   if (status === "aprobacion" && inc.status !== "aprobacion") {
@@ -248,7 +248,7 @@ export async function ownerIncidentDecision(token: string, incidentId: string, a
   const body = `${approved ? "Aprobado" : "Rechazado"} por el propietario: ${inc.title}${inc.cost_estimate != null ? ` (${Number(inc.cost_estimate).toLocaleString("es-ES")} €)` : ""}${decision.comment ? `. «${decision.comment}»` : "."}`;
   await db().from("agency_activities").insert({ agency_id: v.agencyId, asset_id: v.assetId, kind: "sistema", actor: "sistema", section: "gestion", done_at: decision.at, body });
   await audit({ agencyId: v.agencyId, actor: "sistema", action: "propietario.presupuesto", label: body.slice(0, 200), entity: "incidencia", entityId: incidentId, via: "sistema" });
-  const { data: k } = await db().from("agency_incidents").select("contract_id").eq("id", incidentId).maybeSingle();
+  const { data: k } = await db().from("agency_incidents").select("contract_id").eq("agency_id", v.agencyId).eq("id", incidentId).maybeSingle();
   await notifyTeam(v.agencyId, v.assetId, `incident-${incidentId}-${approved ? "ok" : "ko"}`, `${approved ? "Presupuesto aprobado" : "Presupuesto rechazado"} en ${v.where}`, body, k?.contract_id ? `/panel/alquileres/${k.contract_id}` : `/panel/inmuebles/${v.assetId}`);
 }
 
@@ -283,7 +283,7 @@ export async function saveReport(m: Membership, id: string, draft: string, appro
   if (!r) throw new Error("Informe no encontrado.");
   if (r.status === "enviado") throw new Error("Este informe ya se envió.");
   const at = new Date().toISOString();
-  await db().from("agency_owner_reports").update({ draft: draft.slice(0, 6000), ...(approve ? { status: "aprobado", approved_by: m.userId, approved_at: at } : {}) }).eq("id", id);
+  await db().from("agency_owner_reports").update({ draft: draft.slice(0, 6000), ...(approve ? { status: "aprobado", approved_by: m.userId, approved_at: at } : {}) }).eq("agency_id", m.agency.id).eq("id", id);
   if (approve) await addActivity(m, { asset_id: r.asset_id, kind: "sistema", section: "gestion", body: `Informe de ${monthName(r.period)} aprobado.` });
 }
 
@@ -297,7 +297,7 @@ export async function sendReport(m: Membership, id: string) {
   const owner = (await people([r.asset_id])).get(r.asset_id)?.owner ?? null;
   const text = `${r.draft ?? ""}\n\nTodo el detalle, en tu portal:\n${portal.link}`;
   const ok = owner?.email ? (await sendPlain(m.agency.id, owner.email, `Informe de ${monthName(r.period)}`, text).catch(() => false)) === true : false;
-  await db().from("agency_owner_reports").update({ status: "enviado", sent_at: new Date().toISOString(), sent_via: ok ? "correo" : "manual" }).eq("id", id);
+  await db().from("agency_owner_reports").update({ status: "enviado", sent_at: new Date().toISOString(), sent_via: ok ? "correo" : "manual" }).eq("agency_id", m.agency.id).eq("id", id);
   await addActivity(m, { asset_id: r.asset_id, contact_id: owner?.id ?? null, kind: ok ? "email" : "sistema", section: "gestion", body: `Informe de ${monthName(r.period)} ${ok ? "enviado por correo" : "marcado como enviado (a mano)"} al propietario.` });
   return { sent: ok, text, email: owner?.email ?? null };
 }

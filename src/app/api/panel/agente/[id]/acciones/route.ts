@@ -54,6 +54,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   // Si el lector ha rechazado documentos, el asistente lo explica en el chat (sin esperar a otra pregunta).
   const message = rejectionMessage(next, await getLang());
   if (message) messages.push({ role: "assistant", text: message, at: now });
-  await createAdminClient().from("agency_chats").update({ actions, messages, updated_at: now }).eq("id", chat.id);
+  await createAdminClient().from("agency_chats").update({ actions, messages, updated_at: now }).eq("agency_id", r.m.agency.id).eq("id", chat.id);
   return NextResponse.json({ action: next, message: message ? { text: message, at: now } : null });
 }

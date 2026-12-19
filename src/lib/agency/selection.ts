@@ -32,10 +32,10 @@ async function candidateInputs(agencyId: string, assetId: string): Promise<Candi
   const ids = (leads ?? []).map((l) => l.id);
   if (!ids.length) return [];
   const [{ data: docs }, { data: visits }, { data: offers }, { data: acts }] = await Promise.all([
-    db().from("agency_lead_documents").select("lead_id, kind, holder, net_monthly, contract_type").in("lead_id", ids),
-    db().from("agency_visit_bookings").select("lead_id, starts_at, status").eq("asset_id", assetId).in("lead_id", ids),
-    db().from("agency_offers").select(OFFER_COLS).eq("asset_id", assetId).in("lead_id", ids),
-    db().from("agency_activities").select("lead_id, created_at").in("lead_id", ids).neq("kind", "sistema").order("created_at", { ascending: false }).limit(2000),
+    db().from("agency_lead_documents").select("lead_id, kind, holder, net_monthly, contract_type").eq("agency_id", agencyId).in("lead_id", ids),
+    db().from("agency_visit_bookings").select("lead_id, starts_at, status").eq("agency_id", agencyId).eq("asset_id", assetId).in("lead_id", ids),
+    db().from("agency_offers").select(OFFER_COLS).eq("agency_id", agencyId).eq("asset_id", assetId).in("lead_id", ids),
+    db().from("agency_activities").select("lead_id, created_at").eq("agency_id", agencyId).in("lead_id", ids).neq("kind", "sistema").order("created_at", { ascending: false }).limit(2000),
   ]);
   const by = <T extends { lead_id: string }>(rows: T[] | null) => {
     const m = new Map<string, T[]>();
@@ -96,7 +96,7 @@ export async function counterOffer(m: Membership, offerId: string, i: OfferInput
   assertWritable(m.agency);
   const { data: o } = await db().from("agency_offers").select("id, asset_id, lead_id, status, party").eq("id", offerId).eq("agency_id", m.agency.id).maybeSingle();
   if (!o || o.status !== "abierta") throw new Error("Solo se puede contraofertar una oferta abierta.");
-  await db().from("agency_offers").update({ status: "superada" }).eq("id", offerId);
+  await db().from("agency_offers").update({ status: "superada" }).eq("agency_id", m.agency.id).eq("id", offerId);
   const { error } = await db().from("agency_offers").insert({ agency_id: m.agency.id, asset_id: o.asset_id, lead_id: o.lead_id, parent_id: offerId, party: o.party === "interesado" ? "propietario" : "interesado", ...i, created_by: m.userId });
   if (error) throw new Error(error.message);
   await addActivity(m, { asset_id: o.asset_id, lead_id: o.lead_id, kind: "sistema", section: "seleccion", body: `Contraoferta ${o.party === "interesado" ? "del propietario" : "del interesado"}: ${fmtEur(i.amount)}${i.conditions ? ` · ${i.conditions}` : ""}.` });
@@ -108,8 +108,8 @@ export async function decideOffer(m: Membership, offerId: string, status: "acept
   const { data: o } = await db().from("agency_offers").select("id, asset_id, lead_id, status, amount").eq("id", offerId).eq("agency_id", m.agency.id).maybeSingle();
   if (!o || o.status !== "abierta") throw new Error("Esa oferta ya no está abierta.");
   const at = new Date().toISOString();
-  await db().from("agency_offers").update({ status, decided_at: at, decided_by: m.userId, decided_via: "panel" }).eq("id", offerId);
-  if (status === "aceptada") await db().from("agency_offers").update({ status: "superada" }).eq("asset_id", o.asset_id).eq("status", "abierta").neq("id", offerId);
+  await db().from("agency_offers").update({ status, decided_at: at, decided_by: m.userId, decided_via: "panel" }).eq("agency_id", m.agency.id).eq("id", offerId);
+  if (status === "aceptada") await db().from("agency_offers").update({ status: "superada" }).eq("agency_id", m.agency.id).eq("asset_id", o.asset_id).eq("status", "abierta").neq("id", offerId);
   const word = { aceptada: "aceptada", rechazada: "rechazada", retirada: "retirada" }[status];
   await addActivity(m, { asset_id: o.asset_id, lead_id: o.lead_id, kind: "sistema", section: "seleccion", body: `Oferta de ${fmtEur(Number(o.amount))} ${word}.` });
   return o.lead_id as string;
@@ -232,6 +232,7 @@ export async function notifyTeam(agencyId: string, assetId: string | null, key: 
   const { data: members } = await db().from("agency_members").select("user_id").eq("agency_id", agencyId);
   const rows = (members ?? []).map((x) => ({ agency_id: agencyId, user_id: x.user_id, asset_id: assetId, kind: "revision", level: "info", title: title.slice(0, 200), body: body.slice(0, 600), href, dedupe_key: key }));
   if (!rows.length) return;
+  // aislado: cada aviso se construye arriba con el agency_id de la agencia
   const { data, error } = await db().from("agency_notifications").upsert(rows, { onConflict: "user_id,dedupe_key", ignoreDuplicates: true }).select("user_id");
   if (error) { console.error("avisos", error.message); return; }
   if (data?.length) await deliverPending({ userIds: data.map((d) => d.user_id) }).catch((e) => console.error("avisos", e));

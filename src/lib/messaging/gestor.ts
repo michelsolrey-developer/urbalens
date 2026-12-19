@@ -32,7 +32,7 @@ export async function runGestor(agencyId: string, threadId: string, o: { manual?
   if (!t || t.status === "cerrada") return { result: "parado" };
   if (t.ai_paused && !o.manual) return { result: "parado" };
 
-  const { data: msgs } = await db().from("agency_messages").select("id, lane_participant_id, direction, status, body, created_at").eq("thread_id", threadId).order("created_at").limit(400);
+  const { data: msgs } = await db().from("agency_messages").select("id, lane_participant_id, direction, status, body, created_at").eq("agency_id", agencyId).eq("thread_id", threadId).order("created_at").limit(400);
   const list = msgs ?? [];
   const last = [...list].reverse().find((x) => x.direction === "entrante");
   if (!last?.lane_participant_id) return { result: "sin_mensaje" };
@@ -41,7 +41,7 @@ export async function runGestor(agencyId: string, threadId: string, o: { manual?
   if (after.length) return { result: "ya_respondido", messageId: after[after.length - 1].id };
 
   const [{ data: p }, { data: wo }] = await Promise.all([
-    db().from("agency_thread_participants").select("id, display_name, role, channel, revoked_at, supplier_id").eq("id", last.lane_participant_id).maybeSingle(),
+    db().from("agency_thread_participants").select("id, display_name, role, channel, revoked_at, supplier_id").eq("agency_id", agencyId).eq("id", last.lane_participant_id).maybeSingle(),
     db().from("agency_work_orders").select("id, status, needs_quote, quote_amount, slots, scheduled_start, supplier_id, incident_id, agency_suppliers(name)").eq("thread_id", threadId).eq("agency_id", agencyId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (!p || p.revoked_at) return { result: "parado" };
@@ -65,7 +65,7 @@ export async function runGestor(agencyId: string, threadId: string, o: { manual?
   // La orden abierta, si la hay, tal como la ve el núcleo. El proveedor solo mueve la suya.
   let oc: (OrderCtx & { id: string }) | null = null;
   if (wo && !FINAL.includes(wo.status as WOStatus) && (p.role !== "proveedor" || p.supplier_id === wo.supplier_id)) {
-    const { data: inc } = await db().from("agency_incidents").select("status").eq("id", wo.incident_id).maybeSingle();
+    const { data: inc } = await db().from("agency_incidents").select("status").eq("agency_id", agencyId).eq("id", wo.incident_id).maybeSingle();
     oc = { id: wo.id as string, status: wo.status as WOStatus, needs_quote: !!wo.needs_quote, quote_amount: wo.quote_amount == null ? null : Number(wo.quote_amount), slots: (wo.slots ?? []) as { start: string; end: string }[], scheduled_start: (wo.scheduled_start as string | null) ?? null, ownerPending: inc?.status === "aprobacion", supplier: supplier?.name ?? null };
   }
   const who = (p.display_name as string).split(" ")[0];
@@ -107,7 +107,7 @@ export async function runGestor(agencyId: string, threadId: string, o: { manual?
 
   if (step.kind === "nada") {
     await note(step.note, [], "responder_plantilla");
-    await db().from("agency_threads").update({ needs_reply: false }).eq("id", threadId);
+    await db().from("agency_threads").update({ needs_reply: false }).eq("agency_id", agencyId).eq("id", threadId);
     await audit({ agencyId, actor: "ia", action: "ia.gestor", label: "No hacía falta responder", entity: "conversacion", entityId: threadId, via: "sistema" });
     return { result: "nada", usedAI };
   }
@@ -138,7 +138,7 @@ export async function runGestor(agencyId: string, threadId: string, o: { manual?
     rule_action: step.action, ai_reasons: reasons,
   }).select("id").single();
   if (error) throw new Error(error.message);
-  await db().from("agency_threads").update(sola ? { needs_reply: false, last_message_at: now.toISOString() } : { last_message_at: now.toISOString() }).eq("id", threadId);
+  await db().from("agency_threads").update(sola ? { needs_reply: false, last_message_at: now.toISOString() } : { last_message_at: now.toISOString() }).eq("agency_id", agencyId).eq("id", threadId);
   await audit({ agencyId, actor: "ia", action: "ia.gestor", label: !sola ? "Respuesta del Gestor IA por aprobar" : minutes ? `Respuesta del Gestor IA programada (se puede deshacer ${minutes} min)` : "Respuesta del Gestor IA enviada", entity: "mensaje", entityId: row.id, via: "sistema" });
   if (sola && !minutes) await settle([threadId]);
   // Lo que sale solo cuenta como «tal cual» si nadie lo deshace; al deshacer se anota «corregida».

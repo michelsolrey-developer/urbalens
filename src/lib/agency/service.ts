@@ -150,6 +150,7 @@ export async function addAssets(agencyId: string, rows: AssetInput[], opts: { so
     ids.push(...(data ?? []).map((d) => d.id as string));
   }
   if (noRef.length) {
+    // aislado: cada inmueble importado lleva agency_id: agencyId (ver arriba)
     const { data, error } = await db.from("agency_assets").insert(noRef).select("id");
     if (error) throw new Error(error.message);
     ids.push(...(data ?? []).map((d) => d.id as string));
@@ -173,7 +174,7 @@ export async function processPending(agencyId: string, limit = 3) {
   const { data: pending } = await db.from("agency_assets").select("id, address, ref_catastral, floor, door, operation, price, m2, agent_id").eq("agency_id", agencyId).eq("report_status", "pendiente").order("created_at").limit(limit);
   const done: { id: string; ok: boolean; error?: string }[] = [];
   for (const a of pending ?? []) {
-    await db.from("agency_assets").update({ report_status: "generando", updated_at: new Date().toISOString() }).eq("id", a.id);
+    await db.from("agency_assets").update({ report_status: "generando", updated_at: new Date().toISOString() }).eq("agency_id", agencyId).eq("id", a.id);
     try {
       const r = await createReport({
         query: (a.ref_catastral || a.address) as string,
@@ -182,11 +183,11 @@ export async function processPending(agencyId: string, limit = 3) {
         kind: a.operation === "venta" ? "compra" : "alquiler",
       }, a.agent_id);
       const { data: rep } = await db.from("reports").select("property_id").eq("id", r.id).single();
-      await db.from("agency_assets").update({ report_id: r.id, property_id: rep?.property_id ?? null, report_status: "listo", report_error: null, updated_at: new Date().toISOString() }).eq("id", a.id);
+      await db.from("agency_assets").update({ report_id: r.id, property_id: rep?.property_id ?? null, report_status: "listo", report_error: null, updated_at: new Date().toISOString() }).eq("agency_id", agencyId).eq("id", a.id);
       await db.from("agency_activities").insert({ agency_id: agencyId, asset_id: a.id, kind: "sistema", actor: "ia", section: "informe", body: "Informe generado cruzando las fuentes oficiales.", done_at: new Date().toISOString(), created_by: a.agent_id });
       done.push({ id: a.id, ok: true });
     } catch (e) {
-      await db.from("agency_assets").update({ report_status: "error", report_error: friendlyError(e), updated_at: new Date().toISOString() }).eq("id", a.id);
+      await db.from("agency_assets").update({ report_status: "error", report_error: friendlyError(e), updated_at: new Date().toISOString() }).eq("agency_id", agencyId).eq("id", a.id);
       done.push({ id: a.id, ok: false, error: friendlyError(e) });
     }
     await recomputeAlerts(a.id);

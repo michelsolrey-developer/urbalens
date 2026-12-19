@@ -24,7 +24,7 @@ export async function createUpload(m: Membership, assetId: string, f: { name: st
   const path = `${m.agency.id}/${assetId}/${randomUUID()}-${safeName(f.name)}`;
   const db = createAdminClient();
   // Lo nuevo va al final de la galería: la portada es la primera foto y solo cambia si la persona lo decide.
-  const { data: last } = await db.from("agency_files").select("sort_order").eq("asset_id", assetId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+  const { data: last } = await db.from("agency_files").select("sort_order").eq("agency_id", m.agency.id).eq("asset_id", assetId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
   const sort_order = ((last?.sort_order as number | undefined) ?? 0) + 1;
   const { data: row, error } = await db.from("agency_files").insert({ agency_id: m.agency.id, asset_id: assetId, category, name: f.name.slice(0, 200), mime: f.mime || "application/octet-stream", size: f.size, path, uploaded_by: m.userId, link_id: linkId, power_id: powerId, sort_order }).select("id").single();
   if (error) throw new Error(error.message);
@@ -163,7 +163,7 @@ export async function reorderFiles(m: Membership, assetId: string, ids: string[]
   const { data } = await db.from("agency_files").select("id").eq("agency_id", m.agency.id).eq("asset_id", assetId).in("id", ids);
   const mine = new Set((data ?? []).map((r) => r.id as string));
   const order = ids.filter((id) => mine.has(id));
-  await Promise.all(order.map((id, i) => db.from("agency_files").update({ sort_order: i + 1, updated_at: new Date().toISOString() }).eq("id", id)));
+  await Promise.all(order.map((id, i) => db.from("agency_files").update({ sort_order: i + 1, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", id)));
   return order.length;
 }
 

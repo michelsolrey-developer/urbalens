@@ -8,10 +8,10 @@ export async function POST(_req: Request, ctx: { params: Promise<{ token: string
   const c = await powerContext(token);
   if (!c) return NextResponse.json({ error: "Este enlace ya no está activo." }, { status: 404 });
   const db = createAdminClient();
-  const { data: file } = await db.from("agency_files").select("id, name").eq("id", fid).eq("power_id", c.power.id).maybeSingle();
+  const { data: file } = await db.from("agency_files").select("id, name").eq("agency_id", c.agency.id).eq("id", fid).eq("power_id", c.power.id).maybeSingle();
   if (!file) return NextResponse.json({ error: "Archivo no encontrado." }, { status: 404 });
-  await db.from("agency_files").update({ status: "sin_lectura", updated_at: new Date().toISOString() }).eq("id", fid);
-  await db.from("agency_powers").update({ evidence_file_id: fid, updated_at: new Date().toISOString() }).eq("id", c.power.id);
+  await db.from("agency_files").update({ status: "sin_lectura", updated_at: new Date().toISOString() }).eq("agency_id", c.agency.id).eq("id", fid);
+  await db.from("agency_powers").update({ evidence_file_id: fid, updated_at: new Date().toISOString() }).eq("agency_id", c.agency.id).eq("id", c.power.id);
   await db.from("agency_activities").insert({ agency_id: c.agency.id, asset_id: c.asset.id, kind: "sistema", actor: "sistema", section: "representacion", body: `Justificante de la autorización recibido del propietario: ${file.name}.`, done_at: new Date().toISOString(), created_by: c.power.created_by });
   return NextResponse.json({ status: "sin_lectura" });
 }

@@ -22,7 +22,7 @@ export async function createLink(m: Membership, assetId: string, audience: Audie
   assertWritable(m.agency);
   const db = createAdminClient();
   // Un enlace activo por destinatario: el anterior se desactiva.
-  await db.from("agency_upload_links").update({ revoked_at: new Date().toISOString() }).eq("asset_id", assetId).eq("audience", audience).is("revoked_at", null);
+  await db.from("agency_upload_links").update({ revoked_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("asset_id", assetId).eq("audience", audience).is("revoked_at", null);
   const token = randomBytes(18).toString("base64url");
   const { error } = await db.from("agency_upload_links").insert({ token, agency_id: m.agency.id, asset_id: assetId, audience, contact_id: contactId, expires_at: new Date(Date.now() + LINK_DAYS * 86_400_000).toISOString(), created_by: m.userId });
   if (error) throw new Error(error.message);
@@ -37,12 +37,13 @@ export async function linkContext(token: string) {
   if (!link || link.revoked_at || new Date(link.expires_at) < new Date()) return null;
   const agency = await agencyById(link.agency_id);
   if (!agency) return null;
-  const { data: asset } = await db.from("agency_assets").select("id, address, title, ref_catastral, report_id").eq("id", link.asset_id).single();
+  const { data: asset } = await db.from("agency_assets").select("id, address, title, ref_catastral, report_id").eq("agency_id", link.agency_id).eq("id", link.asset_id).single();
   if (!asset) return null;
   const m: Membership = { agency, role: "agent", userId: link.created_by as string, email: link.audience === "propietario" ? "el propietario (enlace de subida)" : "el administrador de fincas (enlace de subida)" };
   return { link: link as { id: string; agency_id: string; asset_id: string; audience: Audience; contact_id: string | null; expires_at: string; uploads: number; created_by: string }, agency, asset, m };
 }
 
 export async function countUpload(linkId: string, uploads: number) {
+  // aislado: el id del enlace viene de linkContext, que ya lo ha validado por su token
   await createAdminClient().from("agency_upload_links").update({ uploads: uploads + 1, last_used_at: new Date().toISOString() }).eq("id", linkId);
 }

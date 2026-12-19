@@ -58,9 +58,9 @@ export async function docReminders(agencyId: string, o: { trial?: boolean } = {}
   if (!links?.length) return 0;
   const assetIds = [...new Set(links.map((l) => l.asset_id))];
   const [{ data: assets }, { data: docs }, { data: people }, { data: runs }, name] = await Promise.all([
-    db().from("agency_assets").select("id, operation, address, title, report_id, reports(sections)").in("id", assetIds),
-    db().from("agency_documents").select("asset_id, kind, issued_at, expires_at, created_at, extracted").in("asset_id", assetIds),
-    db().from("agency_asset_contacts").select("asset_id, role, agency_contacts(id, full_name, email)").in("asset_id", assetIds).in("role", ["propietario", "administrador"]),
+    db().from("agency_assets").select("id, operation, address, title, report_id, reports(sections)").eq("agency_id", agencyId).in("id", assetIds),
+    db().from("agency_documents").select("asset_id, kind, issued_at, expires_at, created_at, extracted").eq("agency_id", agencyId).in("asset_id", assetIds),
+    db().from("agency_asset_contacts").select("asset_id, role, agency_contacts(id, full_name, email)").eq("agency_id", agencyId).in("asset_id", assetIds).in("role", ["propietario", "administrador"]),
     db().from("agency_agent_runs").select("asset_id, action, status, created_at").eq("agency_id", agencyId).eq("agent_kind", "documentacion").in("asset_id", assetIds).neq("status", "ensayo").order("created_at", { ascending: false }).limit(2000),
     agencyName(agencyId),
   ]);
@@ -121,8 +121,8 @@ export async function followUps(agencyId: string, o: { trial?: boolean } = {}) {
   const ids = [...new Set([...(visits ?? []).map((v) => v.lead_id as string), ...(stale ?? []).map((l) => l.id)])];
   if (!ids.length) return 0;
   const [{ data: leads }, { data: acts }, { data: runs }] = await Promise.all([
-    db().from("agency_leads").select("id, status, updated_at, contact_id, asset_id, agency_contacts(full_name, email), agency_assets(title, address)").in("id", ids),
-    db().from("agency_activities").select("lead_id, kind, body, created_at").in("lead_id", ids).order("created_at", { ascending: false }).limit(3000),
+    db().from("agency_leads").select("id, status, updated_at, contact_id, asset_id, agency_contacts(full_name, email), agency_assets(title, address)").eq("agency_id", agencyId).in("id", ids),
+    db().from("agency_activities").select("lead_id, kind, body, created_at").eq("agency_id", agencyId).in("lead_id", ids).order("created_at", { ascending: false }).limit(3000),
     db().from("agency_agent_runs").select("lead_id, agent_kind, action, status, created_at").eq("agency_id", agencyId).in("lead_id", ids).neq("status", "ensayo").order("created_at", { ascending: false }).limit(3000),
   ]);
   if (o.trial) await db().from("agency_agent_runs").delete().eq("agency_id", agencyId).eq("agent_kind", "seguimiento").eq("status", "ensayo");
@@ -170,7 +170,7 @@ export async function autoListings(agencyId: string) {
   if (!agent.enabled || agent.autonomy.preparar_anuncio !== "automatico") return 0;
   const { data: assets } = await db().from("agency_assets").select("id").eq("agency_id", agencyId).eq("report_status", "listo").is("listing", null).not("report_id", "is", null).order("updated_at", { ascending: false }).limit(50);
   if (!assets?.length) return 0;
-  const { data: photos } = await db().from("agency_files").select("asset_id").in("asset_id", assets.map((a) => a.id)).eq("category", "foto").limit(2000);
+  const { data: photos } = await db().from("agency_files").select("asset_id").eq("agency_id", agencyId).in("asset_id", assets.map((a) => a.id)).eq("category", "foto").limit(2000);
   const count = new Map<string, number>();
   for (const f of photos ?? []) count.set(f.asset_id, (count.get(f.asset_id) ?? 0) + 1);
   let made = 0;
@@ -235,7 +235,7 @@ export async function prospecting(agencyId: string, o: { trial?: boolean } = {})
 
   const ending = (contracts ?? []).map((k) => ({ k, end: contractEnd(k as never) })).filter((x) => endingSoon(x.end, p.contractDays));
   if (ending.length) {
-    const { data: owners } = await db().from("agency_asset_contacts").select("asset_id, contact_id, agency_contacts(full_name, email)").in("asset_id", ending.map((x) => x.k.asset_id)).eq("role", "propietario");
+    const { data: owners } = await db().from("agency_asset_contacts").select("asset_id, contact_id, agency_contacts(full_name, email)").eq("agency_id", agencyId).in("asset_id", ending.map((x) => x.k.asset_id)).eq("role", "propietario");
     for (const { k, end } of ending) {
       const ow = (owners ?? []).find((x) => x.asset_id === k.asset_id);
       const c = one(ow?.agency_contacts) as { full_name: string; email: string | null } | null;
@@ -255,7 +255,7 @@ export async function prospecting(agencyId: string, o: { trial?: boolean } = {})
   for (const d of drafts) {
     if (made >= (o.trial ? 10 : MAX_PER_RUN)) break;
     if (seen.has(d.contactId) || (!o.trial && openFor(d.contactId))) continue; // un mensaje por persona y nada si ya hay algo esperando
-    const { data: acts } = await db().from("agency_activities").select("kind, body").eq("contact_id", d.contactId).eq("kind", "email").order("created_at", { ascending: false }).limit(1);
+    const { data: acts } = await db().from("agency_activities").select("kind, body").eq("agency_id", agencyId).eq("contact_id", d.contactId).eq("kind", "email").order("created_at", { ascending: false }).limit(1);
     if (wantsNoContact(acts?.[0]?.body ?? null)) continue; // nunca a quien pidió no ser contactado
     seen.add(d.contactId);
     const draft = await askClaude({

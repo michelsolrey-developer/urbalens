@@ -139,7 +139,7 @@ export async function confirmDocumentAction(fd: FormData) {
   const db = createAdminClient();
   const { data: doc } = await db.from("agency_documents").select("kind").eq("id", id).eq("agency_id", m.agency.id).maybeSingle();
   if (!doc) return;
-  await db.from("agency_documents").update({ needs_review: false, reviewed_at: new Date().toISOString(), reviewed_by: m.userId }).eq("id", id);
+  await db.from("agency_documents").update({ needs_review: false, reviewed_at: new Date().toISOString(), reviewed_by: m.userId }).eq("agency_id", m.agency.id).eq("id", id);
   await db.from("agency_activities").insert({ agency_id: m.agency.id, asset_id: assetId, kind: "sistema", actor: "sistema", section: "documentacion", body: `Datos del documento confirmados por ${m.email ?? "la agencia"}.`, done_at: new Date().toISOString(), created_by: m.userId });
   revalidatePath(`/panel/inmuebles/${assetId}`);
 }

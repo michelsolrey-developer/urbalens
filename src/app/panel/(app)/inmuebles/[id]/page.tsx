@@ -77,12 +77,12 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
     assetContacts(m.agency.id, id),
     listContracts(m.agency.id, id),
     db.from("agency_contacts").select("id, full_name, email").eq("agency_id", m.agency.id).order("full_name").limit(500),
-    db.from("agency_activities").select("id, kind, body, due_at, done_at, actor, section, created_at").eq("asset_id", id).order("created_at", { ascending: false }).limit(120),
+    db.from("agency_activities").select("id, kind, body, due_at, done_at, actor, section, created_at").eq("agency_id", m.agency.id).eq("asset_id", id).order("created_at", { ascending: false }).limit(120),
     a.property_id || a.ref_catastral
       ? db.from("agency_assets").select("id, title, address, external_ref").eq("agency_id", m.agency.id).neq("id", id).or([a.property_id ? `property_id.eq.${a.property_id}` : null, a.ref_catastral ? `ref_catastral.eq.${a.ref_catastral}` : null].filter(Boolean).join(","))
       : Promise.resolve({ data: [] as { id: string; title: string | null; address: string | null; external_ref: string | null }[] }),
     listFiles(m.agency.id, id),
-    portalContext(id),
+    portalContext(m.agency.id, id),
     db.from("agencies").select("feed_token").eq("id", m.agency.id).single(),
     connectedPortals(m.agency.id),
     activeLinks(m.agency.id, a.id),

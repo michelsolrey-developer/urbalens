@@ -94,7 +94,7 @@ async function createThread(agencyId: string, i: { subject: string; assetId: str
     if (error.code !== "23505") throw new Error(error.message);
     // La incidencia ya tenía conversación (carrera entre dos personas): se usa esa.
     if (i.incidentId) {
-      const { data: cur } = await db().from("agency_threads").select("id").eq("incident_id", i.incidentId).maybeSingle();
+      const { data: cur } = await db().from("agency_threads").select("id").eq("agency_id", agencyId).eq("incident_id", i.incidentId).maybeSingle();
       if (cur) return cur.id as string;
     }
   }
@@ -109,7 +109,7 @@ export async function threadForIncident(m: Membership, incidentId: string) {
   const { data: inc } = await db().from("agency_incidents").select("id, asset_id, title").eq("id", incidentId).eq("agency_id", m.agency.id).maybeSingle();
   if (!inc) throw new Error("Incidencia no encontrada.");
   const threadId = await createThread(m.agency.id, { subject: inc.title, assetId: inc.asset_id, incidentId });
-  const { data: link } = await db().from("agency_asset_contacts").select("agency_contacts(id, full_name, email, phone)").eq("asset_id", inc.asset_id).eq("role", "inquilino").limit(1).maybeSingle();
+  const { data: link } = await db().from("agency_asset_contacts").select("agency_contacts(id, full_name, email, phone)").eq("agency_id", m.agency.id).eq("asset_id", inc.asset_id).eq("role", "inquilino").limit(1).maybeSingle();
   const tenant = one(link?.agency_contacts as never) as { id: string; full_name: string; email: string | null; phone: string | null } | null;
   if (tenant) await upsertParticipant(m.agency.id, threadId, { role: "inquilino", contactId: tenant.id, name: tenant.full_name, phone: tenant.phone, email: tenant.email });
   await addActivity(m, { asset_id: inc.asset_id, kind: "sistema", section: "gestion", body: `Conversación abierta para la incidencia «${inc.title}».` });
@@ -125,7 +125,7 @@ type ParticipantInput = { role: Role; contactId?: string | null; supplierId?: st
 async function upsertParticipant(agencyId: string, threadId: string, i: ParticipantInput) {
   const key = i.supplierId ? { col: "supplier_id", val: i.supplierId } : i.contactId ? { col: "contact_id", val: i.contactId } : null;
   if (key) {
-    const { data: cur } = await db().from("agency_thread_participants").select(P_COLS).eq("thread_id", threadId).eq("role", i.role).eq(key.col, key.val).maybeSingle();
+    const { data: cur } = await db().from("agency_thread_participants").select(P_COLS).eq("agency_id", agencyId).eq("thread_id", threadId).eq("role", i.role).eq(key.col, key.val).maybeSingle();
     if (cur) return { participant: cur as Participant, link: null as string | null };
   }
   const phone = normalizePhone(i.phone ?? null);
@@ -177,12 +177,13 @@ export async function participantByToken(token: string) {
 export async function setThreadStatus(m: Membership, threadId: string, status: "abierta" | "cerrada") {
   assertWritable(m.agency);
   await threadOf(m.agency.id, threadId);
-  await db().from("agency_threads").update({ status, needs_reply: status === "cerrada" ? false : undefined }).eq("id", threadId);
+  await db().from("agency_threads").update({ status, needs_reply: status === "cerrada" ? false : undefined }).eq("agency_id", m.agency.id).eq("id", threadId);
 }
 
 /* ------------------------------ Mensajes ------------------------------ */
 
 const touch = (threadId: string, needsReply?: boolean) =>
+  // aislado: el caso ya lo ha comprobado quien llama (threadOf o el participante del enlace)
   db().from("agency_threads").update({ last_message_at: new Date().toISOString(), ...(needsReply === undefined ? {} : { needs_reply: needsReply }) }).eq("id", threadId);
 
 /** Estado inicial de un mensaje que sale hacia un participante: por enlace ya está «enviado»; por correo o WhatsApp, a la cola. */
@@ -201,7 +202,9 @@ export async function settle(threadIds?: string[]) {
   await (await import("./gestor-orders")).settleOrders(threadIds).catch((e) => console.error("pasos del gestor", e));
   const scope = <Q extends { in: (c: string, v: string[]) => Q }>(q: Q) => (threadIds ? q.in("thread_id", threadIds) : q);
   await Promise.all([
+    // aislado: reloj de cada minuto: recorre todas las agencias a propósito; solo cambia el estado de lo ya programado
     scope(db().from("agency_messages").update({ status: "enviado", sent_at: now })).eq("status", "programado").eq("channel", "enlace").lte("send_after", now),
+    // aislado: reloj de cada minuto: recorre todas las agencias a propósito; solo cambia el estado de lo ya programado
     scope(db().from("agency_messages").update({ status: "en_cola" })).eq("status", "programado").neq("channel", "enlace").lte("send_after", now),
   ]);
 }
@@ -218,7 +221,7 @@ export async function postMessage(m: Membership, threadId: string, i: { lane: st
   if (body.length > 4000) throw new Error("El mensaje es demasiado largo (máximo 4.000 caracteres).");
   let lane: Participant | null = null;
   if (i.lane) {
-    const { data } = await db().from("agency_thread_participants").select(P_COLS).eq("id", i.lane).eq("thread_id", t.id).maybeSingle();
+    const { data } = await db().from("agency_thread_participants").select(P_COLS).eq("agency_id", m.agency.id).eq("id", i.lane).eq("thread_id", t.id).maybeSingle();
     if (!data) throw new Error("Esa persona no está en la conversación.");
     lane = data as Participant;
     if (lane.revoked_at) throw new Error(`${lane.display_name} ya no tiene acceso a esta conversación.`);
@@ -250,7 +253,7 @@ export async function approveMessage(m: Membership, messageId: string, body?: st
     if (!body.trim() || body.length > 4000) throw new Error("Revisa el texto del mensaje.");
     patch.body = body.trim();
   }
-  const { data: ok } = await db().from("agency_messages").update(patch).eq("id", messageId).eq("status", data.status).select("id").maybeSingle();
+  const { data: ok } = await db().from("agency_messages").update(patch).eq("agency_id", m.agency.id).eq("id", messageId).eq("status", data.status).select("id").maybeSingle();
   if (!ok) throw new Error("Alguien ha cambiado este mensaje. Recarga la página.");
   await touch(data.thread_id, false);
   return { ai: data.author_kind === "ia", changed: body !== undefined && body.trim().replace(/\s+/g, " ") !== String(data.body ?? "").trim().replace(/\s+/g, " ") };
@@ -274,7 +277,7 @@ export async function undoMessage(m: Membership, messageId: string) {
   const { data } = await db().from("agency_messages").update({ status: "aprobacion", send_after: null })
     .eq("id", messageId).eq("agency_id", m.agency.id).eq("status", "programado").gt("send_after", now).select("thread_id, rule_action").maybeSingle();
   if (!data) throw new Error("Ya no se puede deshacer: el mensaje ha salido. Si hace falta, escribe una aclaración.");
-  await db().from("agency_threads").update({ needs_reply: true }).eq("id", data.thread_id);
+  await db().from("agency_threads").update({ needs_reply: true }).eq("agency_id", m.agency.id).eq("id", data.thread_id);
   await db().from("agency_ai_outcomes").delete().eq("agency_id", m.agency.id).eq("ref", messageId);
   if (data.rule_action) await recordOutcome(m.agency.id, "gestor", data.rule_action, "corregida", { ref: messageId, actor: m.userId });
   return { threadId: data.thread_id as string };
@@ -288,8 +291,8 @@ export async function setControl(m: Membership, threadId: string, take: boolean)
   assertWritable(m.agency);
   const t = await threadOf(m.agency.id, threadId);
   const at = new Date().toISOString();
-  await db().from("agency_threads").update(take ? { ai_paused: true, ai_paused_by: m.userId, ai_paused_at: at } : { ai_paused: false, ai_paused_by: null, ai_paused_at: null }).eq("id", t.id);
-  if (take) await db().from("agency_messages").update({ status: "aprobacion", send_after: null }).eq("thread_id", t.id).eq("status", "programado").gt("send_after", at);
+  await db().from("agency_threads").update(take ? { ai_paused: true, ai_paused_by: m.userId, ai_paused_at: at } : { ai_paused: false, ai_paused_by: null, ai_paused_at: null }).eq("agency_id", m.agency.id).eq("id", t.id);
+  if (take) await db().from("agency_messages").update({ status: "aprobacion", send_after: null }).eq("agency_id", m.agency.id).eq("thread_id", t.id).eq("status", "programado").gt("send_after", at);
 }
 
 /** Aviso automático en el carril de alguien (o para el equipo, sin carril). */
@@ -320,9 +323,9 @@ export async function inboundMessage(p: { id: string; agency_id: string; thread_
   if (error) throw new Error(error.message);
   const patch: Record<string, unknown> = { last_seen_at: at };
   if (i.channel === "whatsapp") patch.wa_window_until = new Date(Date.now() + 24 * 3_600_000).toISOString();
-  await db().from("agency_thread_participants").update(patch).eq("id", p.id);
-  await db().from("agency_threads").update({ last_message_at: at, needs_reply: true, status: "abierta" }).eq("id", p.thread_id);
-  const { data: t } = await db().from("agency_threads").select("asset_id, subject").eq("id", p.thread_id).maybeSingle();
+  await db().from("agency_thread_participants").update(patch).eq("agency_id", p.agency_id).eq("id", p.id);
+  await db().from("agency_threads").update({ last_message_at: at, needs_reply: true, status: "abierta" }).eq("agency_id", p.agency_id).eq("id", p.thread_id);
+  const { data: t } = await db().from("agency_threads").select("asset_id, subject").eq("agency_id", p.agency_id).eq("id", p.thread_id).maybeSingle();
   // El Gestor IA prepara la respuesta en segundo plano (patrones y plantillas primero; Claude solo si hace falta).
   await enqueue("gestor.turn", { threadId: p.thread_id }, { agencyId: p.agency_id, dedupeKey: `gestor:${p.thread_id}:${at}`, maxAttempts: 2 }).catch((e) => console.error("gestor", e));
   await notifyTeam(p.agency_id, t?.asset_id ?? null, `msg-${p.thread_id}-${at.slice(0, 15)}`, `Mensaje de ${p.display_name}`, `${t?.subject ?? "Conversación"}: ${body.slice(0, 200)}`, `/panel/bandeja/${p.thread_id}`);
@@ -347,7 +350,7 @@ export async function inbox(agencyId: string, filter: "pendientes" | "abiertas" 
   const threads = ts ?? [];
   if (!threads.length) return [];
   const ids = threads.map((t) => t.id);
-  const { data: parts } = await db().from("agency_thread_participants").select("id, thread_id, display_name, role, revoked_at").in("thread_id", ids).limit(2000);
+  const { data: parts } = await db().from("agency_thread_participants").select("id, thread_id, display_name, role, revoked_at").eq("agency_id", agencyId).in("thread_id", ids).limit(2000);
   const names = new Map((parts ?? []).map((p) => [p.id, p.display_name as string]));
   const rows = threads.map((t) => {
     const asset = one(t.agency_assets as { address: string | null; title: string | null } | { address: string | null; title: string | null }[] | null);
@@ -400,10 +403,10 @@ export async function threadView(m: Membership, threadId: string) {
   const { data: t } = await db().from("agency_threads").select("id, ref, subject, status, needs_reply, asset_id, incident_id, created_at, ai_paused, ai_paused_at, agency_assets(title, address)").eq("id", threadId).eq("agency_id", m.agency.id).maybeSingle();
   if (!t) return null;
   const [{ data: ps }, { data: ms }, { data: os }, { data: inc }, { data: ag }] = await Promise.all([
-    db().from("agency_thread_participants").select(P_COLS).eq("thread_id", threadId).order("created_at"),
-    db().from("agency_messages").select(M_COLS).eq("thread_id", threadId).order("created_at").limit(1000),
-    db().from("agency_work_orders").select(`${O_COLS}, agency_suppliers(name, phone, email)`).eq("thread_id", threadId).order("created_at", { ascending: false }),
-    t.incident_id ? db().from("agency_incidents").select("id, title, description, urgency, status, cost_estimate, owner_decision, contract_id").eq("id", t.incident_id).maybeSingle() : Promise.resolve({ data: null }),
+    db().from("agency_thread_participants").select(P_COLS).eq("agency_id", m.agency.id).eq("thread_id", threadId).order("created_at"),
+    db().from("agency_messages").select(M_COLS).eq("agency_id", m.agency.id).eq("thread_id", threadId).order("created_at").limit(1000),
+    db().from("agency_work_orders").select(`${O_COLS}, agency_suppliers(name, phone, email)`).eq("agency_id", m.agency.id).eq("thread_id", threadId).order("created_at", { ascending: false }),
+    t.incident_id ? db().from("agency_incidents").select("id, title, description, urgency, status, cost_estimate, owner_decision, contract_id").eq("agency_id", m.agency.id).eq("id", t.incident_id).maybeSingle() : Promise.resolve({ data: null }),
     db().from("agencies").select("incident_threshold").eq("id", m.agency.id).maybeSingle(),
   ]);
   const viewer: Viewer = { kind: "equipo" };
@@ -421,14 +424,14 @@ export async function threadView(m: Membership, threadId: string) {
 /** Lo que ve un participante en su portal: solo su carril y lo que le toca de la orden. */
 export async function participantView(p: { id: string; thread_id: string; agency_id: string; role: Role; supplier_id: string | null }) {
   const [{ data: t }, { data: ms }, { data: os }] = await Promise.all([
-    db().from("agency_threads").select("ref, subject, status, agency_assets(title, address), agencies(name, brand_color, logo_url, contact_phone, contact_email)").eq("id", p.thread_id).maybeSingle(),
-    db().from("agency_messages").select(M_COLS).eq("thread_id", p.thread_id).eq("lane_participant_id", p.id).order("created_at").limit(500),
-    db().from("agency_work_orders").select(O_COLS).eq("thread_id", p.thread_id).not("status", "in", "(borrador,cancelada)").order("created_at", { ascending: false }),
+    db().from("agency_threads").select("ref, subject, status, agency_assets(title, address), agencies(name, brand_color, logo_url, contact_phone, contact_email)").eq("agency_id", p.agency_id).eq("id", p.thread_id).maybeSingle(),
+    db().from("agency_messages").select(M_COLS).eq("agency_id", p.agency_id).eq("thread_id", p.thread_id).eq("lane_participant_id", p.id).order("created_at").limit(500),
+    db().from("agency_work_orders").select(O_COLS).eq("agency_id", p.agency_id).eq("thread_id", p.thread_id).not("status", "in", "(borrador,cancelada)").order("created_at", { ascending: false }),
   ]);
   const viewer: Viewer = { kind: "participante", id: p.id };
   // El proveedor solo ve sus órdenes; el cliente, las de su incidencia.
   const orders = ((os ?? []) as unknown as OrderRow[]).filter((o) => p.role !== "proveedor" || o.supplier_id === p.supplier_id);
-  await db().from("agency_thread_participants").update({ last_seen_at: new Date().toISOString() }).eq("id", p.id);
+  await db().from("agency_thread_participants").update({ last_seen_at: new Date().toISOString() }).eq("agency_id", p.agency_id).eq("id", p.id);
   return { thread: t, messages: ((ms ?? []) as Message[]).filter((x) => visibleTo(x, viewer)), orders };
 }
 
@@ -459,17 +462,17 @@ export async function createWorkOrder(m: Membership, incidentId: string, i: Orde
   if (inc.status === "resuelta") throw new Error("Esta incidencia ya está resuelta.");
   const { data: s } = await db().from("agency_suppliers").select(S_COLS).eq("id", i.supplierId).eq("agency_id", m.agency.id).maybeSingle();
   if (!s || !s.active) throw new Error("Ese proveedor no está disponible.");
-  const { data: open } = await db().from("agency_work_orders").select("id").eq("incident_id", incidentId).not("status", "in", "(rechazada,verificada,cancelada)").limit(1).maybeSingle();
+  const { data: open } = await db().from("agency_work_orders").select("id").eq("agency_id", m.agency.id).eq("incident_id", incidentId).not("status", "in", "(rechazada,verificada,cancelada)").limit(1).maybeSingle();
   if (open) throw new Error("Esta incidencia ya tiene un trabajo en marcha. Cancélalo antes de encargar otro.");
   const { threadId } = await threadForIncident(m, incidentId);
   const { participant, link } = await upsertParticipant(m.agency.id, threadId, { role: "proveedor", supplierId: s.id, name: s.company ? `${s.name} (${s.company})` : s.name, phone: s.phone, email: s.email, channel: s.preferred_channel as Channel });
-  if (participant.revoked_at) await db().from("agency_thread_participants").update({ revoked_at: null }).eq("id", participant.id);
+  if (participant.revoked_at) await db().from("agency_thread_participants").update({ revoked_at: null }).eq("agency_id", m.agency.id).eq("id", participant.id);
   const { data: o, error } = await db().from("agency_work_orders").insert({
     agency_id: m.agency.id, incident_id: incidentId, asset_id: inc.asset_id, supplier_id: s.id, thread_id: threadId,
     description: description.slice(0, 2000), access_notes: clean(i.accessNotes, 600), needs_quote: i.needsQuote, created_by: m.userId,
   }).select("id").single();
   if (error) throw new Error(error.message);
-  await db().from("agency_incidents").update({ supplier: s.name.slice(0, 160), updated_at: new Date().toISOString() }).eq("id", incidentId);
+  await db().from("agency_incidents").update({ supplier: s.name.slice(0, 160), updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", incidentId);
   await addActivity(m, { asset_id: inc.asset_id, kind: "sistema", section: "gestion", body: `Trabajo encargado a ${s.name}: ${inc.title}.` });
   if (i.send) await advanceOrder({ kind: "equipo", m }, o.id, "enviar", {});
   return { orderId: o.id as string, threadId, supplierLink: link };
@@ -498,12 +501,12 @@ export async function advanceOrder(who: Who, orderId: string, action: WOAction, 
       by = "proveedor";
     } else if (who.p.role === "inquilino" || who.p.role === "residente" || who.p.role === "propietario") by = "cliente";
     else throw new Error("No puedes hacer este paso.");
-    const { data: same } = await db().from("agency_thread_participants").select("thread_id").eq("id", who.p.id).maybeSingle();
+    const { data: same } = await db().from("agency_thread_participants").select("thread_id").eq("agency_id", agencyId).eq("id", who.p.id).maybeSingle();
     if (same?.thread_id !== o.thread_id) throw new Error("Esta orden no es de tu conversación.");
   }
 
   const [{ data: inc }, { data: ag }] = await Promise.all([
-    db().from("agency_incidents").select("id, asset_id, contract_id, title, status, cost_estimate, owner_decision").eq("id", o.incident_id).maybeSingle(),
+    db().from("agency_incidents").select("id, asset_id, contract_id, title, status, cost_estimate, owner_decision").eq("agency_id", agencyId).eq("id", o.incident_id).maybeSingle(),
     db().from("agencies").select("incident_threshold").eq("id", agencyId).maybeSingle(),
   ]);
   const threshold = Number(ag?.incident_threshold ?? 300);
@@ -520,7 +523,7 @@ export async function advanceOrder(who: Who, orderId: string, action: WOAction, 
   }
   const at = new Date().toISOString();
   const { extra, ...patch } = next;
-  const { data: saved } = await db().from("agency_work_orders").update({ ...patch, ...extra, updated_at: at, ai_pending: null }).eq("id", orderId).eq("status", o.status).eq("updated_at", o.updated_at).select("id").maybeSingle();
+  const { data: saved } = await db().from("agency_work_orders").update({ ...patch, ...extra, updated_at: at, ai_pending: null }).eq("agency_id", agencyId).eq("id", orderId).eq("status", o.status).eq("updated_at", o.updated_at).select("id").maybeSingle();
   if (!saved) throw new Error("Alguien acaba de cambiar esta orden. Recarga la página y vuelve a intentarlo.");
 
   const after = { ...o, ...patch, ...extra } as OrderRow;
@@ -560,11 +563,11 @@ async function syncIncident(agencyId: string, inc: IncRow, o: OrderRow, action: 
     case "hecha": patch.cost_final = o.final_amount ?? o.quote_amount; break;
     case "verificar": {
       patch.status = "resuelta"; patch.resolved_at = at;
-      const { data: s } = await db().from("agency_suppliers").select("rating, jobs_done").eq("id", o.supplier_id).maybeSingle();
+      const { data: s } = await db().from("agency_suppliers").select("rating, jobs_done").eq("agency_id", agencyId).eq("id", o.supplier_id).maybeSingle();
       if (s) {
         const jobs = (s.jobs_done ?? 0) + 1;
         const rating = o.rating ? Math.round((((Number(s.rating ?? o.rating) * (jobs - 1)) + o.rating) / jobs) * 10) / 10 : s.rating;
-        await db().from("agency_suppliers").update({ jobs_done: jobs, rating, updated_at: at }).eq("id", o.supplier_id);
+        await db().from("agency_suppliers").update({ jobs_done: jobs, rating, updated_at: at }).eq("agency_id", agencyId).eq("id", o.supplier_id);
       }
       break;
     }
@@ -576,7 +579,7 @@ async function syncIncident(agencyId: string, inc: IncRow, o: OrderRow, action: 
 
 /** Cada parte recibe solo el aviso que le toca, en su carril. El equipo ve todos. */
 async function laneNotices(agencyId: string, threadId: string, supplierId: string, action: WOAction, o: OrderRow, by: Actor) {
-  const { data: ps } = await db().from("agency_thread_participants").select(P_COLS).eq("thread_id", threadId).is("revoked_at", null);
+  const { data: ps } = await db().from("agency_thread_participants").select(P_COLS).eq("agency_id", agencyId).eq("thread_id", threadId).is("revoked_at", null);
   const all = (ps ?? []) as Participant[];
   const supplier = all.find((p) => p.role === "proveedor" && p.supplier_id === supplierId) ?? null;
   const clients = all.filter((p) => p.role === "inquilino" || p.role === "residente");
@@ -612,7 +615,7 @@ export async function askOwnerForQuote(m: Membership, orderId: string) {
   const { data: o } = await db().from("agency_work_orders").select("id, incident_id, status, quote_amount").eq("id", orderId).eq("agency_id", m.agency.id).maybeSingle();
   if (!o) throw new Error("Orden no encontrada.");
   if (o.status !== "presupuestada" || o.quote_amount == null) throw new Error("Solo se pide al propietario un presupuesto recibido.");
-  await db().from("agency_incidents").update({ status: "abierta" }).eq("id", o.incident_id).in("status", ["aprobada", "rechazada", "en_curso"]);
+  await db().from("agency_incidents").update({ status: "abierta" }).eq("agency_id", m.agency.id).eq("id", o.incident_id).in("status", ["aprobada", "rechazada", "en_curso"]);
   return updateIncident(m, o.incident_id, { estimate: Number(o.quote_amount), status: "en_curso" });
 }
 

@@ -70,7 +70,7 @@ export async function createFromIntake(m: Membership, i: IntakeCreateInput): Pro
   if (contactId) {
     const { data } = await db.from("agency_contacts").select("id, roles").eq("agency_id", m.agency.id).eq("id", contactId).maybeSingle();
     if (!data) throw new Error("Ese contacto ya no existe.");
-    if (!(data.roles ?? []).includes(i.contact.role)) await db.from("agency_contacts").update({ roles: [...new Set([...(data.roles ?? []), i.contact.role])] }).eq("id", contactId);
+    if (!(data.roles ?? []).includes(i.contact.role)) await db.from("agency_contacts").update({ roles: [...new Set([...(data.roles ?? []), i.contact.role])] }).eq("agency_id", m.agency.id).eq("id", contactId);
   } else {
     const r = await createContact(m, { full_name: i.contact.full_name, phone: i.contact.phone, email: i.contact.email, roles: [i.contact.role], source: "alta rápida", legal_basis: "precontractual" });
     contactId = r.contact?.id ?? r.duplicates[0]?.id ?? null;

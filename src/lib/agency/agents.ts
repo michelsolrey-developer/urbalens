@@ -100,7 +100,7 @@ export async function restoreVersion(m: Membership, kind: AgentKind, version: nu
 async function leadContext(agencyId: string, leadId: string): Promise<(LeadContext & { contactId: string; assetId: string | null; agencyName: string }) | null> {
   const [{ data: l }, { data: act }, { data: ag }] = await Promise.all([
     db().from("agency_leads").select("id, contact_id, asset_id, source, needs, agency_contacts(full_name), agency_assets(id, title, address, external_ref, price, operation)").eq("id", leadId).eq("agency_id", agencyId).maybeSingle(),
-    db().from("agency_activities").select("body").eq("lead_id", leadId).eq("kind", "email").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    db().from("agency_activities").select("body").eq("agency_id", agencyId).eq("lead_id", leadId).eq("kind", "email").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     db().from("agencies").select("name").eq("id", agencyId).single(),
   ]);
   if (!l) return null;
@@ -137,9 +137,9 @@ export async function runForLead(agencyId: string, leadId: string, o: { trial?: 
   const bookingUrl = d.action === "proponer_visita" && ctx.assetId && !o.trial ? await visitLink(agencyId, leadId, ctx.assetId).catch(() => null) : null;
   const draft = await draftFor(agent, ctx, d.action, d.reason, bookingUrl).catch(() => null);
   // Una propuesta abierta por oportunidad: la nueva sustituye a la anterior que nadie había decidido.
-  if (!o.trial) await db().from("agency_agent_runs").delete().eq("lead_id", leadId).in("status", ["propuesta", "programada"]);
+  if (!o.trial) await db().from("agency_agent_runs").delete().eq("agency_id", agencyId).eq("lead_id", leadId).in("status", ["propuesta", "programada"]);
   const row = { agency_id: agencyId, agent_kind: "interesados", agent_version: agent.version, lead_id: leadId, contact_id: ctx.contactId, asset_id: ctx.assetId, inbox_message_id: o.inboxId ?? null, action: d.action, decision: d.reason, draft, draft_original: draft, status: o.trial ? "ensayo" : "propuesta" };
-  const { data, error } = await db().from("agency_agent_runs").insert(row).select("id").single();
+  const { data, error } = await db().from("agency_agent_runs").insert(row).select("id").eq("agency_id", agencyId).single();
   if (error) throw new Error(error.message);
   // «Automático» (o modo autónomo): se programa tras el plazo para deshacer y dentro del horario, salvo si está parado.
   // El margen para deshacer depende del riesgo de la acción: riesgo bajo sale al momento; alto, 5 minutos como mínimo.
@@ -220,6 +220,7 @@ export async function proposeImprovements(agencyId: string) {
     const bad = protectedCriteria(`${x.title}. ${x.instruction}`);
     return { agency_id: agencyId, agent_kind: "interesados", title: x.title, evidence: x.evidence, instruction: x.instruction, status: bad.length ? "bloqueada" : "pendiente", blocked_reason: bad.length ? `Sería discriminación por ${bad.join(" y ")}. El agente no puede aprender esto.` : null };
   });
+  // aislado: cada fila se construye arriba con agency_id: agencyId
   if (rows.length) await db().from("agency_agent_suggestions").insert(rows);
   return rows.length;
 }
@@ -236,7 +237,7 @@ export async function decideSuggestion(m: Membership, id: string, accept: boolea
     const rules = await understand(text);
     await saveVersion(m, "interesados", { instructions: text, rules, autonomy: cur.autonomy }, `Mejora aceptada: ${sg.title}`);
   }
-  await db().from("agency_agent_suggestions").update({ status: accept ? "aceptada" : "descartada", decided_by: m.userId, decided_at: new Date().toISOString() }).eq("id", id);
+  await db().from("agency_agent_suggestions").update({ status: accept ? "aceptada" : "descartada", decided_by: m.userId, decided_at: new Date().toISOString() }).eq("agency_id", m.agency.id).eq("id", id);
 }
 
 /** Tarea diaria: cada agencia con el agente activo recibe propuestas como mucho una vez por semana. */
@@ -263,7 +264,7 @@ const madridMinutes = (d: Date) => { const p = madridParts(d); return p.h * 60 +
 
 export async function schedule(agencyId: string, runId: string, agent: Pick<Agent, "undo_minutes" | "send_from" | "send_to">) {
   const at = nextSendTime(new Date(), { undoMinutes: agent.undo_minutes, from: agent.send_from, to: agent.send_to }, madridMinutes);
-  await db().from("agency_agent_runs").update({ status: "programada", scheduled_send_at: at.toISOString() }).eq("id", runId);
+  await db().from("agency_agent_runs").update({ status: "programada", scheduled_send_at: at.toISOString() }).eq("agency_id", agencyId).eq("id", runId);
   await enqueue("agent.send", { runId }, { agencyId, runAt: at, dedupeKey: `send:${runId}:${at.getTime()}`, maxAttempts: 3 });
 }
 
@@ -299,9 +300,9 @@ export async function cancelScheduled(m: Membership, runId: string) {
 
 /** Trabajo de envío: comprueba que sigue programado, que no se ha parado y que está en horario; si Google falla seguido, para. */
 async function sendScheduled(agencyId: string, runId: string) {
-  const { data: run } = await db().from("agency_agent_runs").select("status, draft, scheduled_send_at").eq("id", runId).maybeSingle();
+  const { data: run } = await db().from("agency_agent_runs").select("status, draft, scheduled_send_at").eq("agency_id", agencyId).eq("id", runId).maybeSingle();
   if (!run || run.status !== "programada" || !run.draft) return;
-  if ((await agentState(agencyId)).paused) { await db().from("agency_agent_runs").update({ status: "propuesta", scheduled_send_at: null }).eq("id", runId); return; }
+  if ((await agentState(agencyId)).paused) { await db().from("agency_agent_runs").update({ status: "propuesta", scheduled_send_at: null }).eq("agency_id", agencyId).eq("id", runId); return; }
   const agent = await getAgent(agencyId, "interesados");
   const now = new Date(), min = madridMinutes(now);
   const m = (t: string) => { const [h, mi] = t.split(":").map(Number); return h * 60 + mi; };
@@ -309,8 +310,8 @@ async function sendScheduled(agencyId: string, runId: string) {
   const { sendReply } = await import("./connections");
   try {
     const r = await sendReply(agencyId, runId, run.draft, null);
-    if (r === "limite") { const at = nextSendTime(new Date(now.getTime() + 24 * 3_600_000 - min * 60_000), { undoMinutes: 0, from: agent.send_from, to: agent.send_to }, madridMinutes); await db().from("agency_agent_runs").update({ scheduled_send_at: at.toISOString() }).eq("id", runId); await enqueue("agent.send", { runId }, { agencyId, runAt: at, dedupeKey: `send:${runId}:${at.getTime()}`, maxAttempts: 3 }); return; }
-    if (!r) await db().from("agency_agent_runs").update({ status: "propuesta", scheduled_send_at: null }).eq("id", runId);
+    if (r === "limite") { const at = nextSendTime(new Date(now.getTime() + 24 * 3_600_000 - min * 60_000), { undoMinutes: 0, from: agent.send_from, to: agent.send_to }, madridMinutes); await db().from("agency_agent_runs").update({ scheduled_send_at: at.toISOString() }).eq("agency_id", agencyId).eq("id", runId); await enqueue("agent.send", { runId }, { agencyId, runAt: at, dedupeKey: `send:${runId}:${at.getTime()}`, maxAttempts: 3 }); return; }
+    if (!r) await db().from("agency_agent_runs").update({ status: "propuesta", scheduled_send_at: null }).eq("agency_id", agencyId).eq("id", runId);
   } catch (e) {
     const { count } = await db().from("agent_jobs").select("id", { count: "exact", head: true }).eq("agency_id", agencyId).eq("kind", "agent.send").not("last_error", "is", null).gte("created_at", new Date(Date.now() - 3_600_000).toISOString());
     if ((count ?? 0) + 1 >= MAX_SEND_FAILURES) await pauseAgents(agencyId, null, `Parados automáticamente: Google ha rechazado ${MAX_SEND_FAILURES} envíos seguidos (${e instanceof Error ? e.message.slice(0, 120) : "error"}). Revisa la conexión del correo y reanuda.`);

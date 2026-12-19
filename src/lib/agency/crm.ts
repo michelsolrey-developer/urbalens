@@ -144,7 +144,7 @@ export async function setLeadStatus(m: Membership, leadId: string, status: LeadS
   const at = new Date().toISOString();
   const changed = lead.status !== status;
   // La fecha de etapa solo cambia si cambia la etapa: es lo que mide la antigüedad del pipeline.
-  await db.from("agency_leads").update({ status, lost_reason: status === "perdido" ? lostReason?.trim() || null : null, updated_at: at, ...(changed ? { stage_changed_at: at } : {}) }).eq("id", leadId);
+  await db.from("agency_leads").update({ status, lost_reason: status === "perdido" ? lostReason?.trim() || null : null, updated_at: at, ...(changed ? { stage_changed_at: at } : {}) }).eq("agency_id", m.agency.id).eq("id", leadId);
   if (changed) await db.from("agency_lead_stages").insert({ agency_id: m.agency.id, lead_id: leadId, from_status: lead.status, to_status: status, changed_at: at, changed_by: m.userId });
   const label = LEAD_STATUS.find(([k]) => k === status)?.[1] ?? status;
   await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: lead.contact_id, asset_id: lead.asset_id, lead_id: leadId, kind: "sistema", actor: "sistema", section: "crm", done_at: new Date().toISOString(), body: `Estado: ${label}${status === "perdido" && lostReason ? ` · ${lostReason}` : ""}.`, created_by: m.userId });
@@ -161,7 +161,7 @@ export async function updateLead(m: Membership, leadId: string, i: { kind?: "com
   if (i.budget !== undefined) row.budget = i.budget && i.budget > 0 ? i.budget : null;
   if (i.zone !== undefined) row.zone = i.zone?.trim().slice(0, 160) || null;
   if (i.needs !== undefined) row.needs = i.needs?.trim().slice(0, 4000) || null;
-  const { error } = await db.from("agency_leads").update(row).eq("id", leadId);
+  const { error } = await db.from("agency_leads").update(row).eq("agency_id", m.agency.id).eq("id", leadId);
   if (error) throw new Error(error.message);
   await db.from("agency_activities").insert({ agency_id: m.agency.id, contact_id: lead.contact_id, asset_id: lead.asset_id, lead_id: leadId, kind: "sistema", actor: "sistema", section: "crm", done_at: new Date().toISOString(), body: "Oportunidad actualizada.", created_by: m.userId });
 }
