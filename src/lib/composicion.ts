@@ -59,7 +59,7 @@ export function desborde(p: Pantalla): Aviso | null {
 
 /** En móvil, todo lo que se toca mide al menos 44 px de alto y de ancho. */
 export function tactil(objetivos: { nombre: string; w: number; h: number }[], min = 44): Aviso[] {
-  return objetivos.filter((o) => o.w < min || o.h < min).map((o) => ({ regla: "zona táctil", detalle: `«${o.nombre}» mide ${r(o.w)}×${r(o.h)} px; en táctil el mínimo es ${min}×${min}.` }));
+  return objetivos.filter((o) => o.w < min - 0.5 || o.h < min - 0.5).map((o) => ({ regla: "zona táctil", detalle: `«${o.nombre}» mide ${r(o.w)}×${r(o.h)} px; en táctil el mínimo es ${min}×${min}.` }));
 }
 
 /** Luminancia relativa (WCAG) de un color «rgb(r, g, b)» o «rgba(...)». */

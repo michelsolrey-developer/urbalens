@@ -120,7 +120,7 @@ const main = async () => {
   try {
     for (const pagina of PAGINAS.filter((x) => !SOLO || x.nombre.includes(SOLO))) {
       for (const vista of Object.keys(VISTAS) as (keyof typeof VISTAS)[]) {
-        const ctx = await browser.newContext({ viewport: VISTAS[vista], deviceScaleFactor: 2, reducedMotion: "reduce", locale: "es-ES" });
+        const ctx = await browser.newContext({ viewport: VISTAS[vista], ...(vista === "movil" ? { isMobile: true, hasTouch: true } : {}), deviceScaleFactor: 2, reducedMotion: "reduce", locale: "es-ES" });
         const p = await ctx.newPage();
         const consola: string[] = [];
         p.on("console", (m) => { if (m.type() === "error") consola.push(m.text().slice(0, 160)); });
@@ -142,7 +142,7 @@ const main = async () => {
       console.log(`Recorridas ${rutas.length} pantallas más.`);
       for (const ruta of rutas) {
         for (const vista of Object.keys(VISTAS) as (keyof typeof VISTAS)[]) {
-          const ctx = await browser.newContext({ viewport: VISTAS[vista], deviceScaleFactor: 1, reducedMotion: "reduce", locale: "es-ES" });
+          const ctx = await browser.newContext({ viewport: VISTAS[vista], ...(vista === "movil" ? { isMobile: true, hasTouch: true } : {}), deviceScaleFactor: 1, reducedMotion: "reduce", locale: "es-ES" });
           const p = await ctx.newPage();
           const consola: string[] = [];
           p.on("console", (m) => { if (m.type() === "error") consola.push(m.text().slice(0, 160)); });
