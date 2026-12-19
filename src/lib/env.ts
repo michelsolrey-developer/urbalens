@@ -11,6 +11,8 @@ export const env = {
   supabaseSecretKey: () => required("SUPABASE_SECRET_KEY"),
   anthropicKey: () => required("ANTHROPIC_API_KEY"),
   anthropicModel: () => process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
+  /** Modelo rápido y barato para tareas cortas y repetidas (clasificar, extraer, pistas del Gestor IA). */
+  anthropicFastModel: () => process.env.ANTHROPIC_FAST_MODEL || "claude-haiku-5-5",
   /** Modo código del agente del panel: las consultas encadenadas se hacen en un guion, sin volver al modelo entre una y otra. */
   agentCodeMode: () => process.env.AGENT_CODE_MODE === "1",
   cronSecret: () => required("CRON_SECRET"),

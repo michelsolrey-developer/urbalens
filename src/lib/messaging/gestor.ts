@@ -19,7 +19,7 @@ import { settle } from "./service";
 
 const db = () => createAdminClient();
 type Ask = (system: string, prompt: string) => Promise<string>;
-const claude: Ask = (system, prompt) => askClaude({ system, prompt, effort: "low", maxTokens: 900 });
+const claude: Ask = (system, prompt) => askClaude({ system, prompt, effort: "low", maxTokens: 900, tier: "rapido", cache: true });
 
 export type GestorResult = { result: "nada" | "aplicado" | "programado" | "propuesta" | "persona" | "parado" | "sin_mensaje" | "ya_respondido"; messageId?: string; usedAI?: boolean; order?: boolean };
 

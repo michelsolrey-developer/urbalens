@@ -4,7 +4,7 @@
 -- La clave se genera aquí dentro y se guarda cifrada en el Vault: nadie la ve (decisión de Michel, 2026-12-19).
 
 create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_net schema extensions;
 
 do $$
 begin
