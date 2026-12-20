@@ -139,6 +139,7 @@ export const SYSTEM_LABEL: Record<string, string> = {
   "ia.envio": "Correo del agente de IA enviado",
   "ia.envio_programado": "Envío programado por la IA",
   "ia.gestor": "El Gestor IA ha actuado en un caso",
+  "inquilino.plan": "El inquilino ha aceptado un plan de pagos",
   "sistema.envio": "Correo enviado desde Urbalens",
   "propietario.decision": "El propietario ha respondido a la terna",
   "propuesta.respuesta": "El propietario ha respondido a la propuesta",

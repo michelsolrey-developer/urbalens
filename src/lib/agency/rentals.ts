@@ -21,15 +21,15 @@ import {
 const db = () => createAdminClient();
 const one = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArray(x) ? x[0] ?? null : x ?? null);
 const PORTAL_DAYS = 365;
-const K_COLS = "id, asset_id, start_date, end_date, monthly_rent, data, status, agency_assets(id, title, address)";
+export const K_COLS = "id, asset_id, start_date, end_date, monthly_rent, data, status, agency_assets(id, title, address)";
 const I_COLS = "id, asset_id, contract_id, title, description, reported_by, urgency, status, supplier, cost_estimate, cost_final, payer, owner_decision, created_at, updated_at, resolved_at";
 
-type Person = { id: string; full_name: string; email: string | null; phone: string | null };
-type KRow = RentalContract & { status: string; agency_assets: unknown };
+export type Person = { id: string; full_name: string; email: string | null; phone: string | null };
+export type KRow = RentalContract & { status: string; agency_assets: unknown };
 
-const where = (k: { agency_assets: unknown }) => { const a = one(k.agency_assets) as { title: string | null; address: string | null } | null; return a?.title || a?.address || "el inmueble"; };
+export const where = (k: { agency_assets: unknown }) => { const a = one(k.agency_assets) as { title: string | null; address: string | null } | null; return a?.title || a?.address || "el inmueble"; };
 
-async function people(agencyId: string, assetIds: string[]) {
+export async function people(agencyId: string, assetIds: string[]) {
   if (!assetIds.length) return new Map<string, { owner: Person | null; tenant: Person | null }>();
   const { data } = await db().from("agency_asset_contacts").select("asset_id, role, agency_contacts(id, full_name, email, phone)").eq("agency_id", agencyId).in("asset_id", assetIds).in("role", ["propietario", "inquilino"]);
   const out = new Map<string, { owner: Person | null; tenant: Person | null }>();
