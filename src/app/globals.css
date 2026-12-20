@@ -197,6 +197,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 
 .toolbar .input { flex: 1 1 220px; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
 .stack { display: grid; gap: 12px; }
+/* Una tabla con .stack sigue siendo tabla en escritorio: la rejilla de arriba descolocaba títulos y columnas. */
+table.stack { display: table; }
 .two { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .doclist { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .doclist li { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 12px; font-size: 14px; flex-wrap: wrap; }
@@ -1410,6 +1412,7 @@ table.tbl.bo-compact { min-width: 0; }
 /* En el móvil las tablas largas se leen como filas apiladas: nada queda escondido detrás de un scroll lateral. */
 @media (max-width: 700px) {
   .tbl-wrap:has(> .stack), .crm-table-wrap:has(> .stack) { overflow: visible; }
+  table.stack, table.stack tbody { display: block; }
   table.stack { min-width: 0 !important; }
   table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   table.stack tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
@@ -2214,6 +2217,35 @@ html:has(.md[open]) { overflow: hidden; }
   .ov-rows .ov-card:has(.ov-actions > :not(.muted) ~ :not(.muted)) { grid-template-columns: minmax(0, 1fr); }
   .ov-rows .ov-actions > :not(.muted), .ov-rows .ov-actions > :not(.muted) ~ :not(.muted) { grid-column: 1; grid-row: auto; justify-self: start; margin-top: 8px; }
   .ov-rows .ov-actions form { display: block; }
+}
+
+/* ---------- Inmuebles: filtros en botones, filas sin cortes y tarjetas compactas en el móvil ---------- */
+.inm-bar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+.inm-bar .input { width: 100%; max-width: 520px; }
+.inm-chips { align-items: center; }
+.inm-chips .chip { gap: 6px; min-height: 32px; }
+.inm-chips .chip .dot { margin-top: 0; width: 8px; height: 8px; }
+.inm-chips .chip b { font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.inm-chips .chip.on b { color: inherit; opacity: .75; }
+.inm-sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.inm-fix { display: inline-block; font-size: 13px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.inm-fix small { display: block; color: var(--muted); font-size: 12px; text-decoration: none; margin-top: 2px; }
+.more-form { display: flex; }
+@media (pointer: coarse) { .pr-cell a.chip { position: relative; } .pr-cell a.chip::after { content: ""; position: absolute; inset: -9px -2px; } }
+@media (min-width: 701px) { .tbl-assets .inm-sub { white-space: nowrap; } }
+@media (max-width: 700px) {
+  .inm-bar .input { max-width: none; }
+  .inm-chips { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 2px 16px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+  .inm-chips::-webkit-scrollbar { display: none; }
+  .inm-chips .chip { flex: none; min-height: 36px; }
+  .inm-sep { flex: none; }
+  table.tbl-assets tbody tr { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  table.tbl-assets td:first-child { grid-column: 1 / 3; grid-row: 1; align-self: start; }
+  table.tbl-assets td:nth-child(2) { display: none; }
+  table.tbl-assets td:nth-child(3) { grid-column: 3; grid-row: 1; align-self: start; font-weight: 600; white-space: nowrap; }
+  table.tbl-assets td:nth-child(4) { grid-column: 1; grid-row: 2; }
+  table.tbl-assets td:nth-child(5) { grid-column: 2 / -1; grid-row: 2; }
+  table.tbl-assets td:nth-child(6) { grid-column: 1 / -1; }
 }
 
 /* Caso: lo que te necesita, menú ⋯, piloto en una línea, hojas en móvil */

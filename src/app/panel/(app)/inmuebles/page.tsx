@@ -7,6 +7,7 @@ import type { Alert } from "@/lib/agency/alerts";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
 import { EmptyState } from "@/components/panel/States";
+import { MoreMenu } from "@/components/panel/MoreMenu";
 import { IcHome, IcSearch } from "@/components/panel/Icons";
 import { refreshAlertsAction } from "@/app/panel/actions";
 import { eur } from "@/lib/format";
@@ -24,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const OP: Record<string, [string, string]> = { venta: ["Venta", "Sale"], alquiler: ["Alquiler", "Rental"], alquiler_temporada: ["Temporada", "Seasonal"] };
 const LEVEL: Record<string, [string, string, string]> = { red: ["no", "Bloqueante", "Blocking"], amber: ["warn", "Atención", "Attention"], green: ["ok", "Listo", "Ready"], unknown: ["", "Sin informe", "No report"] };
-const STATUS: Record<string, [string, string]> = { pendiente: ["En cola", "Queued"], generando: ["Generando…", "Generating…"], listo: ["Informe listo", "Report ready"], error: ["Error", "Error"] };
+const STATUS: Record<string, [string, string]> = { pendiente: ["En cola", "Queued"], generando: ["Generando informe…", "Generating report…"], listo: ["Informe listo", "Report ready"], error: ["Error", "Error"] };
 
 type Row = { id: string; external_ref: string | null; title: string | null; address: string | null; ref_catastral: string | null; floor: string | null; door: string | null; operation: string | null; price: number | null; report_status: string; alert_level: string; alerts: Alert[]; updated_at: string } & Pick<PortalAsset, "property_type" | "bedrooms" | "bathrooms" | "market_status" | "publish_portals" | "listing" | "portals">;
 
@@ -42,7 +43,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   if (sp.q?.trim()) { const { ids } = await searchAssetIds(m.agency.id, sp.q); q = q.in("id", ids.length ? ids.slice(0, 500) : ["00000000-0000-0000-0000-000000000000"]); }
   const [{ data: rows }, { data: all }] = await Promise.all([
     q,
-    db.from("agency_assets").select("alert_level, report_status, alerts").eq("agency_id", m.agency.id),
+    db.from("agency_assets").select("alert_level, report_status, operation").eq("agency_id", m.agency.id),
   ]);
   const list = (rows ?? []) as unknown as Row[];
   // Fotos por inmueble (para saber si ya se puede publicar).
@@ -52,22 +53,53 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   for (const f of photoRows ?? []) photos.set(f.asset_id as string, (photos.get(f.asset_id as string) ?? 0) + 1);
   const stats = all ?? [];
   const pending = stats.filter((a) => a.report_status === "pendiente" || a.report_status === "generando").length;
+  // Filtros como enlaces: cada botón cambia un parámetro y conserva los demás; pulsar el activo lo quita.
+  const nivel = sp.nivel && LEVEL[sp.nivel] ? sp.nivel : "";
+  const op = sp.op && OP[sp.op] ? sp.op : "";
+  const href = (patch: Record<string, string>) => {
+    const p = new URLSearchParams();
+    const next = { q: sp.q?.trim() ?? "", nivel, op, portales: sp.portales === "1" ? "1" : "", ...patch };
+    for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
+    const qs = p.toString();
+    return qs ? `/panel/inmuebles?${qs}` : "/panel/inmuebles";
+  };
+  const byLevel = (l: string) => stats.filter((a) => (a.alert_level ?? "unknown") === l).length;
+  const ops = Object.keys(OP).filter((o) => stats.some((a) => a.operation === o));
 
   return (
-    <PanelShell m={m} current="/panel/inmuebles">
+    <PanelShell m={m} current="/panel/inmuebles" actions={stats.length ? <>
+      <Link className="btn acc" href="/panel/inmuebles/nuevo">{t("Añadir inmueble", "Add property")}</Link>
+      <form action={refreshAlertsAction} className="more-form">
+        <MoreMenu label={t("Más acciones de la cartera", "More portfolio actions")}>
+          <button type="submit" role="menuitem">{t("Recalcular alertas", "Recalculate alerts")}</button>
+        </MoreMenu>
+      </form>
+    </> : undefined}>
       <ProcessQueue pending={pending} />
       {stats.length === 0 ? (
         <EmptyState icon={<IcHome size={24} />} title={t("Empieza por tu cartera", "Start with your portfolio")} text={t("Importa la exportación de tu CRM o añade un inmueble. Generamos el informe de cada uno y te avisamos de lo que falta o caduca.", "Import your CRM export or add a property. We generate a report for each one and alert you to anything missing or expiring.")}
           actions={[[t("Importar del CRM", "Import from CRM"), "/panel/importar"], [t("Añadir un inmueble", "Add a property"), "/panel/inmuebles/nuevo"]]} />
       ) : (
         <>
-          <form className="toolbar" action={localize("/panel/inmuebles", lang)}>
-            <input className="input" name="q" defaultValue={sp.q ?? ""} placeholder={t("Buscar por dirección, barrio, referencia, título o contacto", "Search by address, area, reference, title or contact")} aria-label={t("Buscar inmuebles", "Search properties")} />
-            <select className="input" name="nivel" defaultValue={sp.nivel ?? ""} aria-label={t("Estado", "Status")} style={{ flex: "0 1 180px" }}><option value="">{t("Todos los estados", "All statuses")}</option><option value="red">{t("Bloqueante", "Blocking")}</option><option value="amber">{t("Atención", "Attention")}</option><option value="green">{t("Listo", "Ready")}</option><option value="unknown">{t("Sin informe", "No report")}</option></select>
-            <select className="input" name="op" defaultValue={sp.op ?? ""} aria-label={t("Operación", "Transaction")} style={{ flex: "0 1 160px" }}><option value="">{t("Venta y alquiler", "Sale and rental")}</option><option value="venta">{t("Venta", "Sale")}</option><option value="alquiler">{t("Alquiler", "Rental")}</option><option value="alquiler_temporada">{t("Temporada", "Seasonal")}</option></select>
-            <label className="crm-check pr-filter"><input type="checkbox" name="portales" value="1" defaultChecked={sp.portales === "1"} /> {t("En portales", "On portals")}</label>
-            <button className="btn ghost" type="submit">{t("Filtrar", "Filter")}</button>
-          </form>
+          <div className="inm-bar">
+            <form action={localize("/panel/inmuebles", lang)} role="search">
+              <input className="input" type="search" name="q" defaultValue={sp.q ?? ""} placeholder={t("Buscar por dirección, barrio, referencia o contacto", "Search by address, area, reference or contact")} aria-label={t("Buscar inmuebles", "Search properties")} />
+              {nivel && <input type="hidden" name="nivel" value={nivel} />}
+              {op && <input type="hidden" name="op" value={op} />}
+              {sp.portales === "1" && <input type="hidden" name="portales" value="1" />}
+            </form>
+            <nav className="chips inm-chips" aria-label={t("Filtrar inmuebles", "Filter properties")}>
+              <Link className={`chip${nivel ? "" : " on"}`} href={href({ nivel: "" })} aria-current={nivel ? undefined : "true"}>{t("Todos", "All")} <b>{stats.length}</b></Link>
+              {(["red", "amber", "green", "unknown"] as const).map((l) => {
+                const on = nivel === l; const n = byLevel(l);
+                return <Link key={l} className={`chip${on ? " on" : ""}`} href={href({ nivel: on ? "" : l })} aria-current={on ? "true" : undefined}>
+                  {l !== "unknown" && <span className={`dot ${l}`} aria-hidden="true" />}{t(LEVEL[l][1], LEVEL[l][2])} <b>{n}</b></Link>;
+              })}
+              <span className="inm-sep" aria-hidden="true" />
+              {ops.length > 1 && ops.map((o) => { const on = op === o; return <Link key={o} className={`chip${on ? " on" : ""}`} href={href({ op: on ? "" : o })} aria-current={on ? "true" : undefined}>{t(...OP[o])}</Link>; })}
+              <Link className={`chip${sp.portales === "1" ? " on" : ""}`} href={href({ portales: sp.portales === "1" ? "" : "1" })} aria-current={sp.portales === "1" ? "true" : undefined}>{t("En portales", "On portals")}</Link>
+            </nav>
+          </div>
           {list.length ? <div className="tbl-wrap">
             <table className="tbl stack tbl-assets">
               <thead><tr><th>{t("Inmueble", "Property")}</th><th>{t("Operación", "Transaction")}</th><th>{t("Precio", "Price")}</th><th>{t("Estado", "Status")}</th><th>{t("Lo más urgente", "Most urgent")}</th><th>{t("Portales", "Portals")}</th></tr></thead>
@@ -78,11 +110,11 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
                 return (
                   <tr key={a.id}>
                     <td><Link className="addr" href={`/panel/inmuebles/${a.id}`}>{a.title || a.address || a.ref_catastral}</Link>
-                      <div className="muted t-13">{[a.title ? a.address : null, a.floor && `${t("Planta", "Floor")} ${a.floor}`, a.door && `${t("Puerta", "Door")} ${a.door}`, a.external_ref && `Ref. ${a.external_ref}`].filter(Boolean).join(" · ")}</div></td>
+                      <div className="muted t-13 inm-sub">{[a.title ? a.address : null, a.floor && `${t("Planta", "Floor")} ${a.floor}`, a.door && `${t("Puerta", "Door")} ${a.door}`, a.external_ref && `Ref. ${a.external_ref}`].filter(Boolean).join(" · ")}</div></td>
                     <td>{t(...(OP[a.operation ?? "venta"] ?? OP.venta))}</td>
                     <td className="num">{a.price ? (a.operation === "venta" ? eur(Number(a.price), lang) : `${eur(Number(a.price), lang)}${t("/mes", "/mo")}`) : "—"}</td>
                     <td><span className={`chip ${a.report_status === "listo" ? cls : a.report_status === "error" ? "no" : ""}`}><i />{a.report_status === "listo" ? label : STATUS[a.report_status] ? t(...STATUS[a.report_status]) : a.report_status}</span></td>
-                    <td className="t-13">{top ? <span><span className={`dot ${top.level}`} style={{ marginRight: 6 }} />{tr(top.text, lang)}</span> : <span className="muted">—</span>}{a.alerts.length > 1 && <span className="muted"> · +{a.alerts.length - 1}</span>}</td>
+                    <td className="t-13">{top ? <span><span className={`dot ${top.level}`} style={{ marginRight: 6 }} />{tr(top.text, lang)}</span> : <span className="muted">{a.report_status === "listo" ? t("Todo en regla", "All in order") : a.report_status === "error" ? t("Revisa el informe", "Check the report") : t("Cuando acabe el informe", "When the report is done")}</span>}{a.alerts.length > 1 && <span className="muted"> · +{a.alerts.length - 1}</span>}</td>
                     <td className="pr-cell">{(() => {
                       const missing = portalMissing({ ...a, price: a.price ? Number(a.price) : null, m2: null, postcode: null, features: [] } as unknown as PortalAsset, photos.get(a.id) ?? 0);
                       const off = OFF_MARKET.includes(a.market_status ?? "disponible");
@@ -95,7 +127,10 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
                                   ? <span className="pt-tags" title={on.map((p) => PORTALS[p].name).join(" · ")}>{on.map((p) => <i key={p}>{PORTALS[p].short}</i>)}</span>
                                   : <Link className="chip warn" href="/panel/ajustes/portales"><i />{t("Sin portales", "No portals")}</Link>; })()}
                                 <button className="as-link t-13" type="submit">{t("Quitar", "Remove")}</button></>
-                            : <button className="btn ghost sm" type="submit" title={missing.length ? `${t("Falta", "Missing")}: ${missing.map((x) => tr(x, lang)).join(" · ")}` : undefined}>{t("Publicar", "Publish")}</button>}
+                            : missing.length
+                              ? <Link className="inm-fix" href={`/panel/inmuebles/${a.id}#portales`}>{t("Completar datos", "Complete details")}
+                                  <small>{t(`Faltan ${missing.length}`, `${missing.length} missing`)}: {missing.map((x) => { const s = tr(x, lang); return s.charAt(0).toLowerCase() + s.slice(1); }).join(", ")}</small></Link>
+                              : <button className="btn ghost sm" type="submit">{t("Publicar", "Publish")}</button>}
                         </form>
                       );
                     })()}</td>
@@ -104,7 +139,6 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
               })}</tbody>
             </table>
           </div> : <EmptyState icon={<IcSearch size={24} />} title={t("Ningún inmueble coincide con el filtro", "No property matches the filter")} text={t("Prueba con otra dirección, referencia o estado.", "Try another address, reference or status.")} actions={[[t("Quitar filtros", "Clear filters"), "/panel/inmuebles"]]} />}
-          <form action={refreshAlertsAction} style={{ marginTop: 12 }}><button className="btn ghost" type="submit">{t("Recalcular alertas", "Recalculate alerts")}</button> <span className="muted t-13">{t("Las caducidades se recalculan cada vez que cambias un expediente.", "Expiry dates are recalculated whenever you change a file.")}</span></form>
         </>
       )}
     </PanelShell>

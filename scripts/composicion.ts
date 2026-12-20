@@ -86,7 +86,7 @@ async function revisar(p: Page, pagina: (typeof PAGINAS)[number], vista: keyof t
   return avisos;
 }
 
-/** Comprobaciones que valen para cualquier pantalla: imágenes rotas y letra demasiado pequeña. */
+/** Comprobaciones que valen para cualquier pantalla: imágenes rotas, letra demasiado pequeña y tablas descolocadas. */
 async function generales(p: Page): Promise<Aviso[]> {
   const r = await p.evaluate(() => {
     const rotas = [...document.images].filter((i) => i.complete && i.naturalWidth === 0 && i.getBoundingClientRect().width > 0).map((i) => i.getAttribute("src")?.slice(0, 60) ?? "");
@@ -99,9 +99,24 @@ async function generales(p: Page): Promise<Aviso[]> {
       const c = getComputedStyle(el); if (c.visibility === "hidden" || parseFloat(c.opacity) === 0) continue;
       if (parseFloat(c.fontSize) < 12 && !el.closest("[aria-hidden=true], svg, sup, sub")) pequenas.add(`${t.slice(0, 30)} (${c.fontSize})`);
     }
-    return { rotas, pequenas: [...pequenas].slice(0, 6) };
+    // Tablas: cada título debe quedar encima de su columna y las filas deben ocupar el ancho de la tabla.
+    const tablas: string[] = [];
+    for (const tb of document.querySelectorAll("table")) {
+      const ths = [...tb.querySelectorAll("thead tr:first-child th")] as HTMLElement[];
+      const fila = tb.querySelector("tbody tr");
+      // En el móvil las tablas .stack esconden los títulos a propósito y se leen como tarjetas: ahí no hay columnas que alinear.
+      if (!ths.length || !fila || (tb.tHead?.getBoundingClientRect().height ?? 0) <= 1) continue;
+      const tds = [...fila.children] as HTMLElement[];
+      if (tds.length !== ths.length) continue;
+      const mal = ths.findIndex((th, i) => Math.abs(th.getBoundingClientRect().left - tds[i].getBoundingClientRect().left) > 2);
+      const ancho = tb.getBoundingClientRect().width - (fila as HTMLElement).getBoundingClientRect().width;
+      if (mal >= 0) tablas.push(`la columna «${ths[mal].textContent?.trim().slice(0, 24)}» no está debajo de su título`);
+      else if (ancho > 4) tablas.push(`las filas no llenan la tabla (faltan ${Math.round(ancho)} px)`);
+    }
+    return { rotas, pequenas: [...pequenas].slice(0, 6), tablas };
   });
-  return [...r.rotas.map((s) => ({ regla: "imagen rota", detalle: s })), ...r.pequenas.map((s) => ({ regla: "letra pequeña", detalle: `«${s}»: el mínimo legible es 12 px.` }))];
+  return [...r.rotas.map((s) => ({ regla: "imagen rota", detalle: s })), ...r.pequenas.map((s) => ({ regla: "letra pequeña", detalle: `«${s}»: el mínimo legible es 12 px.` })),
+    ...r.tablas.map((s) => ({ regla: "tabla", detalle: `En una tabla, ${s}. ¿Le llega un display de rejilla?` }))];
 }
 
 async function rastrear(browser: import("playwright").Browser): Promise<string[]> {
