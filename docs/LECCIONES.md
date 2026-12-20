@@ -42,6 +42,8 @@ Una ruta construida con variables no se incluye y la imagen falla solo en produc
 ### Datos de prueba limpios
 Los fixtures (`src/lib/dev/fixtures`) usan correos `example.com` y ningún dato real de clientes: el repo se puede
 leer desde fuera de la sesión. Se activan con `UL_FIXTURES=1` y nunca en producción.
+Al añadir datos a `data.ts`, reinicia `npm run dev:prueba`: el servidor guarda el conjunto en memoria y una ruta
+nueva que los lee da 404 aunque el código esté bien (pasó con `/plan/[token]`, 2026-12-20).
 
 ### Estado en el navegador sin efectos que lo copien
 `react-hooks/set-state-in-effect` prohíbe copiar localStorage a un estado en un efecto. Se usa `useSyncExternalStore`

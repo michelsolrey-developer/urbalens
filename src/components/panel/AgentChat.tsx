@@ -105,6 +105,13 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
       { path: "riesgo", label: t("Riesgo", "Risk"), kind: "select", options: [["bajo", t("Bajo", "Low")], ["medio", t("Medio", "Medium")], ["alto", t("Alto", "High")]] },
       ...(a.input.max_eur != null ? [{ path: "max_eur", label: t("Importe máximo (€)", "Maximum amount (€)"), kind: "number" as const }] : []),
     ];
+    case "gestionar_impago": return [
+      { path: "accion", label: t(`Impago${a.input.inmueble ? ` · ${String(a.input.inmueble)}` : ""}`, `Unpaid rent${a.input.inmueble ? ` · ${String(a.input.inmueble)}` : ""}`), kind: "select", options: [["aprobar_paso", t("Aprobar y enviar el paso", "Approve and send the step")], ["promesa", t("Registrar promesa de pago", "Record a payment promise")], ["pausar", t("Pausar recordatorios", "Pause reminders")], ["reanudar", t("Reanudar recordatorios", "Resume reminders")], ["plan", t("Proponer plan de pagos", "Propose a payment plan")], ["anular_plan", t("Anular el plan", "Cancel the plan")], ["requerimiento", t("Preparar requerimiento (borrador)", "Draft a payment demand")]] },
+      ...(a.input.fecha != null || ["promesa", "pausar", "plan"].includes(String(a.input.accion)) ? [{ path: "fecha", label: t("Fecha", "Date"), kind: "text" as const }] : []),
+      ...(a.input.importe != null || a.input.accion === "promesa" ? [{ path: "importe", label: t("Importe (€)", "Amount (€)"), kind: "number" as const }] : []),
+      ...(a.input.cuotas != null || a.input.accion === "plan" ? [{ path: "cuotas", label: t("Cuotas", "Instalments"), kind: "number" as const }] : []),
+      { path: "nota", label: t("Nota (opcional)", "Note (optional)"), kind: "text" },
+    ];
     case "estado_caso": return [{ path: "estado", label: t("Caso", "Case"), kind: "select", options: [["cerrada", t("Cerrar", "Close")], ["abierta", t("Reabrir", "Reopen")]] }];
     case "encargar_trabajo": return [
       { path: "descripcion", label: t(`Trabajo para ${String(a.input.proveedor_nombre ?? "el proveedor")}`, `Job for ${String(a.input.proveedor_nombre ?? "the supplier")}`), kind: "textarea" },

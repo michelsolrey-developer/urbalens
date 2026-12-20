@@ -36,7 +36,7 @@ describe("entradas de las herramientas", () => {
 describe("definiciones para la API", () => {
   it("todas las herramientas con esquema de objeto y sin $schema", () => {
     const t = toolDefinitions();
-    expect(t).toHaveLength(34);
+    expect(t).toHaveLength(36);
     for (const x of t) { expect(x.input_schema.type).toBe("object"); expect("$schema" in x.input_schema).toBe(false); expect(x.description.length).toBeGreaterThan(20); }
     expect(t.filter((x) => WRITE_TOOLS.has(x.name)).every((x) => /confirm/.test(x.description))).toBe(true);
   });
@@ -91,5 +91,20 @@ describe("documentos rechazados al archivar", () => {
     expect(es).toMatch(/\*\*nota\.pdf\*\*: El documento está incompleto: falta cargas\./);
     expect(rejectionMessage(a, "en")).toMatch(/The document is incomplete: missing cargas\./);
     expect(rejectionMessage({ ...a, result: { text: "" } })).toBeNull();
+  });
+});
+
+describe("gestionar_impago", () => {
+  const K = "abcd0000-0000-4000-8000-000000000001";
+  it("pide fecha para promesa, pausa y plan, y cuotas para el plan", () => {
+    expect(parseInput("gestionar_impago", { contrato_id: K, accion: "promesa" }).ok).toBe(false);
+    expect(parseInput("gestionar_impago", { contrato_id: K, accion: "promesa", fecha: "2027-01-04", importe: 477.5 }).ok).toBe(true);
+    expect(parseInput("gestionar_impago", { contrato_id: K, accion: "plan", fecha: "2027-01-05" }).ok).toBe(false);
+    expect(parseInput("gestionar_impago", { contrato_id: K, accion: "plan", fecha: "2027-01-05", cuotas: 3 }).ok).toBe(true);
+    expect(parseInput("gestionar_impago", { contrato_id: K, accion: "plan", fecha: "2027-01-05", cuotas: 13 }).ok).toBe(false);
+  });
+  it("aprobar, reanudar, anular y requerimiento no necesitan más datos; el id se valida", () => {
+    for (const accion of ["aprobar_paso", "reanudar", "anular_plan", "requerimiento"]) expect(parseInput("gestionar_impago", { contrato_id: K, accion }).ok).toBe(true);
+    expect(parseInput("gestionar_impago", { contrato_id: "1; drop", accion: "reanudar" }).ok).toBe(false);
   });
 });

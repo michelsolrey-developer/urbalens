@@ -8,6 +8,9 @@ import { INCIDENT_LABEL, INE_IPC_URL, INE_IRAV_URL, monthName } from "@/lib/agen
 import { can } from "@/lib/agency/roles-core";
 import { DraftReportForm, IncidentEdit, IncidentForm, PaymentForm, PortalForm, RentUpdateForm, ReportEditor } from "@/components/panel/RentalForms";
 import { CopyField } from "@/components/panel/CopyField";
+import { ArrearsCard } from "@/components/panel/ArrearsCard";
+import { arrearsView } from "@/lib/agency/arrears";
+import { madridDay } from "@/lib/time";
 import { getLang } from "@/i18n/server";
 import { locale, makeT } from "@/i18n/core";
 
@@ -34,6 +37,8 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
   const open = r.incidents.filter((x) => x.status !== "resuelta");
   const closed = r.incidents.filter((x) => x.status === "resuelta");
   const k = r.contract;
+  const today = madridDay();
+  const imp = await arrearsView(m, k, today);
   return (
     <PanelShell m={m} current="/panel/alquileres" title={r.where} sub={[r.tenant ? t(`Inquilino: ${r.tenant.full_name}`, `Tenant: ${r.tenant.full_name}`) : null, r.owner ? t(`Propietario: ${r.owner.full_name}`, `Owner: ${r.owner.full_name}`) : null].filter(Boolean).join(" · ")}>
       <div className="stack" style={{ gap: 16 }}>
@@ -49,6 +54,10 @@ export default async function RentalPage({ params }: { params: Promise<{ id: str
           <div className="stack" style={{ gap: 16 }}>
             <section className="card" style={{ padding: 20 }}>
               <h2 className="h3" style={{ marginTop: 0 }}>{t("Cobros", "Rent collection")}</h2>
+              <ArrearsCard contractId={k.id} tenant={r.tenant?.full_name ?? null} payDay={Number(k.data?.dia_pago) || 5} today={today}
+                debt={imp.debt} arrears={imp.arrears} next={imp.next} events={imp.events} hasGuarantor={imp.hasGuarantor}
+                plan={imp.plan ? { status: imp.plan.status, total: imp.plan.total, installments: imp.plan.installments, link: imp.plan.link, expires_at: imp.plan.expires_at } : null}
+                canWrite={write} canApprove={approve} />
               {r.months.length ? (
                 <ul className="rt-months">{r.months.map((x) => (
                   <li key={x.period}>

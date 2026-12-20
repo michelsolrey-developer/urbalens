@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/agency/audit";
 import { addIncident, addRentUpdate, draftOwnerReport, ownerPortal, recordPayment, saveReport, sendReport, updateIncident } from "@/lib/agency/rentals";
 import type { IncidentStatus } from "@/lib/agency/rentals-core";
+import { approveArrearsStep, arrearsDemand, cancelPlan, pauseArrears, proposePlan, recordPromise } from "@/lib/agency/arrears";
 import type { ActionKey } from "@/lib/agency/audit-core";
 import type { ActionState } from "./actions";
 
@@ -115,5 +116,72 @@ export async function sendReportAction(_: ActionState, fd: FormData): Promise<Ac
     const r = await sendReport(m, str(fd, "report_id"));
     done(id);
     return r.sent ? { ok: true, message: "Informe enviado al propietario." } : { ok: true, message: "Sin correo conectado: envíaselo tú con este texto (ya lo hemos marcado como enviado).", data: { text: r.text, email: r.email } };
+  });
+}
+
+/* ------------------------------ Impagos ------------------------------ */
+
+export async function arrearsApproveAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const { m, id } = await member("impago.aprobar", fd);
+    const r = await approveArrearsStep(m, id);
+    done(id);
+    return { ok: true, message: `Enviado: ${r.text.toLowerCase()}.` };
+  });
+}
+
+export async function arrearsPromiseAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const { m, id } = await member("impago.promesa", fd);
+    const date = str(fd, "date");
+    if (!isDate(date)) throw new Error("Indica el día en que ha prometido pagar.");
+    const amount = num(str(fd, "amount"));
+    await recordPromise(m, id, { date, amount, note: str(fd, "note").slice(0, 600) || null });
+    done(id);
+    return { ok: true, message: "Promesa guardada. Los recordatorios se paran hasta ese día y tienes una tarea para comprobarlo." };
+  });
+}
+
+export async function arrearsPauseAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const { m, id } = await member("impago.pausar", fd);
+    const until = str(fd, "until");
+    if (until && !isDate(until)) throw new Error("Elige hasta qué día pausar.");
+    await pauseArrears(m, id, until || null);
+    done(id);
+    return { ok: true, message: until ? "Recordatorios pausados." : "Recordatorios reanudados." };
+  });
+}
+
+export async function arrearsPlanAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const { m, id } = await member("impago.plan", fd);
+    const n = Number(str(fd, "n"));
+    const first = str(fd, "first");
+    if (!Number.isInteger(n) || n < 2 || n > 12) throw new Error("Elige entre 2 y 12 cuotas.");
+    if (!isDate(first)) throw new Error("Indica la fecha de la primera cuota.");
+    const r = await proposePlan(m, id, { n, first });
+    done(id);
+    return r.sent
+      ? { ok: true, message: "Plan creado y enviado al inquilino por correo. Te avisamos cuando lo acepte.", data: { link: r.link } }
+      : { ok: true, message: "Plan creado. El inquilino no tiene correo: envíale este mensaje por WhatsApp o en mano.", data: { text: r.text, link: r.link } };
+  });
+}
+
+export async function arrearsCancelPlanAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const { m, id } = await member("impago.anular_plan", fd);
+    await cancelPlan(m, id);
+    done(id);
+    return { ok: true, message: "Plan anulado. Vuelven los recordatorios." };
+  });
+}
+
+export async function arrearsDemandAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const { m, id } = await member("impago.requerimiento", fd);
+    const r = await arrearsDemand(m, id);
+    done(id);
+    return { ok: true, message: "Borrador listo. Revísalo (o que lo revise un abogado) y envíalo por burofax: Urbalens no lo envía.", data: { text: r.text } };
   });
 }

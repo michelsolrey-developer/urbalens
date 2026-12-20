@@ -24,7 +24,7 @@ const BASE = (arg("base") ?? "http://localhost:3005").replace(/\/$/, "");
 const SOLO = arg("solo");
 const TODO = args.includes("--todo");
 /** Puntos de partida del recorrido: la web, el panel y los enlaces públicos de los datos de prueba. */
-const SEMILLAS = ["/", "/agencias", "/panel", "/panel/ajustes", "/visita/tokendeprueba1234567890ab", "/propietario/gestiontoken1234567890abcd", "/propietario/propietariotoken1234567890", "/propuesta/propuestatoken1234567890ab"];
+const SEMILLAS = ["/", "/agencias", "/panel", "/panel/ajustes", "/visita/tokendeprueba1234567890ab", "/propietario/gestiontoken1234567890abcd", "/propietario/propietariotoken1234567890", "/propuesta/propuestatoken1234567890ab", "/plan/plandepruebatoken1234567"];
 /** Una ruta por patrón: /panel/inmuebles/<id> cuenta una vez. */
 const patron = (ruta: string) => ruta.split("?")[0].replace(/\/[0-9a-f-]{16,}|\/[A-Za-z0-9]{20,}/g, "/:id");
 const DIR = path.resolve("tests/capturas/composicion");

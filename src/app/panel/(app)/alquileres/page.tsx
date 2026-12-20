@@ -3,6 +3,8 @@ import Link from "@/i18n/Link";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { requireMembership } from "@/lib/agency/service";
 import { listRentals } from "@/lib/agency/rentals";
+import { arrearsByContract } from "@/lib/agency/arrears";
+import { STEP_LABEL } from "@/lib/agency/arrears-core";
 import { getLang } from "@/i18n/server";
 import { locale, makeT } from "@/i18n/core";
 
@@ -20,7 +22,7 @@ export default async function RentalsPage() {
   const lang = await getLang();
   const t = makeT(lang);
   const loc = locale(lang);
-  const rows = await listRentals(m.agency.id);
+  const [rows, imp] = await Promise.all([listRentals(m.agency.id), arrearsByContract(m.agency.id)]);
   const eur = (n: number) => `${n.toLocaleString(loc, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} €`;
   const d = (x: string) => new Date(`${x}T12:00:00Z`).toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" });
   const nowT = new Date().getTime();
@@ -29,9 +31,17 @@ export default async function RentalsPage() {
   const debt = rows.reduce((s, r) => s + r.owed, 0);
   const owner = rows.reduce((s, r) => s + r.awaitingOwner, 0);
   const ending = rows.filter((r) => soon(r.end, 90)).length;
+  const short = (x: string) => new Date(`${x}T12:00:00Z`).toLocaleDateString(loc, { day: "numeric", month: "short" });
+  const impStep = (a: NonNullable<ReturnType<typeof imp.get>>) => a.pending_step ? [t("Espera tu aprobación", "Waiting for your approval"), "no"] as const
+    : a.status === "plan" ? [t("Plan de pagos en marcha", "Payment plan running"), ""] as const
+    : a.status === "pausado" ? [t("Recordatorios en pausa", "Reminders paused"), ""] as const
+    : a.promise_date ? [t(`Promesa de pago: ${short(a.promise_date)}`, `Promised: ${short(a.promise_date)}`), ""] as const
+    : a.step ? [STEP_LABEL[a.step], ""] as const : [t("Impago abierto", "Unpaid rent open"), ""] as const;
+  const waiting = [...imp.values()].filter((a) => a.pending_step).length;
+  const impNote = imp.size ? [t(`${imp.size} en impago`, `${imp.size} unpaid`), waiting ? t(`${waiting} espera${waiting === 1 ? "" : "n"} tu aprobación`, `${waiting} awaiting approval`) : null].filter(Boolean).join(" · ") : undefined;
   const stats: [string, string, string?, string?][] = [
     [`${paid}/${rows.length}`, t("Rentas cobradas este mes", "Rents received this month"), undefined, paid < rows.length ? "warn" : undefined],
-    [debt ? eur(debt) : "0 €", t("Pendiente de cobro", "Outstanding"), undefined, debt ? "no" : undefined],
+    [debt ? eur(debt) : "0 €", t("Pendiente de cobro", "Outstanding"), impNote, debt ? "no" : undefined],
     [String(rows.reduce((s, r) => s + r.openIncidents, 0)), t("Incidencias abiertas", "Open issues"), owner ? t(`${owner} esperando al propietario`, `${owner} awaiting the owner`) : undefined],
     [String(ending), t("Contratos que terminan en 90 días", "Contracts ending in 90 days")],
   ];
@@ -56,7 +66,7 @@ export default async function RentalsPage() {
                     <th scope="row"><Link href={`/panel/alquileres/${r.id}`}>{r.where}</Link>{r.owner && <div className="muted t-13">{r.owner.full_name}</div>}</th>
                     <td data-label={t("Inquilino", "Tenant")}>{r.tenant?.full_name ?? <span className="muted">—</span>}</td>
                     <td data-label={t("Renta", "Rent")} className="num">{r.rent ? eur(r.rent) : "—"}</td>
-                    <td data-label={t("Este mes", "This month")}>{pay ? <span className={`chip ${pay[0]}`}>{lang === "en" ? pay[2] : pay[1]}</span> : "—"}{r.owed > 0 && <div className="t-13" style={{ color: "var(--no)" }}>{t("Debe", "Owes")} {eur(r.owed)}</div>}</td>
+                    <td data-label={t("Este mes", "This month")}>{pay ? <span className={`chip ${pay[0]}`}>{lang === "en" ? pay[2] : pay[1]}</span> : "—"}{r.owed > 0 && <div className="t-13" style={{ color: "var(--no)" }}>{t("Debe", "Owes")} {eur(r.owed)}</div>}{imp.get(r.id) && (() => { const [txt, tone] = impStep(imp.get(r.id)!); return <div className={`imp-step${tone ? ` ${tone}` : ""}`}>{txt}</div>; })()}</td>
                     <td data-label={t("Incidencias", "Issues")}>{r.openIncidents ? <>{r.openIncidents}{r.awaitingOwner ? <div className="t-13 muted">{t(`${r.awaitingOwner} con el propietario`, `${r.awaitingOwner} with the owner`)}</div> : null}</> : <span className="muted">0</span>}</td>
                     <td data-label={t("Actualización", "Rent update")}>{r.nextUpdate ? <span className={soon(r.nextUpdate, 45) ? "warn-text" : undefined}>{d(r.nextUpdate)}</span> : "—"}</td>
                     <td data-label={t("Fin del periodo", "Term ends")}>{r.end ? <span className={soon(r.end, 90) ? "warn-text" : undefined}>{d(r.end)}</span> : "—"}</td>

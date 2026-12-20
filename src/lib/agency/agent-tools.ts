@@ -17,6 +17,8 @@ import { runGestor } from "@/lib/messaging/gestor";
 import { reviewOrderStep } from "@/lib/messaging/gestor-orders";
 import { MOVE_LABEL } from "@/lib/messaging/gestor-orders-core";
 import { MODE_LABEL, RISK_LABEL, type Scope } from "./decision-core";
+import { approveArrearsStep, arrearsDemand, arrearsList, arrearsViewById, cancelPlan, pauseArrears, proposePlan, recordPromise } from "./arrears";
+import { STEP_LABEL } from "./arrears-core";
 
 /*
  * Herramientas del agente. Todas las consultas se filtran por la agencia del usuario (el modelo nunca
@@ -233,6 +235,28 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
           enlace: `/panel/bandeja/${v.thread.id}`,
         }) };
       }
+      case "ver_impagos": {
+        const i = p.data as { contrato_id?: string | null };
+        if (!i.contrato_id) {
+          const rows = await arrearsList(m);
+          return { content: toolJson({ total: rows.length, impagos: rows.map((x) => ({
+            contrato_id: x.contractId, inmueble: x.where, inquilino: x.tenant, deuda_eur: x.debt.total, dias_de_retraso: x.debt.daysLate,
+            meses: x.debt.months.map((d) => d.period.slice(0, 7)), estado: x.arrears.status, paso: x.arrears.step ? STEP_LABEL[x.arrears.step] : "sin recordatorios aún",
+            espera_aprobacion: x.arrears.pending_step ? STEP_LABEL[x.arrears.pending_step] : null, promesa: x.arrears.promise_date, plan: x.plan,
+            enlace: `/panel/alquileres/${x.contractId}`,
+          })) }) };
+        }
+        const { where: w, view: v } = await arrearsViewById(m, i.contrato_id);
+        return { content: toolJson({
+          inmueble: w, deuda_eur: v.debt.total, dias_de_retraso: v.debt.daysLate, meses: v.debt.months.map((d) => ({ mes: d.period.slice(0, 7), debe_eur: d.owed, vencio: d.dueDate })),
+          expediente: v.arrears ? { estado: v.arrears.status, paso: v.arrears.step, espera_aprobacion: v.arrears.pending_step, promesa: v.arrears.promise_date, promesa_eur: v.arrears.promise_amount, pausado_hasta: v.arrears.paused_until } : null,
+          siguiente: v.next ? { paso: STEP_LABEL[v.next.step], fecha: v.next.date } : null, dias_escalera: v.days,
+          plan: v.plan ? { estado: v.plan.status, total_eur: v.plan.total, cuotas: v.plan.installments, enlace: v.plan.link } : null,
+          tiene_avalista: v.hasGuarantor, tiene_propietario: v.hasOwner,
+          historial: v.events.slice(0, 20).map((e) => ({ tipo: e.kind, paso: e.step, canal: e.channel, importe_eur: e.amount, fecha: e.due_date, nota: e.note, quien: e.actor, cuando: madrid(e.created_at) })),
+          enlace: `/panel/alquileres/${i.contrato_id}`,
+        }) };
+      }
       case "consultar_vivienda": {
         const chat = await startChat(m, (p.data as { direccion: string }).direccion);
         return { content: toolJson({ finca: chat.address ?? chat.query, viviendas_en_la_finca: chat.candidates.length, enlace: `/panel/asistente?c=${chat.id}`, nota: "La persona tiene que abrir el enlace y validar la vivienda (referencia catastral) para generar el informe." }) };
@@ -411,6 +435,21 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         if (!v?.incident) throw new Error("Este caso no tiene una incidencia a la que encargar el trabajo.");
         const r = await createWorkOrder(m, v.incident.id, { supplierId: i.proveedor_id, description: i.descripcion, accessNotes: i.acceso ?? null, needsQuote: i.pedir_presupuesto !== "no", send: true });
         return { status: "hecha", result: { text: `trabajo encargado y enviado al proveedor (orden ${r.orderId})${r.supplierLink ? `. Enlace del proveedor: ${r.supplierLink}` : ""}`, links: [{ label: "Abrir el caso", href: `/panel/bandeja/${i.caso_id}` }] } };
+      }
+      case "gestionar_impago": {
+        const i = p.data as { contrato_id: string; accion: "aprobar_paso" | "promesa" | "pausar" | "reanudar" | "plan" | "anular_plan" | "requerimiento"; fecha?: string | null; importe?: number | null; cuotas?: number | null; nota?: string | null };
+        const key: ActionKey = ({ aprobar_paso: "impago.aprobar", promesa: "impago.promesa", pausar: "impago.pausar", reanudar: "impago.pausar", plan: "impago.plan", anular_plan: "impago.anular_plan", requerimiento: "impago.requerimiento" } as const)[i.accion];
+        if (!(await allowed(m, key, "agente"))) throw new Error("No tienes permiso para ese paso del impago.");
+        const links = [{ label: "Abrir el alquiler", href: `/panel/alquileres/${i.contrato_id}` }];
+        let text: string;
+        if (i.accion === "aprobar_paso") { const r = await approveArrearsStep(m, i.contrato_id); text = `enviado: ${r.text.toLowerCase()}`; }
+        else if (i.accion === "promesa") { await recordPromise(m, i.contrato_id, { date: i.fecha!, amount: i.importe ?? null, note: i.nota ?? null, actor: "ia" }); text = `promesa registrada para el ${i.fecha}; los recordatorios se paran hasta entonces`; }
+        else if (i.accion === "pausar") { await pauseArrears(m, i.contrato_id, i.fecha!); text = `recordatorios pausados hasta el ${i.fecha}`; }
+        else if (i.accion === "reanudar") { await pauseArrears(m, i.contrato_id, null); text = "recordatorios reanudados"; }
+        else if (i.accion === "plan") { const r = await proposePlan(m, i.contrato_id, { n: i.cuotas!, first: i.fecha! }); text = `plan de ${r.installments.length} cuotas ${r.sent ? "enviado al inquilino por correo" : "creado; envía tú el enlace al inquilino"}: ${r.link}`; }
+        else if (i.accion === "anular_plan") { await cancelPlan(m, i.contrato_id); text = "plan anulado; vuelven los recordatorios"; }
+        else { const r = await arrearsDemand(m, i.contrato_id); text = `borrador del requerimiento preparado (no se ha enviado; revísalo y mándalo por burofax):\n\n${r.text}`; }
+        return { status: "hecha", result: { text, links } };
       }
       case "mover_orden": {
         const i = p.data as { caso_id: string; orden_id: string; accion: WOAction | "propietario"; nota?: string | null };

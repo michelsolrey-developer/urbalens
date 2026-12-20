@@ -32,4 +32,28 @@ export const PAGINAS: Pagina[] = [
       jerarquia: [[".auth-title", ".auth-sub"]],
     },
   },
+  {
+    nombre: "Impago en la ficha del alquiler",
+    ruta: "/panel/alquileres/abcd0000-0000-4000-8000-000000000001",
+    tactil: ".imp",
+    reglas: {
+      cerca: [[".imp-sub", ".imp-promise", 24]],
+      jerarquia: [[".imp-h b", ".imp-sub"], [".imp-steps li:first-child span", ".imp-steps small"]],
+    },
+  },
+  {
+    nombre: "Alquileres gestionados",
+    ruta: "/panel/alquileres",
+    reglas: { jerarquia: [[".cap-stats b", ".cap-stats small"]] },
+  },
+  {
+    nombre: "Plan de pagos del inquilino",
+    ruta: "/plan/plandepruebatoken1234567",
+    tactil: ".vb-card",
+    reglas: {
+      centradoH: [".vb-card"],
+      cabe: [".vb-go"],
+      jerarquia: [[".vb-card h1", ".vb-sub"]],
+    },
+  },
 ];

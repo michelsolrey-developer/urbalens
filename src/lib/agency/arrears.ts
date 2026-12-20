@@ -193,6 +193,26 @@ export async function arrearsByContract(agencyId: string) {
   return new Map((data ?? []).map((r) => [r.contract_id as string, r as { status: string; step: number; pending_step: number | null; promise_date: string | null; since: string }]));
 }
 
+/** Alquileres con impago abierto, con su deuda de hoy (para el agente y avisos). */
+export async function arrearsList(m: Membership, today = madridDay()) {
+  const open = await arrearsByContract(m.agency.id);
+  if (!open.size) return [];
+  const { data: ks } = await db().from("agency_contracts").select(K_COLS).eq("agency_id", m.agency.id).in("id", [...open.keys()].slice(0, 60));
+  const list = (ks ?? []) as unknown as KRow[];
+  const ppl = await people(m.agency.id, [...new Set(list.map((k) => k.asset_id))]);
+  return Promise.all(list.map(async (k) => {
+    const s = await load(m.agency.id, k, today);
+    const a = open.get(k.id)!;
+    return { contractId: k.id, where: where(k), tenant: ppl.get(k.asset_id)?.tenant?.full_name ?? null, debt: debtOf(s.rows, k.data?.dia_pago, today), arrears: a, plan: s.plan ? { status: s.plan.status, installments: s.plan.installments.length } : null };
+  }));
+}
+
+/** La vista de un impago a partir del id del contrato (comprueba que es de la agencia). */
+export async function arrearsViewById(m: Membership, contractId: string) {
+  const k = await contractOf(m, contractId);
+  return { where: where(k), view: await arrearsView(m, k) };
+}
+
 /* ------------------------------ Acciones de las personas ------------------------------ */
 
 async function contractOf(m: Membership, id: string) {
@@ -322,6 +342,6 @@ export async function acceptPlan(token: string) {
   await addEvent(v.agencyId, v.contractId, { kind: "plan_aceptado", channel: "portal", amount: v.total, note: `${v.installments.length} cuotas`, actor: "inquilino" });
   if (v.assetId) await db().from("agency_activities").insert({ agency_id: v.agencyId, asset_id: v.assetId, kind: "sistema", actor: "sistema", section: "gestion", done_at: at, body: `El inquilino ha aceptado el plan de pagos: ${v.installments.length} cuotas.` });
   await audit({ agencyId: v.agencyId, actor: "sistema", action: "inquilino.plan", label: "Plan de pagos aceptado", entity: "contrato", entityId: v.contractId, via: "sistema" });
-  await notifyTeam(v.agencyId, v.assetId, `plan-aceptado-${v.id}`, `Plan de pagos aceptado en ${v.where}`, `${v.installments.length} cuotas. Los recordatorios se paran mientras pague las cuotas.`, `/panel/alquileres/${v.contractId}`);
+  await notifyTeam(v.agencyId, v.assetId, `plan-aceptado-${v.id}`, `Plan de pagos aceptado en ${v.where}`, `${v.installments.length} cuotas. Los recordatorios se paran mientras pague las cuotas en su fecha.`, `/panel/alquileres/${v.contractId}`);
   return { ...v, status: "aceptado" as const, acceptedAt: at };
 }
