@@ -42,8 +42,38 @@ Cada paso sigue el método de siempre: propuesta paso a paso, antes y después, 
 12. **Dosier de seguridad:** encargo de tratamiento, arquitectura, registro de auditoría, gestión de secretos y resultados de las comprobaciones automáticas.
 13. **Pendientes de Michel:** datos legales de la empresa (`src/lib/legal.ts`), revisión de las plantillas de contrato por un abogado y autorización del Notariado.
 
+## Fase E · el día a día del inquilino (lo que hace EliseAI, en básico)
+
+Analizado el 2026-12-20. EliseAI automatiza en EE. UU. todo el ciclo del inquilino: el interesado, la visita, el mantenimiento, el cobro y la renovación, con un agente único (Apollo) y voz. Para cada pieza, lo que ya hay en Urbalens y la versión básica sin pagar. Las reglas van en código; la IA solo lee texto libre y redacta.
+
+| EliseAI | Ya hay en Urbalens | Versión básica |
+|---|---|---|
+| Apollo (un agente para todo) | Gestor IA con autonomía, Deshacer y Tomar el control | Mantener la paridad de herramientas en cada pieza nueva |
+| EliseCRM | Contactos, oportunidades, bandeja a cuatro bandas | Línea de vida única por persona con todos los canales |
+| Prospect Management | Agente de cualificación y seguimiento | Chat 24/7 en la ficha pública y tiempo de respuesta medido |
+| Tour Intelligence | Visitas con enlace y recordatorios | Encuesta tras la visita y embudo de visita a contrato por inmueble |
+| AI-Guided Tours | — | Visita autónoma: reserva, verificación, código de la caja de llaves y guía en el móvil |
+| Fee Transparency | — | Coste total de entrar a vivir, calculado por reglas con su fuente legal |
+| Maintenance | Incidencias, proveedores y órdenes de trabajo | Aviso del inquilino por enlace con fotos y triaje por reglas |
+| Maintenance Suite | Órdenes que mueve el Gestor IA | Enlace móvil del proveedor: aceptar, fotos de antes y después, cerrar |
+| Delinquency | Cobros del alquiler | Escalera de recordatorios y plan de pagos |
+| Renewals | Actualización por IPC | Calendario de plazos legales, riesgo de salida por reglas y borrador de oferta |
+| Voice | — | Notas de voz transcritas (fase 3 de comunicación); el teléfono va a la fase D |
+| Integrations | Importación CSV y XML | Igual que el punto 4 (API de escritura y webhooks) |
+
+14. **Coste total de entrar a vivir.** Renta, fianza, garantía adicional, honorarios y suministros en una tabla, con quién paga cada cosa y su artículo de ley. Sale en la ficha pública y en el informe.
+15. **Aviso de incidencias del inquilino.** Enlace propio por contrato, fotos, preguntas guiadas y urgencia por reglas (agua, gas, luz, cerradura). Une con el punto 9.
+16. **Portal móvil del proveedor.** Es la fase 2 de comunicación triangular: la orden, la cita, las fotos y el cierre, sin instalar nada.
+17. **Impagos.** Recordatorio el día 1, 5 y 10, propuesta de plan de pagos y aviso al propietario el día 30. Cada paso queda en el registro; nada de requerimientos legales automáticos.
+18. **Renovaciones.** Alertas a 120, 90 y 60 días según la fecha y el tipo de contrato, riesgo de salida (retrasos de pago, incidencias abiertas, subida prevista) y borrador de oferta que la persona confirma.
+19. **Después de la visita.** Encuesta corta al interesado, notas del agente y conversión de visita a contrato por inmueble y por agente.
+20. **Visita autónoma.** Reserva con identidad verificada, código temporal que la agencia pone a mano en su caja de llaves y recorrido guiado con las fotos del inmueble. Cerraduras conectadas, más adelante.
+21. **Chat 24/7 en la ficha pública.** El agente de cualificación contesta en la web de la agencia y mide el tiempo de respuesta (la versión propia del «mystery shopping»).
+22. **Vivienda de estudiantes y social.** Habitaciones y curso académico (con el punto 1) y requisitos de vivienda protegida como reglas.
+
 ## Fase D · cuando haya un cliente de pago
 
 - Vercel Pro y Supabase Pro: restauración a un momento dado, archivos grandes y protección de contraseñas filtradas.
 - SSO SAML, DocuSign o Signaturit, plantillas de WhatsApp de pago, Verifactu con certificado propio y prueba de intrusión externa.
+- Línea de teléfono con voz (Twilio o similar) y cerraduras conectadas para la visita autónoma.
 - Oficinas, locales y alquiler vacacional como líneas propias: ahí Kelo ya tiene clientes, ronda e integraciones.
