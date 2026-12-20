@@ -36,7 +36,7 @@ describe("entradas de las herramientas", () => {
 describe("definiciones para la API", () => {
   it("todas las herramientas con esquema de objeto y sin $schema", () => {
     const t = toolDefinitions();
-    expect(t).toHaveLength(36);
+    expect(t).toHaveLength(37);
     for (const x of t) { expect(x.input_schema.type).toBe("object"); expect("$schema" in x.input_schema).toBe(false); expect(x.description.length).toBeGreaterThan(20); }
     expect(t.filter((x) => WRITE_TOOLS.has(x.name)).every((x) => /confirm/.test(x.description))).toBe(true);
   });
@@ -106,5 +106,14 @@ describe("gestionar_impago", () => {
   it("aprobar, reanudar, anular y requerimiento no necesitan más datos; el id se valida", () => {
     for (const accion of ["aprobar_paso", "reanudar", "anular_plan", "requerimiento"]) expect(parseInput("gestionar_impago", { contrato_id: K, accion }).ok).toBe(true);
     expect(parseInput("gestionar_impago", { contrato_id: "1; drop", accion: "reanudar" }).ok).toBe(false);
+  });
+});
+
+describe("ajustar_impagos", () => {
+  it("acepta cuatro días de menor a mayor y rechaza el resto", () => {
+    expect(parseInput("ajustar_impagos", { dia_1: 2, dia_2: 7, dia_3: 15, dia_4: 45, automatico: "no" }).ok).toBe(true);
+    expect(parseInput("ajustar_impagos", { dia_1: 5, dia_2: 5, dia_3: 15, dia_4: 45, automatico: "si" }).ok).toBe(false);
+    expect(parseInput("ajustar_impagos", { dia_1: 1, dia_2: 5, dia_3: 10, dia_4: 200, automatico: "si" }).ok).toBe(false);
+    expect(parseInput("ajustar_impagos", { dia_1: 1, dia_2: 5, dia_3: 10, dia_4: 30 }).ok).toBe(false);
   });
 });

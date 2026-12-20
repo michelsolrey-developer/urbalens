@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/agency/audit";
 import { addIncident, addRentUpdate, draftOwnerReport, ownerPortal, recordPayment, saveReport, sendReport, updateIncident } from "@/lib/agency/rentals";
 import type { IncidentStatus } from "@/lib/agency/rentals-core";
-import { approveArrearsStep, arrearsDemand, cancelPlan, pauseArrears, proposePlan, recordPromise } from "@/lib/agency/arrears";
+import { approveArrearsStep, arrearsDemand, cancelPlan, pauseArrears, proposePlan, recordPromise, saveArrearsSettings } from "@/lib/agency/arrears";
 import type { ActionKey } from "@/lib/agency/audit-core";
 import type { ActionState } from "./actions";
 
@@ -183,5 +183,15 @@ export async function arrearsDemandAction(_: ActionState, fd: FormData): Promise
     const r = await arrearsDemand(m, id);
     done(id);
     return { ok: true, message: "Borrador listo. Revísalo (o que lo revise un abogado) y envíalo por burofax: Urbalens no lo envía.", data: { text: r.text } };
+  });
+}
+
+export async function arrearsSettingsAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const m = await requireMember("impago.ajustes", "/panel/alquileres", { entity: "agencia" });
+    const days = [1, 2, 3, 4].map((i) => Number(str(fd, `d${i}`)));
+    const r = await saveArrearsSettings(m, days, fd.get("auto") === "on");
+    revalidatePath("/panel/alquileres");
+    return { ok: true, message: `Escalera guardada: días ${r.days.join(", ")}. Se aplica desde mañana.` };
   });
 }

@@ -120,6 +120,11 @@ async function processMail(connectionId: string, messageId: string) {
   const { data: ins, error } = await db().from("agency_inbox_messages").insert(row).select("id").eq("agency_id", c.agency_id).single();
   if (error) { if (error.code === "23505") return; throw new Error(error.message); } // ya procesado
   const finish = (patch: Record<string, unknown> = {}) => db().from("agency_inbox_messages").update({ processed_at: new Date().toISOString(), ...patch }).eq("agency_id", c.agency_id).eq("id", ins.id);
+  // Respuesta del inquilino de un alquiler con impago: va a su historial (y a la promesa, si la hay), no a oportunidades.
+  if (!existing && sender && !portalOf(mail.from.email)) {
+    const { arrearsReply } = await import("./arrears");
+    if (await arrearsReply(c.agency_id, sender, { subject: mail.subject, text: mail.text }).catch((e) => { console.error("impago respuesta", e); return false; })) { await finish(); return; }
+  }
   if (kind === "otro") { await finish(); return; }
   const { data: ag } = await db().from("agencies").select(AGENCY_COLS).eq("id", c.agency_id).single();
   const sys = { agency: ag as Agency, userId: null as unknown as string };

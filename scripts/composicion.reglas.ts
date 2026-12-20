@@ -44,7 +44,8 @@ export const PAGINAS: Pagina[] = [
   {
     nombre: "Alquileres gestionados",
     ruta: "/panel/alquileres",
-    reglas: { jerarquia: [[".cap-stats b", ".cap-stats small"]] },
+    tactil: ".imp-sum",
+    reglas: { cabe: [".imp-sum"], jerarquia: [[".cap-stats b", ".cap-stats small"], [".imp-sum-l b", ".imp-sum-l span"], [".imp-sum-h h2", ".imp-sum-f"]] },
   },
   {
     nombre: "Plan de pagos del inquilino",

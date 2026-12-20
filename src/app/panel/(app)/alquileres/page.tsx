@@ -3,7 +3,9 @@ import Link from "@/i18n/Link";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { requireMembership } from "@/lib/agency/service";
 import { listRentals } from "@/lib/agency/rentals";
-import { arrearsByContract } from "@/lib/agency/arrears";
+import { arrearsByContract, arrearsMetrics, arrearsSettings } from "@/lib/agency/arrears";
+import { ArrearsSummary } from "@/components/panel/ArrearsSummary";
+import { can } from "@/lib/agency/roles-core";
 import { STEP_LABEL } from "@/lib/agency/arrears-core";
 import { getLang } from "@/i18n/server";
 import { locale, makeT } from "@/i18n/core";
@@ -22,7 +24,7 @@ export default async function RentalsPage() {
   const lang = await getLang();
   const t = makeT(lang);
   const loc = locale(lang);
-  const [rows, imp] = await Promise.all([listRentals(m.agency.id), arrearsByContract(m.agency.id)]);
+  const [rows, imp, mx, cfg] = await Promise.all([listRentals(m.agency.id), arrearsByContract(m.agency.id), arrearsMetrics(m.agency.id), arrearsSettings(m.agency.id)]);
   const eur = (n: number) => `${n.toLocaleString(loc, { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })} €`;
   const d = (x: string) => new Date(`${x}T12:00:00Z`).toLocaleDateString(loc, { day: "numeric", month: "short", year: "numeric" });
   const nowT = new Date().getTime();
@@ -56,6 +58,7 @@ export default async function RentalsPage() {
       ) : (
         <div className="stack" style={{ gap: 20 }}>
           <ul className="cap-stats">{stats.map(([v, l, s, tone]) => <li key={l}><b style={tone ? { color: `var(--${tone})` } : undefined}>{v}</b><span>{l}</span>{s && <small>{s}</small>}</li>)}</ul>
+          <ArrearsSummary stats={mx} days={cfg.days} auto={cfg.auto} canAdmin={can(m.role, "administrar")} />
           <div className="sel-table-wrap">
             <table className="sel-table rt-table">
               <thead><tr><th>{t("Inmueble", "Property")}</th><th>{t("Inquilino", "Tenant")}</th><th>{t("Renta", "Rent")}</th><th>{t("Este mes", "This month")}</th><th>{t("Incidencias", "Issues")}</th><th>{t("Actualización", "Rent update")}</th><th>{t("Fin del periodo", "Term ends")}</th><th>{t("Informe", "Report")}</th></tr></thead>

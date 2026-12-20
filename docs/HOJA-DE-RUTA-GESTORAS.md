@@ -70,7 +70,7 @@ Analizado el 2026-12-20 leyendo eliseai.com entera (producto, sectores, casos de
 Orden propuesto (primero lo que más dinero mueve para la gestora y menos cuesta construir):
 
 14. **Coste total de entrar a vivir.** Renta, fianza, garantía adicional, honorarios y suministros, con quién paga cada cosa y su artículo de ley. En la ficha pública, en el chat y en el informe.
-15. **Impagos.** Recordatorio los días 1, 5 y 10, promesa de pago con su tarea, plan de pagos, aviso al avalista y al propietario el día 30, y borrador de requerimiento que firma una persona. Todo queda en el registro.
+15. **Impagos.** Recordatorio los días 1, 5 y 10, promesa de pago con su tarea, plan de pagos, aviso al avalista y al propietario el día 30, y borrador de requerimiento que firma una persona. Todo queda en el registro. **Hecho (2026-12-20):** escalera ajustable por agencia, recordatorio de cada cuota del plan, lectura de la promesa en la respuesta del inquilino (reglas primero, IA solo si hace falta) y métricas de 90 días; todo también desde el agente.
 16. **Aviso de incidencias del inquilino.** Enlace propio por contrato, fotos, urgencia por reglas (agua, gas, luz, cerradura) y pasos de autoayuda por tipo antes de mandar a nadie. Une con el punto 9.
 17. **Portal móvil del proveedor.** Fase 2 de comunicación triangular: la orden, la cita, las fotos y el cierre, sin instalar nada.
 18. **Renovaciones.** Alertas por plazos legales según la fecha y el tipo de contrato, riesgo de salida (retrasos, incidencias abiertas, subida prevista), propuesta para retener a quien avisa que se va y aceptación con un enlace.

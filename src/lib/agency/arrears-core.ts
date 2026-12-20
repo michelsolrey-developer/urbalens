@@ -212,3 +212,66 @@ export function demandDraft(c: MsgCtx & { landlord: string | null; city: string 
     "Atentamente,", c.agency, `En representación de ${c.landlord ?? "[arrendador]"}`,
   ].join("\n");
 }
+
+/* ------------------------------ Cuotas del plan ------------------------------ */
+
+export const INSTALLMENT_LEAD_DAYS = 3;
+
+/** La cuota que toca recordar hoy: vence en los próximos 3 días (o hoy) y aún no se ha recordado. */
+export function installmentToRemind(p: Plan | null, today: string, reminded: string[]): (Installment & { n: number }) | null {
+  if (!p || p.status !== "aceptado") return null;
+  const i = p.installments.findIndex((q) => q.date >= today && daysBetween(today, q.date) <= INSTALLMENT_LEAD_DAYS && !reminded.includes(q.date));
+  return i < 0 ? null : { ...p.installments[i], n: i + 1 };
+}
+
+/** Recordatorio de una cuota del plan (plantilla, sin IA). */
+export function installmentReminder(c: { tenant: string | null; where: string; agency: string }, q: Installment & { n: number }, total: number): { subject: string; text: string } {
+  const when = new Date(`${q.date}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "long" });
+  return {
+    subject: `Cuota ${q.n} de ${total} del plan de pagos: ${eur(q.amount)} el ${when}`,
+    text: [hello(c.tenant), "", `Te recordamos que el ${when} toca la cuota ${q.n} de ${total} del plan de pagos de ${c.where}: ${eur(q.amount)}, junto con la renta de ese mes.`, "", "Si vas a tener algún problema, contéstanos antes de esa fecha y lo vemos.", "", sign(c.agency)].join("\n"),
+  };
+}
+
+/* ------------------------------ Respuestas del inquilino ------------------------------ */
+
+/** Quita lo citado de una respuesta por correo («> …», «El lun, … escribió:», firma del móvil). */
+export function replyText(text: string): string {
+  const out: string[] = [];
+  for (const line of text.replace(/\r/g, "").split("\n")) {
+    if (/^\s*>/.test(line)) continue;
+    if (/^\s*(el|on)\b.{0,120}(escribi[oó]|wrote)\s*:?\s*$/i.test(line) || /^-{2,}\s*(mensaje original|original message)/i.test(line) || /^\s*(enviado desde|sent from) mi /i.test(line)) break;
+    out.push(line);
+  }
+  return out.join("\n").trim().slice(0, 4000);
+}
+
+/** ¿Habla de pagar? (antes de gastar IA en leer la fecha). */
+export const talksAboutPaying = (text: string) => /\b(pag|abon|ingres|transfer|bizum|liquid|saldar|pongo al dia|cobr)/.test(plain(text));
+
+/* ------------------------------ Ajustes y métricas ------------------------------ */
+
+/** Días de la escalera: 4 números enteros, de menor a mayor, del 1 al 120. Devuelve el error en español o null. */
+export function daysError(days: unknown): string | null {
+  if (!Array.isArray(days) || days.length !== 4 || !days.every((d) => Number.isInteger(d))) return "Indica los cuatro días con números enteros.";
+  if (days[0] < 1 || days[3] > 120) return "Los días van del 1 al 120 después del vencimiento.";
+  if (!(days[0] < days[1] && days[1] < days[2] && days[2] < days[3])) return "Cada paso tiene que ir después del anterior: los días, de menor a mayor.";
+  return null;
+}
+
+export type ArrearsStatRow = { status: string; opened_at: string; closed_at: string | null; recovered: number | null; owed: number | null };
+export type ArrearsStats = { open: number; openDebt: number; closed: number; recovered: number; within30: number | null; medianDays: number | null };
+
+/** Métricas de los últimos `windowDays` días: abiertos hoy, cerrados, recuperado, % cobrado en 30 días y mediana. */
+export function arrearsStats(rows: ArrearsStatRow[], today: string, windowDays = 90): ArrearsStats {
+  const from = addDays(today, -windowDays);
+  const open = rows.filter((r) => r.status !== "cerrado");
+  const closed = rows.filter((r) => r.status === "cerrado" && r.closed_at && r.closed_at.slice(0, 10) >= from);
+  const dur = closed.map((r) => daysBetween(r.opened_at.slice(0, 10), r.closed_at!.slice(0, 10))).sort((a, b) => a - b);
+  const median = dur.length ? (dur.length % 2 ? dur[(dur.length - 1) / 2] : Math.round((dur[dur.length / 2 - 1] + dur[dur.length / 2]) / 2)) : null;
+  return {
+    open: open.length, openDebt: round2(open.reduce((s, r) => s + (r.owed ?? 0), 0)),
+    closed: closed.length, recovered: round2(closed.reduce((s, r) => s + (r.recovered ?? 0), 0)),
+    within30: closed.length ? Math.round((dur.filter((d) => d <= 30).length / closed.length) * 100) : null, medianDays: median,
+  };
+}

@@ -46,6 +46,8 @@ export function ArrearsCard(p: ArrearsProps) {
   const doneAt = (n: number) => asc.find((e) => e.step === n && (e.kind === "recordatorio" || e.kind === "aviso_propietario"));
   const steps = [1, 2, 3, 4].map((n) => ({ n, done: doneAt(n), next: p.next?.step === n ? p.next : null }));
   const lastPromise = asc.filter((e) => e.kind === "promesa").at(-1);
+  const lastReply = asc.filter((e) => e.kind === "respuesta").at(-1);
+  const reminded = new Set(asc.filter((e) => e.kind === "recordatorio_cuota" && e.due_date).map((e) => e.due_date!));
   const broken = lastPromise && asc.some((e) => e.kind === "promesa_incumplida" && e.created_at >= lastPromise.created_at);
   const months = p.debt.months.map((x) => t(`${eur(x.owed)} de ${monthName(x.period).split(" ")[0].toLowerCase()}`, `${eur(x.owed)} for ${monthName(x.period)}`));
   const stepNow = a?.pending_step ?? (a && a.step < 4 ? a.step + 1 : a?.step ?? 1);
@@ -66,7 +68,7 @@ export function ArrearsCard(p: ArrearsProps) {
       {!a && <p className="imp-note">{t("Los recordatorios empiezan solos mañana a las 9:30. Si ya has hablado con el inquilino, puedes esperar a ese momento para registrar la promesa.", "Reminders start automatically tomorrow at 9:30.")}</p>}
 
       {a?.promise_date && !broken && (
-        <div className="imp-promise"><span className="chip">{t("Promesa de pago", "Payment promise")}</span>{t(`${first} dijo que pagaría${a.promise_amount ? ` ${eur(a.promise_amount)}` : ""} el ${day(a.promise_date)}. Los recordatorios esperan hasta ese día.`, `${first} said they'd pay${a.promise_amount ? ` ${eur(a.promise_amount)}` : ""} on ${day(a.promise_date)}.`)}</div>
+        <div className="imp-promise"><span className="chip">{t("Promesa de pago", "Payment promise")}</span>{t(`${first} dijo que pagaría${a.promise_amount ? ` ${eur(a.promise_amount)}` : ""} el ${day(a.promise_date)}. ${lastPromise?.actor === "ia" ? " Lo leímos en su correo." : ""} Los recordatorios esperan hasta ese día.`, `${first} said they'd pay${a.promise_amount ? ` ${eur(a.promise_amount)}` : ""} on ${day(a.promise_date)}.${lastPromise?.actor === "ia" ? " Read from their email." : ""}`)}</div>
       )}
       {broken && lastPromise?.due_date && (
         <div className="imp-promise"><span className="chip no">{t("Promesa incumplida", "Broken promise")}</span>{t(`${first} dijo que pagaría el ${day(lastPromise.due_date)}${lastPromise.amount ? ` (${eur(lastPromise.amount)})` : ""}.`, `${first} promised to pay on ${day(lastPromise.due_date)}.`)}</div>
@@ -79,7 +81,10 @@ export function ArrearsCard(p: ArrearsProps) {
         </div>
       )}
       {p.plan?.status === "aceptado" && (
-        <ul className="imp-q" aria-label={t("Cuotas del plan", "Plan instalments")}>{p.plan.installments.map((q) => <li key={q.date}><span>{day(q.date)}</span><b>{eur(q.amount)}</b></li>)}</ul>
+        <ul className="imp-q" aria-label={t("Cuotas del plan", "Plan instalments")}>{p.plan.installments.map((q) => <li key={q.date}><span>{day(q.date)}</span><b>{eur(q.amount)}</b>{reminded.has(q.date) && <small>{t("Recordada", "Reminded")}</small>}</li>)}</ul>
+      )}
+      {lastReply?.note && (
+        <blockquote className="imp-reply"><span>{t(`${first} contestó el ${day(lastReply.created_at)}`, `${first} replied on ${day(lastReply.created_at)}`)}</span>«{lastReply.note.length > 280 ? `${lastReply.note.slice(0, 280)}…` : lastReply.note}»</blockquote>
       )}
 
       {a && a.status !== "plan" && (

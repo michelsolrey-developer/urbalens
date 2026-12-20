@@ -34,4 +34,5 @@ export const AGENT_COVERAGE: Partial<Record<ActionKey, ToolName[] | { pendiente:
   "impago.plan": ["gestionar_impago"],
   "impago.anular_plan": ["gestionar_impago"],
   "impago.requerimiento": ["gestionar_impago"],
+  "impago.ajustes": ["ajustar_impagos"],
 };

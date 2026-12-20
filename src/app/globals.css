@@ -2419,3 +2419,25 @@ html:has(.md[open]) { overflow: hidden; }
 }
 .pl-agree { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; min-height: 44px; cursor: pointer; }
 .pl-agree input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.imp-q li small { font-size: 12px; color: var(--muted); margin-left: auto; padding: 0 12px; align-self: center; }
+.imp-reply { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--line); font-size: 14px; color: var(--ink); }
+.imp-reply span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.imp-sum { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.imp-sum-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.imp-sum-h h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.imp-sum-h h2 span { font-weight: 400; color: var(--muted); }
+.imp-sum-h h2 span i { font-style: normal; }
+.imp-sum-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px 20px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.imp-sum-l li { display: flex; flex-direction: column; gap: 2px; }
+.imp-sum-l b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.imp-sum-l span { font-size: 13px; color: var(--muted); }
+.imp-sum-l small { font-size: 12px; color: var(--muted); }
+.imp-sum-f { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.imp-days { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.imp-day-in { display: flex; align-items: center; gap: 8px; }
+.imp-day-in .input { max-width: 96px; }
+.imp-day-in span { font-size: 14px; color: var(--muted); }
+.imp-auto { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; min-height: 44px; cursor: pointer; }
+.imp-auto input { width: 20px; height: 20px; margin-top: 1px; flex: none; }
+.imp-sum-h .btn { white-space: nowrap; flex: none; }
+@media (max-width: 560px) { .imp-sum-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } .imp-sum-h h2 span { display: block; font-size: 14px; } .imp-sum-h h2 span i { display: none; } }

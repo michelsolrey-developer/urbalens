@@ -11,7 +11,7 @@ function Go() {
 /** Aceptar el plan: una casilla y un botón. */
 export function Accept({ token, agency }: { token: string; agency: string }) {
   const [s, action] = useActionState(acceptPlanAction, {});
-  if (s.ok) return <div className="vb-done" role="status"><b>Plan aceptado</b><p>Gracias. {agency} ya lo sabe. Mientras pagues cada cuota en su fecha, no recibirás más avisos por la deuda.</p></div>;
+  if (s.ok) return <div className="vb-done" role="status"><b>Plan aceptado</b><p>Gracias. {agency} ya lo sabe. Mientras pagues cada cuota en su fecha, solo te escribiremos unos días antes de cada una para recordártela.</p></div>;
   return (
     <form action={action} className="vb-form">
       <input type="hidden" name="token" value={token} />

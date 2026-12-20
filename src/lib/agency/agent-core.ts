@@ -130,6 +130,10 @@ export const INPUTS = {
     nota: z.string().trim().max(600).optional().nullable(),
   }).refine((x) => !["promesa", "pausar", "plan"].includes(x.accion) || !!x.fecha, "Indica la fecha: de la promesa, hasta cuándo pausar o la primera cuota.")
     .refine((x) => x.accion !== "plan" || !!x.cuotas, "Indica el número de cuotas (2 a 12)."),
+  ajustar_impagos: z.object({
+    dia_1: z.number().int().min(1).max(120), dia_2: z.number().int().min(1).max(120), dia_3: z.number().int().min(1).max(120), dia_4: z.number().int().min(1).max(120),
+    automatico: z.enum(["si", "no"]),
+  }).refine((x) => x.dia_1 < x.dia_2 && x.dia_2 < x.dia_3 && x.dia_3 < x.dia_4, "Cada paso tiene que ir después del anterior: los días, de menor a mayor."),
   ver_reglas: z.object({ ia: z.enum(["gestor", "asistente", "interesados", "documentacion", "anuncios", "captacion", "seguimiento"]).optional() }),
   cambiar_regla: z.object({
     ia: z.enum(["gestor", "asistente", "interesados", "documentacion", "anuncios", "captacion", "seguimiento"]), accion: z.string().trim().min(1).max(60), accion_nombre: z.string().trim().max(160).optional().nullable(),
@@ -154,8 +158,8 @@ export const INPUTS = {
 } as const;
 
 export type ToolName = keyof typeof INPUTS;
-export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos", "proponer_proveedor", "activar_proveedor", "escribir_en_caso", "revisar_mensaje", "anadir_persona_caso", "acceso_persona_caso", "estado_caso", "encargar_trabajo", "mover_orden", "cambiar_regla", "preparar_respuesta_caso", "deshacer_mensaje", "revisar_paso_orden", "control_caso", "gestionar_impago"]);
-export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos" | "proponer_proveedor" | "activar_proveedor" | "escribir_en_caso" | "revisar_mensaje" | "anadir_persona_caso" | "acceso_persona_caso" | "estado_caso" | "encargar_trabajo" | "mover_orden" | "cambiar_regla" | "preparar_respuesta_caso" | "deshacer_mensaje" | "revisar_paso_orden" | "control_caso" | "gestionar_impago";
+export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos", "proponer_proveedor", "activar_proveedor", "escribir_en_caso", "revisar_mensaje", "anadir_persona_caso", "acceso_persona_caso", "estado_caso", "encargar_trabajo", "mover_orden", "cambiar_regla", "preparar_respuesta_caso", "deshacer_mensaje", "revisar_paso_orden", "control_caso", "gestionar_impago", "ajustar_impagos"]);
+export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos" | "proponer_proveedor" | "activar_proveedor" | "escribir_en_caso" | "revisar_mensaje" | "anadir_persona_caso" | "acceso_persona_caso" | "estado_caso" | "encargar_trabajo" | "mover_orden" | "cambiar_regla" | "preparar_respuesta_caso" | "deshacer_mensaje" | "revisar_paso_orden" | "control_caso" | "gestionar_impago" | "ajustar_impagos";
 
 export function parseInput<T extends ToolName>(name: T, input: unknown): { ok: true; data: z.infer<(typeof INPUTS)[T]> } | { ok: false; error: string } {
   const schema = INPUTS[name];
@@ -198,6 +202,7 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   control_caso: "Preparando el cambio de control",
   ver_impagos: "Mirando los impagos",
   gestionar_impago: "Preparando el paso del impago",
+  ajustar_impagos: "Preparando los ajustes de impagos",
   cambiar_regla: "Preparando el cambio de la regla",
   encargar_trabajo: "Preparando el encargo",
   mover_orden: "Preparando el paso del trabajo",
@@ -237,6 +242,7 @@ export const TOOL_LABEL_EN: Record<ToolName, string> = {
   control_caso: "Preparing the control change",
   ver_impagos: "Checking unpaid rent",
   gestionar_impago: "Preparing the unpaid-rent step",
+  ajustar_impagos: "Preparing the unpaid-rent settings",
   cambiar_regla: "Preparing the rule change",
   encargar_trabajo: "Preparing the job",
   mover_orden: "Preparing the work step",
@@ -273,6 +279,7 @@ export const ACTION_TITLE: Record<ActionType, string> = {
   revisar_paso_orden: "Paso del Gestor IA en la orden",
   control_caso: "Tomar o devolver el control del caso",
   gestionar_impago: "Paso del impago",
+  ajustar_impagos: "Escalera de impagos",
   encargar_trabajo: "Encargar a proveedor",
   mover_orden: "Avanzar el trabajo",
 };
@@ -296,6 +303,7 @@ export const ACTION_TITLE_EN: Record<ActionType, string> = {
   revisar_paso_orden: "AI manager step on the order",
   control_caso: "Take or hand back the case",
   gestionar_impago: "Unpaid-rent step",
+  ajustar_impagos: "Unpaid-rent ladder",
   encargar_trabajo: "Assign to supplier",
   mover_orden: "Move the job forward",
 };
@@ -341,7 +349,7 @@ Qué puedes hacer:
 - Abrir un caso con «ver_caso» (personas con su id, mensajes por persona, borradores por aprobar con su id, la orden de trabajo y los pasos posibles). Para actuar, siempre como propuesta: «escribir_en_caso» (con «persona_id» le llega solo a esa persona; sin él es una nota interna), «revisar_mensaje» (aprobar o descartar un borrador), «anadir_persona_caso», «acceso_persona_caso», «estado_caso», «encargar_trabajo» (mira antes «buscar_proveedores» con el oficio) y «mover_orden». Cada persona solo ve su conversación: nunca pases a una los datos de contacto de otra.
 - Gestor IA en un caso: «preparar_respuesta_caso» le pide que prepare la respuesta al último mensaje (queda como borrador por aprobar), «deshacer_mensaje» deshace lo que envió solo mientras no ha salido (los mensajes «programado» de «ver_caso») «control_caso» toma el control del caso (la IA deja de actuar) o se lo devuelve, y «revisar_paso_orden» confirma, descarta o deshace el paso que el Gestor IA dejó en la orden (campo «paso_del_gestor_ia» de «ver_caso»). Siempre como propuesta.
 - Reglas de la IA (quién decide cada cosa): «ver_reglas» enseña, por IA, cada acción con su riesgo, su modo (sola, propuesta o siempre una persona), sus límites, cuántas propuestas se aprobaron tal cual y si se puede pasar a automático. Para cambiar una, «cambiar_regla», siempre como propuesta y solo para quien administra la agencia. Lo que tiene suelo fijo de Urbalens (temas legales, borrar, datos personales hacia fuera, gastar por encima del umbral) nunca puede quedar en «sola».
-- Impagos de alquiler: «ver_impagos» sin contrato lista los alquileres con deuda (paso de la escalera, si espera aprobación, promesas); con «contrato_id» da la deuda por meses, el plan de pagos, el siguiente paso y su fecha, y el historial. Para actuar, «gestionar_impago», siempre como propuesta: aprobar_paso (envía el paso que espera a una persona), promesa (fecha e importe que ha dicho el inquilino), pausar (hasta una fecha) o reanudar, plan (cuotas y fecha de la primera; el inquilino lo acepta con un enlace), anular_plan y requerimiento (solo prepara el borrador con fuentes; lo revisa la persona y se envía por burofax). Los recordatorios salen de plantillas: no redactes otros. Es información con fuente, nunca asesoramiento jurídico.
+- Impagos de alquiler: «ver_impagos» sin contrato lista los alquileres con deuda (paso de la escalera, si espera aprobación, promesas); con «contrato_id» da la deuda por meses, el plan de pagos, el siguiente paso y su fecha, y el historial. Para actuar, «gestionar_impago», siempre como propuesta: aprobar_paso (envía el paso que espera a una persona), promesa (fecha e importe que ha dicho el inquilino), pausar (hasta una fecha) o reanudar, plan (cuotas y fecha de la primera; el inquilino lo acepta con un enlace), anular_plan y requerimiento (solo prepara el borrador con fuentes; lo revisa la persona y se envía por burofax). Los recordatorios salen de plantillas: no redactes otros. Para cambiar cuándo sale cada paso (días después del vencimiento) o si los recordatorios salen solos, «ajustar_impagos» (solo quien administra la agencia); el aviso al propietario y al avalista siempre espera a una persona. Las respuestas del inquilino por correo se leen solas: si promete una fecha, queda como promesa. Es información con fuente, nunca asesoramiento jurídico.
 - Archivar en el expediente del inmueble correcto los archivos que la persona adjunta en el chat (fotos, planos, vídeos y documentos) con «archivar_archivos».
 
 Archivos adjuntos:
@@ -413,6 +421,7 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   deshacer_mensaje: "Prepara deshacer un mensaje que el Gestor IA envió solo y aún no ha salido (estado «programado» en «ver_caso»): vuelve a borrador. No se aplica hasta que la persona confirme.",
   ver_impagos: "Impagos de alquiler. Sin «contrato_id»: cada alquiler con deuda, su importe, el paso de la escalera (1 a 3 recordatorios al inquilino, 4 aviso al propietario y al avalista), si espera aprobación, la promesa o el plan. Con «contrato_id»: deuda por meses, plan con sus cuotas y enlace, siguiente paso y fecha, y el historial de pasos.",
   gestionar_impago: "Prepara un paso en el impago de un contrato de alquiler: aprobar_paso, promesa («fecha» y, si la dijo, «importe»), pausar («fecha» hasta la que se paran los recordatorios, 60 días como mucho), reanudar, plan («cuotas» de 2 a 12 y «fecha» de la primera), anular_plan o requerimiento (borrador, no se envía). Pon la dirección en «inmueble» para la tarjeta. No se aplica hasta que la persona confirme.",
+  ajustar_impagos: "Cambia la escalera de impagos de la agencia: «dia_1» a «dia_3» son los días después del vencimiento de cada recordatorio al inquilino y «dia_4» el del aviso al propietario y al avalista (de menor a mayor, del 1 al 120). «automatico»: «si» para que los recordatorios salgan solos, «no» para que cada uno espere aprobación. Consulta los días actuales con «ver_impagos». No se aplica hasta que la persona confirme.",
   control_caso: "Prepara tomar el control de un caso (el Gestor IA deja de actuar en él) o devolvérselo. No se aplica hasta que la persona confirme.",
   ver_reglas: "Reglas de decisión de la IA de la agencia: por IA (gestor, asistente y cada agente), cada acción con su clave, riesgo, modo actual (sola, propuesta o persona), modos posibles, límites (importe máximo, horario), si tiene suelo fijo y por qué, y las aprobadas tal cual de las últimas 50. «ia» filtra por una.",
   cambiar_regla: "Prepara cambiar la regla de una acción de una IA: «riesgo», «modo», «max_eur» (importe máximo), «desde»/«hasta» (horario, HH:MM) o «volver_a_defecto». Usa la clave de «ver_reglas» en «accion». Solo para administradores; el suelo fijo no se puede poner en «sola». No se aplica hasta que la persona confirme.",

@@ -44,6 +44,8 @@ Los fixtures (`src/lib/dev/fixtures`) usan correos `example.com` y ningún dato 
 leer desde fuera de la sesión. Se activan con `UL_FIXTURES=1` y nunca en producción.
 Al añadir datos a `data.ts`, reinicia `npm run dev:prueba`: el servidor guarda el conjunto en memoria y una ruta
 nueva que los lee da 404 aunque el código esté bien (pasó con `/plan/[token]`, 2026-12-20).
+En los datos de prueba, `update(...).select()` devuelve las filas que cumplen los filtros (como Supabase); antes devolvía
+`null` y la aceptación del plan fallaba solo en pruebas con «Este plan ya no está disponible» (2026-12-20).
 
 ### Estado en el navegador sin efectos que lo copien
 `react-hooks/set-state-in-effect` prohíbe copiar localStorage a un estado en un efecto. Se usa `useSyncExternalStore`

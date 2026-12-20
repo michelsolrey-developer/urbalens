@@ -83,6 +83,7 @@ export const CATALOG: Record<Scope, { title: [string, string]; actions: Spec[] }
       { key: "revisar_paso_orden", label: ["Revisar un paso del Gestor IA en una orden", "Review an AI manager step on an order"], risk: "bajo" },
       { key: "control_caso", label: ["Tomar o devolver el control de un caso", "Take or hand back a case"], risk: "bajo" },
       { key: "gestionar_impago", label: ["Dar un paso en un impago", "Take a step on unpaid rent"], risk: "medio" },
+      { key: "ajustar_impagos", label: ["Ajustar la escalera de impagos", "Adjust the unpaid-rent ladder"], risk: "medio" },
       { key: "cambiar_regla", label: ["Cambiar una regla de la IA", "Change an AI rule"], risk: "alto", floor: RULES },
     ],
   },

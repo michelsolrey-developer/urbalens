@@ -29,7 +29,7 @@ export default async function PlanPage({ params }: { params: Promise<{ token: st
         </div>
         <ul className="imp-q" aria-label="Cuotas">{p.installments.map((q) => <li key={q.date}><span>{day(q.date)}</span><b>{eur(q.amount)}</b></li>)}</ul>
         {p.status === "aceptado" ? (
-          <div className="vb-done" role="status"><b>Ya aceptaste este plan{p.acceptedAt ? ` el ${day(p.acceptedAt)}` : ""}</b><p>Mientras pagues cada cuota en su fecha, no recibirás más avisos por la deuda. Si tienes un problema con alguna, llama a {name} antes de la fecha.</p></div>
+          <div className="vb-done" role="status"><b>Ya aceptaste este plan{p.acceptedAt ? ` el ${day(p.acceptedAt)}` : ""}</b><p>Mientras pagues cada cuota en su fecha, solo te escribiremos unos días antes de cada una para recordártela. Si tienes un problema con alguna, llama a {name} antes de la fecha.</p></div>
         ) : p.status !== "propuesto" ? (
           <p className="error">Este plan ya no está disponible. Escribe o llama a {name}.</p>
         ) : p.expired ? (

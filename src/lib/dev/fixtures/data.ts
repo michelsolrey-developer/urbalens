@@ -122,7 +122,9 @@ const rentFx = {
   agency_contracts: [rentK],
   agency_rent_payments: [pay(1, 1277.5, 1277.5), pay(2, 1277.5, 800), ...Array.from({ length: 12 }, (_, k) => pay(k + 3, k + 3 > 3 ? 1250 : 1277.5, k + 3 > 3 ? 1250 : 1277.5))],
   // Impago: debe parte de hace dos meses y el mes en curso; van tres recordatorios y una promesa incumplida.
-  agency_arrears: [{ id: "ar1", agency_id: AG, contract_id: K1, asset_id: A2, status: "activo", since: ym(2).slice(0, 8) + "05", step: 3, step_at: ago(5).slice(0, 10), pending_step: null, promise_date: null, promise_amount: null, paused_until: null, opened_at: ago(46), closed_at: null, updated_at: ago(5) }],
+  agency_arrears: [{ id: "ar1", agency_id: AG, contract_id: K1, asset_id: A2, status: "activo", since: ym(2).slice(0, 8) + "05", step: 3, step_at: ago(5).slice(0, 10), pending_step: null, promise_date: null, promise_amount: null, paused_until: null, opened_at: ago(46), closed_at: null, updated_at: ago(5) },
+    { id: "ar2", agency_id: AG, contract_id: "abcd0000-0000-4000-8000-0000000000a1", asset_id: A2, status: "cerrado", since: ago(72).slice(0, 10), step: 2, step_at: ago(60).slice(0, 10), pending_step: null, promise_date: null, promise_amount: null, paused_until: null, opened_at: ago(70), closed_at: ago(52), updated_at: ago(52) },
+    { id: "ar3", agency_id: AG, contract_id: "abcd0000-0000-4000-8000-0000000000a2", asset_id: A2, status: "cerrado", since: ago(62).slice(0, 10), step: 4, step_at: ago(30).slice(0, 10), pending_step: null, promise_date: null, promise_amount: null, paused_until: null, opened_at: ago(60), closed_at: ago(20), updated_at: ago(20) }],
   agency_arrears_events: [
     { id: "ae1", agency_id: AG, contract_id: K1, kind: "abierto", step: null, channel: "sistema", amount: 477.5, due_date: null, note: null, actor: "sistema", created_at: ago(46) },
     { id: "ae2", agency_id: AG, contract_id: K1, kind: "promesa", step: null, channel: "manual", amount: 477.5, due_date: ago(40).slice(0, 10), note: "Lo dijo por teléfono", actor: "persona", created_at: ago(44) },
@@ -130,6 +132,12 @@ const rentFx = {
     { id: "ae4", agency_id: AG, contract_id: K1, kind: "recordatorio", step: 1, channel: "correo", amount: 1755, due_date: null, note: null, actor: "sistema", created_at: ago(14) },
     { id: "ae5", agency_id: AG, contract_id: K1, kind: "recordatorio", step: 2, channel: "correo", amount: 1755, due_date: null, note: null, actor: "sistema", created_at: ago(10) },
     { id: "ae6", agency_id: AG, contract_id: K1, kind: "recordatorio", step: 3, channel: "correo", amount: 1755, due_date: null, note: null, actor: "sistema", created_at: ago(5) },
+    { id: "ae7", agency_id: AG, contract_id: K1, kind: "respuesta", step: null, channel: "correo", amount: null, due_date: null, note: "Perdonad el retraso, me han cambiado el día de la nómina. En cuanto cobre os hago una transferencia con lo que pueda.", actor: "inquilino", created_at: ago(2) },
+    // Dos impagos ya cerrados (otros contratos) para las métricas de la lista.
+    { id: "ae8", agency_id: AG, contract_id: "abcd0000-0000-4000-8000-0000000000a1", kind: "abierto", step: null, channel: "sistema", amount: 950, due_date: null, note: null, actor: "sistema", created_at: ago(70) },
+    { id: "ae9", agency_id: AG, contract_id: "abcd0000-0000-4000-8000-0000000000a1", kind: "cerrado", step: null, channel: null, amount: 950, due_date: null, note: "Deuda a cero.", actor: "sistema", created_at: ago(52) },
+    { id: "ae10", agency_id: AG, contract_id: "abcd0000-0000-4000-8000-0000000000a2", kind: "abierto", step: null, channel: "sistema", amount: 1200, due_date: null, note: null, actor: "sistema", created_at: ago(60) },
+    { id: "ae11", agency_id: AG, contract_id: "abcd0000-0000-4000-8000-0000000000a2", kind: "cerrado", step: null, channel: null, amount: 2400, due_date: null, note: "Deuda a cero.", actor: "sistema", created_at: ago(20) },
   ].reverse(),
   // Plan de otro contrato (no sale en la ficha de K1): sirve para ver la página pública /plan/plandepruebatoken1234567.
   agency_payment_plans: [{ id: "pl1", agency_id: AG, contract_id: "abcd0000-0000-4000-8000-000000000002", token: "plandepruebatoken1234567", total: 1755, periods: [ym(2), ym(0)], installments: [{ date: ahead(16).slice(0, 8) + "05", amount: 585 }, { date: ahead(47).slice(0, 8) + "05", amount: 585 }, { date: ahead(75).slice(0, 8) + "05", amount: 585 }], status: "propuesto", accepted_at: null, expires_at: ahead(14), created_by: "u1", created_at: ago(0.1), agencies: agency }] as A[],

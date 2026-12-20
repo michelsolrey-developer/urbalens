@@ -17,7 +17,7 @@ import { runGestor } from "@/lib/messaging/gestor";
 import { reviewOrderStep } from "@/lib/messaging/gestor-orders";
 import { MOVE_LABEL } from "@/lib/messaging/gestor-orders-core";
 import { MODE_LABEL, RISK_LABEL, type Scope } from "./decision-core";
-import { approveArrearsStep, arrearsDemand, arrearsList, arrearsViewById, cancelPlan, pauseArrears, proposePlan, recordPromise } from "./arrears";
+import { approveArrearsStep, arrearsDemand, arrearsList, arrearsMetrics, arrearsSettings, arrearsViewById, cancelPlan, pauseArrears, proposePlan, recordPromise, saveArrearsSettings } from "./arrears";
 import { STEP_LABEL } from "./arrears-core";
 
 /*
@@ -238,8 +238,8 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
       case "ver_impagos": {
         const i = p.data as { contrato_id?: string | null };
         if (!i.contrato_id) {
-          const rows = await arrearsList(m);
-          return { content: toolJson({ total: rows.length, impagos: rows.map((x) => ({
+          const [rows, mx, cfg] = await Promise.all([arrearsList(m), arrearsMetrics(m.agency.id), arrearsSettings(m.agency.id)]);
+          return { content: toolJson({ total: rows.length, ultimos_90_dias: { cerrados: mx.closed, cobrado_en_30_dias_pct: mx.within30, recuperado_eur: mx.recovered, mediana_dias: mx.medianDays, deuda_abierta_eur: mx.openDebt }, escalera: { dias: cfg.days, recordatorios_solos: cfg.auto }, impagos: rows.map((x) => ({
             contrato_id: x.contractId, inmueble: x.where, inquilino: x.tenant, deuda_eur: x.debt.total, dias_de_retraso: x.debt.daysLate,
             meses: x.debt.months.map((d) => d.period.slice(0, 7)), estado: x.arrears.status, paso: x.arrears.step ? STEP_LABEL[x.arrears.step] : "sin recordatorios aún",
             espera_aprobacion: x.arrears.pending_step ? STEP_LABEL[x.arrears.pending_step] : null, promesa: x.arrears.promise_date, plan: x.plan,
@@ -450,6 +450,12 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         else if (i.accion === "anular_plan") { await cancelPlan(m, i.contrato_id); text = "plan anulado; vuelven los recordatorios"; }
         else { const r = await arrearsDemand(m, i.contrato_id); text = `borrador del requerimiento preparado (no se ha enviado; revísalo y mándalo por burofax):\n\n${r.text}`; }
         return { status: "hecha", result: { text, links } };
+      }
+      case "ajustar_impagos": {
+        const i = p.data as { dia_1: number; dia_2: number; dia_3: number; dia_4: number; automatico: "si" | "no" };
+        if (!(await allowed(m, "impago.ajustes", "agente"))) throw new Error("Solo quien administra la agencia puede cambiar la escalera de impagos.");
+        const r = await saveArrearsSettings(m, [i.dia_1, i.dia_2, i.dia_3, i.dia_4], i.automatico === "si");
+        return { status: "hecha", result: { text: `escalera guardada: recordatorios los días ${r.days.slice(0, 3).join(", ")} y aviso al propietario el día ${r.days[3]} después del vencimiento; los recordatorios ${r.auto ? "salen solos" : "esperan aprobación"}`, links: [{ label: "Abrir alquileres", href: "/panel/alquileres" }] } };
       }
       case "mover_orden": {
         const i = p.data as { caso_id: string; orden_id: string; accion: WOAction | "propietario"; nota?: string | null };

@@ -112,6 +112,13 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
       ...(a.input.cuotas != null || a.input.accion === "plan" ? [{ path: "cuotas", label: t("Cuotas", "Instalments"), kind: "number" as const }] : []),
       { path: "nota", label: t("Nota (opcional)", "Note (optional)"), kind: "text" },
     ];
+    case "ajustar_impagos": return [
+      { path: "dia_1", label: t("1.er recordatorio (día)", "1st reminder (day)"), kind: "number" },
+      { path: "dia_2", label: t("2.º recordatorio (día)", "2nd reminder (day)"), kind: "number" },
+      { path: "dia_3", label: t("3.er recordatorio (día)", "3rd reminder (day)"), kind: "number" },
+      { path: "dia_4", label: t("Aviso al propietario (día)", "Owner notice (day)"), kind: "number" },
+      { path: "automatico", label: t("Recordatorios", "Reminders"), kind: "select", options: [["si", t("Salen solos", "Sent automatically")], ["no", t("Esperan aprobación", "Wait for approval")]] },
+    ];
     case "estado_caso": return [{ path: "estado", label: t("Caso", "Case"), kind: "select", options: [["cerrada", t("Cerrar", "Close")], ["abierta", t("Reabrir", "Reopen")]] }];
     case "encargar_trabajo": return [
       { path: "descripcion", label: t(`Trabajo para ${String(a.input.proveedor_nombre ?? "el proveedor")}`, `Job for ${String(a.input.proveedor_nombre ?? "the supplier")}`), kind: "textarea" },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MonthRow } from "./rentals-core";
-import { DEFAULT_DAYS, debtOf, decide, demandDraft, nextStepDate, parsePromise, planNotYetDue, splitPlan, tenantReminder, type ArrearsRow, type Plan } from "./arrears-core";
+import { DEFAULT_DAYS, arrearsStats, daysError, debtOf, decide, demandDraft, installmentReminder, installmentToRemind, nextStepDate, parsePromise, planNotYetDue, replyText, splitPlan, talksAboutPaying, tenantReminder, type ArrearsRow, type Plan } from "./arrears-core";
 
 const row = (period: string, due: number, paid: number): MonthRow => ({ period, due, paid, status: paid >= due ? "pagado" : paid > 0 ? "parcial" : "vencido", paidAt: null });
 const rows = [row("2026-12-01", 1277.5, 0), row("2026-11-01", 1277.5, 1277.5), row("2026-10-01", 1277.5, 800)];
@@ -110,5 +110,54 @@ describe("plantillas", () => {
     expect(d).toContain("REQUERIMIENTO DE PAGO");
     expect(d).toContain("22.4 de la Ley de Enjuiciamiento Civil");
     expect(d).toContain("[arrendador]");
+  });
+});
+
+describe("cuotas del plan", () => {
+  const p: Plan = { status: "aceptado", total: 1755, periods: [], installments: [{ date: "2027-01-05", amount: 585 }, { date: "2027-02-05", amount: 585 }, { date: "2027-03-05", amount: 585 }] };
+  it("recuerda la cuota 3 días antes, una sola vez", () => {
+    expect(installmentToRemind(p, "2027-01-01", [])).toBeNull();
+    expect(installmentToRemind(p, "2027-01-02", [])).toMatchObject({ n: 1, date: "2027-01-05" });
+    expect(installmentToRemind(p, "2027-01-04", ["2027-01-05"])).toBeNull();
+    expect(installmentToRemind(p, "2027-02-03", ["2027-01-05"])).toMatchObject({ n: 2 });
+    expect(installmentToRemind({ ...p, status: "propuesto" }, "2027-01-04", [])).toBeNull();
+  });
+  it("el texto dice cuota, importe y fecha", () => {
+    const m = installmentReminder({ tenant: "Elena Torres", where: "Torrent de l'Olla 112", agency: "Finques Gràcia" }, { date: "2027-01-05", amount: 585, n: 1 }, 3);
+    expect(m.subject).toContain("Cuota 1 de 3");
+    expect(m.text).toContain("Hola, Elena:");
+    expect(m.text).toContain("585 €");
+  });
+});
+
+describe("respuestas del inquilino", () => {
+  it("quita lo citado y la firma del móvil", () => {
+    const t = "Pago el viernes sin falta.\nEnviado desde mi iPhone\n\nEl lun, 14 dic 2026 a las 9:30, Finques <a@b.c> escribió:\n> Recordatorio: renta";
+    expect(replyText(t)).toBe("Pago el viernes sin falta.");
+    expect(replyText("> solo citado")).toBe("");
+  });
+  it("detecta si habla de pagar", () => {
+    expect(talksAboutPaying("Mañana te hago la transferencia")).toBe(true);
+    expect(talksAboutPaying("Gracias, recibido")).toBe(false);
+  });
+});
+
+describe("ajustes y métricas", () => {
+  it("valida los días de la escalera", () => {
+    expect(daysError([1, 5, 10, 30])).toBeNull();
+    expect(daysError([5, 5, 10, 30])).toMatch(/menor a mayor/);
+    expect(daysError([1, 5, 10, 200])).toMatch(/120/);
+    expect(daysError([1, 5, 10])).toMatch(/cuatro/);
+    expect(daysError([1, 2.5, 10, 30])).toMatch(/enteros/);
+  });
+  it("calcula cobrado en 30 días, recuperado y mediana", () => {
+    const s = arrearsStats([
+      { status: "cerrado", opened_at: "2026-11-01T08:00:00Z", closed_at: "2026-11-11T08:00:00Z", recovered: 1000, owed: null },
+      { status: "cerrado", opened_at: "2026-10-01T08:00:00Z", closed_at: "2026-11-20T08:00:00Z", recovered: 500, owed: null },
+      { status: "cerrado", opened_at: "2026-05-01T08:00:00Z", closed_at: "2026-06-01T08:00:00Z", recovered: 900, owed: null },
+      { status: "activo", opened_at: "2026-12-01T08:00:00Z", closed_at: null, recovered: null, owed: 1755 },
+    ], "2026-12-20");
+    expect(s).toEqual({ open: 1, openDebt: 1755, closed: 2, recovered: 1500, within30: 50, medianDays: 30 });
+    expect(arrearsStats([], "2026-12-20")).toMatchObject({ within30: null, medianDays: null });
   });
 });

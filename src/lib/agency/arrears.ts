@@ -8,7 +8,8 @@ import { randomBytes } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enqueue, registerJob } from "@/lib/jobs/queue";
 import { madridDay, madridDayStartIso } from "@/lib/time";
-import { assertWritable, type Membership } from "./service";
+import { AGENCY_COLS, assertWritable, type Agency, type Membership } from "./service";
+import { agencyAccess } from "@/lib/accounts-core";
 import { addActivity } from "./crm";
 import { audit } from "./audit-log";
 import { notifyTeam } from "./selection";
@@ -17,9 +18,11 @@ import { sendPlain } from "./connections";
 import { K_COLS, people, where, type KRow, type Person } from "./rentals";
 import { monthName, paymentMonths, type Payment, type RentUpdate } from "./rentals-core";
 import {
-  DEFAULT_DAYS, STEP_TEXT, debtOf, decide, demandDraft, guarantorNotice, nextStepDate, ownerNotice, splitPlan, tenantReminder,
-  type ArrearsRow, type Debt, type Installment, type Plan,
+  DEFAULT_DAYS, STEP_TEXT, addDays, arrearsStats, daysError, debtOf, decide, demandDraft, guarantorNotice, installmentReminder, installmentToRemind,
+  nextStepDate, ownerNotice, parsePromise, replyText, splitPlan, talksAboutPaying, tenantReminder,
+  type ArrearsRow, type ArrearsStatRow, type Debt, type Installment, type Plan,
 } from "./arrears-core";
+import { askClaude } from "@/lib/ai/claude";
 
 const db = () => createAdminClient();
 const A_COLS = "id, contract_id, status, since, step, step_at, pending_step, promise_date, promise_amount, paused_until, opened_at, closed_at";
@@ -27,7 +30,7 @@ const P_COLS = "id, token, total, periods, installments, status, accepted_at, ex
 const PLAN_DAYS = 14;
 const MAX_SENDS = 40; // correos de impago por agencia y día; el resto, mañana
 
-type Kind = "abierto" | "recordatorio" | "aviso_pendiente" | "aviso_propietario" | "aviso_avalista" | "promesa" | "promesa_incumplida" | "plan_propuesto" | "plan_aceptado" | "plan_incumplido" | "plan_cumplido" | "pausa" | "reanudar" | "requerimiento" | "cerrado";
+type Kind = "abierto" | "recordatorio" | "aviso_pendiente" | "aviso_propietario" | "aviso_avalista" | "promesa" | "promesa_incumplida" | "plan_propuesto" | "plan_aceptado" | "plan_incumplido" | "plan_cumplido" | "pausa" | "reanudar" | "requerimiento" | "cerrado" | "recordatorio_cuota" | "respuesta";
 type Actor = "sistema" | "persona" | "ia" | "inquilino";
 type Ev = { kind: Kind; step?: number | null; channel?: "correo" | "tarea" | "manual" | "portal" | "sistema" | null; amount?: number | null; due_date?: string | null; note?: string | null; actor?: Actor; created_by?: string | null };
 type ARow = ArrearsRow & { id: string; contract_id: string; opened_at: string; closed_at: string | null };
@@ -108,7 +111,7 @@ async function runContract(agency: { id: string; name: string; days: number[]; a
     } else if (d.kind === "cerrar") {
       await patchArrears(agency.id, s.arrears!.id, { status: "cerrado", closed_at: new Date().toISOString(), pending_step: null, promise_date: null, promise_amount: null });
       if (d.planDone && s.plan) { await db().from("agency_payment_plans").update({ status: "cumplido" }).eq("agency_id", agency.id).eq("id", s.plan.id); await addEvent(agency.id, k.id, { kind: "plan_cumplido" }); }
-      await addEvent(agency.id, k.id, { kind: "cerrado", note: "Deuda a cero." });
+      await addEvent(agency.id, k.id, { kind: "cerrado", amount: await recoveredOf(agency.id, k.id, s.arrears!.opened_at), note: "Deuda a cero." });
       await addActivity(m, { asset_id: k.asset_id, kind: "sistema", section: "gestion", body: "Impago cerrado: la deuda está a cero." });
       break;
     } else if (d.kind === "promesa_incumplida") {
@@ -130,7 +133,24 @@ async function runContract(agency: { id: string; name: string; days: number[]; a
       break;
     }
   }
+  if (s.arrears?.status === "plan" && s.plan?.status === "aceptado") sent += await remindInstallment(m, k, s, today);
   return sent;
+}
+
+/** La deuda más alta que se llegó a reclamar en este impago (lo recuperado al cerrarlo). */
+async function recoveredOf(agencyId: string, contractId: string, since: string) {
+  const { data } = await db().from("agency_arrears_events").select("amount").eq("agency_id", agencyId).eq("contract_id", contractId).gte("created_at", since).not("amount", "is", null).order("amount", { ascending: false }).limit(1);
+  return data?.[0]?.amount != null ? Number(data[0].amount) : null;
+}
+
+/** Recordatorio de la cuota del plan que vence en los próximos días (una vez por cuota). */
+async function remindInstallment(m: Pick<Membership, "agency" | "userId">, k: KRow, s: Awaited<ReturnType<typeof load>>, today: string) {
+  const { data } = await db().from("agency_arrears_events").select("due_date").eq("agency_id", m.agency.id).eq("contract_id", k.id).eq("kind", "recordatorio_cuota").gte("created_at", s.plan!.created_at).limit(24);
+  const q = installmentToRemind(s.plan, today, (data ?? []).map((e) => e.due_date as string));
+  if (!q) return 0;
+  const ch = await deliver(m, k.asset_id, s.tenant, installmentReminder({ tenant: s.tenant?.full_name ?? null, where: where(k), agency: m.agency.name }, q, s.plan!.installments.length), "el inquilino");
+  await addEvent(m.agency.id, k.id, { kind: "recordatorio_cuota", step: q.n, channel: ch, amount: q.amount, due_date: q.date });
+  return 1;
 }
 
 /** Cada día (desde el cron de la mañana): un trabajo por agencia con alquileres, a las 9:30 de Madrid. */
@@ -342,6 +362,100 @@ export async function acceptPlan(token: string) {
   await addEvent(v.agencyId, v.contractId, { kind: "plan_aceptado", channel: "portal", amount: v.total, note: `${v.installments.length} cuotas`, actor: "inquilino" });
   if (v.assetId) await db().from("agency_activities").insert({ agency_id: v.agencyId, asset_id: v.assetId, kind: "sistema", actor: "sistema", section: "gestion", done_at: at, body: `El inquilino ha aceptado el plan de pagos: ${v.installments.length} cuotas.` });
   await audit({ agencyId: v.agencyId, actor: "sistema", action: "inquilino.plan", label: "Plan de pagos aceptado", entity: "contrato", entityId: v.contractId, via: "sistema" });
-  await notifyTeam(v.agencyId, v.assetId, `plan-aceptado-${v.id}`, `Plan de pagos aceptado en ${v.where}`, `${v.installments.length} cuotas. Los recordatorios se paran mientras pague las cuotas en su fecha.`, `/panel/alquileres/${v.contractId}`);
+  await notifyTeam(v.agencyId, v.assetId, `plan-aceptado-${v.id}`, `Plan de pagos aceptado en ${v.where}`, `${v.installments.length} cuotas. Los recordatorios del impago se paran; le recordaremos cada cuota 3 días antes.`, `/panel/alquileres/${v.contractId}`);
   return { ...v, status: "aceptado" as const, acceptedAt: at };
+}
+
+/* ------------------------------ Ajustes de la escalera ------------------------------ */
+
+/** Los días de la escalera y si los recordatorios salen solos (el aviso al propietario siempre espera a una persona). */
+export async function arrearsSettings(agencyId: string) {
+  const { data } = await db().from("agencies").select("arrears_days, arrears_auto").eq("id", agencyId).maybeSingle();
+  return { days: Array.isArray(data?.arrears_days) && data.arrears_days.length === 4 ? (data.arrears_days as number[]) : [...DEFAULT_DAYS], auto: data?.arrears_auto !== false };
+}
+
+export async function saveArrearsSettings(m: Membership, days: number[], auto: boolean) {
+  assertWritable(m.agency);
+  const err = daysError(days);
+  if (err) throw new Error(err);
+  const { error } = await db().from("agencies").update({ arrears_days: days, arrears_auto: auto }).eq("id", m.agency.id);
+  if (error) throw new Error("No se han podido guardar los ajustes. Inténtalo de nuevo.");
+  return { days, auto };
+}
+
+/* ------------------------------ Métricas ------------------------------ */
+
+/** Impagos de los últimos 90 días: % cobrado en 30 días, recuperado, mediana de días y abiertos con su deuda. */
+export async function arrearsMetrics(agencyId: string, today = madridDay()) {
+  const from = addDays(today, -90);
+  const [{ data: rows }, { data: ev }] = await Promise.all([
+    db().from("agency_arrears").select("contract_id, status, opened_at, closed_at").eq("agency_id", agencyId).or(`status.neq.cerrado,closed_at.gte.${from}`).limit(2000),
+    db().from("agency_arrears_events").select("contract_id, kind, amount, created_at").eq("agency_id", agencyId).gte("created_at", addDays(from, -400)).not("amount", "is", null).order("created_at", { ascending: false }).limit(5000),
+  ]);
+  const evs = (ev ?? []) as { contract_id: string; kind: string; amount: number; created_at: string }[];
+  const stat: ArrearsStatRow[] = ((rows ?? []) as { contract_id: string; status: string; opened_at: string; closed_at: string | null }[]).map((r) => {
+    const mine = evs.filter((e) => e.contract_id === r.contract_id && e.created_at >= r.opened_at && (!r.closed_at || e.created_at <= new Date(new Date(r.closed_at).getTime() + 60_000).toISOString()));
+    const closedEv = r.status === "cerrado" ? mine.find((e) => e.kind === "cerrado") : null;
+    const top = mine.reduce((mx, e) => Math.max(mx, Number(e.amount ?? 0)), 0);
+    return { status: r.status, opened_at: r.opened_at, closed_at: r.closed_at, recovered: r.status === "cerrado" ? (closedEv ? Number(closedEv.amount) : top) : null, owed: r.status === "cerrado" ? null : Number(mine.find((e) => e.kind !== "promesa" && e.amount != null)?.amount ?? 0) };
+  });
+  return arrearsStats(stat, today, 90);
+}
+
+/* ------------------------------ Respuestas del inquilino por correo ------------------------------ */
+
+const PROMISE_SYSTEM = `Lees la respuesta de un inquilino a un recordatorio de renta pendiente. Si promete pagar en una fecha concreta, devuelve solo JSON {"date":"AAAA-MM-DD","amount":número o null}. Si no da una fecha concreta, devuelve {"date":null,"amount":null}. No inventes: si dice «la semana que viene» sin día, usa el lunes siguiente.`;
+
+/**
+ * Si quien escribe es el inquilino de un alquiler con impago abierto, guarda su respuesta en el historial y, si
+ * promete pagar, registra la promesa (primero con reglas; la IA solo si habla de pagar y las reglas no la entienden).
+ * Devuelve true si el correo era suyo.
+ */
+export async function arrearsReply(agencyId: string, senderEmail: string, mail: { subject: string; text: string }): Promise<boolean> {
+  const email = senderEmail.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) return false;
+  const { data: cs } = await db().from("agency_contacts").select("id, full_name").eq("agency_id", agencyId).ilike("email", email.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(5);
+  if (!cs?.length) return false;
+  const { data: links } = await db().from("agency_asset_contacts").select("asset_id").eq("agency_id", agencyId).eq("role", "inquilino").in("contact_id", cs.map((c) => c.id)).limit(20);
+  if (!links?.length) return false;
+  const { data: ks } = await db().from("agency_contracts").select(K_COLS).eq("agency_id", agencyId).eq("kind", "alquiler").eq("status", "firmado").in("asset_id", links.map((l) => l.asset_id)).limit(20);
+  const contracts = (ks ?? []) as unknown as KRow[];
+  if (!contracts.length) return false;
+  const { data: open } = await db().from("agency_arrears").select("contract_id").eq("agency_id", agencyId).in("contract_id", contracts.map((k) => k.id)).neq("status", "cerrado").limit(5);
+  const k = contracts.find((x) => (open ?? []).some((o) => o.contract_id === x.id));
+  if (!k) return false;
+
+  const { data: ag } = await db().from("agencies").select(AGENCY_COLS).eq("id", agencyId).single();
+  const sys = { agency: ag as Agency, userId: null as unknown as string, role: "administrador", email: null } as unknown as Membership;
+  const today = madridDay();
+  const body = replyText(mail.text);
+  const who = cs[0].full_name ?? "El inquilino";
+  await addEvent(agencyId, k.id, { kind: "respuesta", channel: "correo", note: body.slice(0, 600) || mail.subject.slice(0, 200), actor: "inquilino" });
+  await addActivity(sys, { asset_id: k.asset_id, contact_id: cs[0].id, kind: "email", section: "gestion", actor: "ia", body: `Respuesta del inquilino al impago: «${(body || mail.subject).slice(0, 400)}»` });
+
+  let promise = parsePromise(`${mail.subject}\n${body}`, today);
+  if (!promise && talksAboutPaying(body)) promise = await promiseWithAI(body, today);
+  if (promise && agencyAccess(sys.agency).writable) {
+    try {
+      await recordPromise(sys, k.id, { ...promise, note: `Leído en su correo: «${body.slice(0, 300)}»`, actor: "ia" });
+      const when = new Date(`${promise.date}T12:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "long" });
+      await notifyTeam(agencyId, k.asset_id, `impago-respuesta-${k.id}-${today}`, `${who} promete pagar el ${when}`, `Lo he leído en su correo y he parado los recordatorios hasta esa fecha${promise.amount ? ` (${promise.amount.toLocaleString("es-ES")} €)` : ""}. Si no es así, bórralo en la ficha del alquiler.`, `/panel/alquileres/${k.id}`);
+      return true;
+    } catch (e) { console.error("impago promesa leída", e); }
+  }
+  await notifyTeam(agencyId, k.asset_id, `impago-respuesta-${k.id}-${today}`, `${who} ha contestado sobre el impago`, (body || mail.subject).slice(0, 200), `/panel/alquileres/${k.id}`);
+  return true;
+}
+
+async function promiseWithAI(text: string, today: string): Promise<{ date: string; amount: number | null } | null> {
+  const out = await askClaude({ system: PROMISE_SYSTEM, prompt: `Hoy es ${today}.\n\nRespuesta del inquilino:\n${text.slice(0, 2000)}`, effort: "low", maxTokens: 200 }).catch(() => "");
+  const j = out.match(/\{[\s\S]*?\}/)?.[0];
+  if (!j) return null;
+  try {
+    const x = JSON.parse(j) as { date?: unknown; amount?: unknown };
+    const date = typeof x.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date) ? x.date : null;
+    if (!date || date < today || date > addDays(today, 120)) return null;
+    const amount = typeof x.amount === "number" && x.amount > 0 && x.amount < 1_000_000 ? Math.round(x.amount * 100) / 100 : null;
+    return { date, amount };
+  } catch { return null; }
 }

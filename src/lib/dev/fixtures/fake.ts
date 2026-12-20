@@ -17,9 +17,11 @@ class Q implements PromiseLike<{ data: unknown; error: null; count: number | nul
   private head = false;
   private mut = false;
   constructor(private table: string) {}
-  select(_cols?: string, opts?: { count?: string; head?: boolean }) { if (opts?.head) this.head = true; return this; }
+  private upd = false;
+  private returning = false;
+  select(_cols?: string, opts?: { count?: string; head?: boolean }) { if (opts?.head) this.head = true; if (this.mut) this.returning = true; return this; }
   insert() { this.mut = true; return this; }
-  update() { this.mut = true; return this; }
+  update() { this.mut = true; this.upd = true; return this; }
   upsert() { this.mut = true; return this; }
   delete() { this.mut = true; return this; }
   eq(c: string, v: unknown) { this.filters.push((r) => r[c] === undefined || r[c] === v); return this; }
@@ -33,7 +35,7 @@ class Q implements PromiseLike<{ data: unknown; error: null; count: number | nul
   maybeSingle() { this.mode = "maybe"; return this; }
   singleRow() { this.mode = "one"; return this; }
   async run() {
-    if (this.mut) return { data: null, error: null, count: null };
+    if (this.mut && !(this.upd && this.returning)) return { data: null, error: null, count: null };
     const set = dataset(await setName());
     let rows = ((set as Record<string, Row[]>)[this.table] ?? []).filter((r) => this.filters.every((f) => f(r)));
     const count = rows.length;
