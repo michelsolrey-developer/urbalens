@@ -167,9 +167,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <ProcessQueue pending={pending} />
       <LiveRefresh agencyId={liveAgency(m.agency.id)} />
-      <Dashboard d={data} name={firstName(m.email)} lang={lang} />
+      <Dashboard d={data} name={firstName(m.email)} lang={lang} notice={<ProcessQueue pending={pending} />} />
     </>
   );
 }

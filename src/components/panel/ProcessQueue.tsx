@@ -39,10 +39,13 @@ export function ProcessQueue({ pending, auto = true }: { pending: number; auto?:
 
   if (!left && !running) return null;
   return (
-    <div className="card" style={{ padding: 14, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }} aria-live="polite">
-      <span className="dot amber" />
-      <span>{running ? t(`Generando informes… quedan ${left}.`, `Generating reports… ${left} left.`) : t(`${left} informe(s) pendiente(s).`, `${left} report(s) pending.`)} {t("Cada uno consulta unas 20 fuentes públicas.", "Each one checks about 20 public sources.")}</span>
-      {!running && <button type="button" className="btn acc" onClick={run}>{t("Generar ahora", "Generate now")}</button>}
+    <div className="pq-line" aria-live="polite">
+      <span className="pq-dot" aria-hidden="true" />
+      <span>{running
+        ? t(`Generando informes… ${left === 1 ? "queda 1" : `quedan ${left}`}.`, `Generating reports… ${left} left.`)
+        : left === 1 ? t("1 informe pendiente", "1 report pending") : t(`${left} informes pendientes`, `${left} reports pending`)}
+        {" · "}{t("cada uno consulta unas 20 fuentes públicas", "each one checks about 20 public sources")}</span>
+      {!running && <button type="button" className="btn acc sm" onClick={run}>{t("Generar ahora", "Generate now")}</button>}
       {error && <span className="error">{error}</span>}
     </div>
   );
