@@ -100,6 +100,9 @@ export const ACTIONS = {
   "impago.anular_plan": { perm: "escribir", label: "Anular un plan de pagos" },
   "impago.requerimiento": { perm: "escribir", label: "Preparar el borrador del requerimiento de pago" },
   "impago.ajustes": { perm: "administrar", label: "Ajustar los días de la escalera de impagos y si los recordatorios salen solos" },
+  "edificio.crear": { perm: "escribir", label: "Crear un edificio o añadirle unidades del Catastro" },
+  "edificio.editar": { perm: "escribir", label: "Editar los datos de un edificio o unir un inmueble a él" },
+  "edificio.habitaciones": { perm: "escribir", label: "Dividir un piso en habitaciones" },
   "proveedor.crear": { perm: "escribir", label: "Dar de alta un proveedor" },
   "proveedor.editar": { perm: "escribir", label: "Editar un proveedor" },
   "conversacion.mensaje": { perm: "escribir", label: "Enviar un mensaje en una conversación" },
@@ -164,6 +167,7 @@ export const AI_ACTION: Record<string, string> = {
   acceso_persona_caso: "Cambiar el acceso de alguien a un caso", estado_caso: "Cerrar o reabrir un caso", encargar_trabajo: "Encargar un trabajo a un proveedor", mover_orden: "Avanzar una orden de trabajo", cambiar_regla: "Cambiar una regla de la IA", preparar_respuesta_caso: "Preparar una respuesta del Gestor IA", deshacer_mensaje: "Deshacer un mensaje del Gestor IA", revisar_paso_orden: "Revisar un paso del Gestor IA en una orden", control_caso: "Tomar o devolver el control de un caso",
   gestionar_impago: "Dar un paso en un impago",
   ajustar_impagos: "Ajustar la escalera de impagos",
+  gestionar_edificio: "Gestionar un edificio",
 };
 export const AGENT_NAME: Record<string, string> = { interesados: "Agente de interesados", documentacion: "Agente de documentación", anuncios: "Agente de anuncios", seguimiento: "Agente de seguimiento" };
 

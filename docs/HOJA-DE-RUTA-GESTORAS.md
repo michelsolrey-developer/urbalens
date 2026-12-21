@@ -22,7 +22,7 @@ Cada paso sigue el método de siempre: propuesta paso a paso, antes y después, 
 
 ## Fase A · lo que hace falta para un piloto
 
-1. **Edificios y unidades.** Un edificio agrupa viviendas, locales, oficinas, plazas de garaje y trasteros, con datos comunes (dirección, referencia catastral de la finca, administrador e ITE) y datos propios de cada unidad. Se añaden tipos no residenciales y el alquiler por habitaciones.
+1. **Edificios y unidades.** Un edificio agrupa viviendas, locales, oficinas, plazas de garaje y trasteros, con datos comunes (dirección, referencia catastral de la finca, administrador e ITE) y datos propios de cada unidad. Se añaden tipos no residenciales y el alquiler por habitaciones. **Hecho (2026-12-21):** vista «Edificios» en Inmuebles (ocupación, renta del mes, ITE), alta de un edificio desde la referencia catastral o la dirección con todas sus unidades del Catastro (las que ya estaban se unen sin duplicarse), ficha del edificio con administrador, ITE y unidades por planta, alquiler por habitaciones (cada una con su contrato y sus cobros), aviso diario de ITE caducada o a 90 días, y todo también desde el agente.
 2. **Clientes propietarios.** Una cartera tiene varios clientes (personas o sociedades). Cada inmueble pertenece a uno, y los informes, permisos y liquidaciones se separan por cliente.
 3. **Listas que escalan.** Paginación y búsqueda en el servidor (hoy Inmuebles corta en 500), acciones en bloque y filtros por edificio y cliente.
 4. **Importación masiva y sincronización.** Excel o CSV exportado de su software con mapeo de columnas guardado, y API de escritura con webhooks para trabajar encima de Yardi, Prinex o SAP sin reemplazarlos.

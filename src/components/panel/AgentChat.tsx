@@ -112,6 +112,19 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
       ...(a.input.cuotas != null || a.input.accion === "plan" ? [{ path: "cuotas", label: t("Cuotas", "Instalments"), kind: "number" as const }] : []),
       { path: "nota", label: t("Nota (opcional)", "Note (optional)"), kind: "text" },
     ];
+    case "gestionar_edificio": {
+      const head = t(`Edificio${a.input.etiqueta ? ` · ${String(a.input.etiqueta)}` : ""}`, `Building${a.input.etiqueta ? ` · ${String(a.input.etiqueta)}` : ""}`);
+      if (a.input.accion === "crear") return [{ path: "finca", label: t("Finca (referencia o dirección)", "Parcel (reference or address)"), kind: "text" }, { path: "nombre", label: t("Nombre (opcional)", "Name (optional)"), kind: "text" }];
+      if (a.input.accion === "editar") return [
+        { path: "administrador", label: t(`${head} · administrador de fincas`, `${head} · property manager`), kind: "text" },
+        { path: "telefono_admin", label: t("Teléfono del administrador", "Manager phone"), kind: "text" },
+        { path: "correo_admin", label: t("Correo del administrador", "Manager email"), kind: "text" },
+        { path: "ite_ultima", label: t("Última ITE (AAAA-MM-DD)", "Last inspection (YYYY-MM-DD)"), kind: "text" },
+        { path: "ite_resultado", label: t("Resultado de la ITE", "Inspection result"), kind: "select", options: [["favorable", t("Favorable", "Passed")], ["condicionada", t("Condicionada", "Conditional")], ["desfavorable", t("Desfavorable", "Failed")]] },
+        { path: "ite_proxima", label: t("Próxima ITE (AAAA-MM-DD)", "Next inspection (YYYY-MM-DD)"), kind: "text" },
+      ];
+      return [];
+    }
     case "ajustar_impagos": return [
       { path: "dia_1", label: t("1.er recordatorio (día)", "1st reminder (day)"), kind: "number" },
       { path: "dia_2", label: t("2.º recordatorio (día)", "2nd reminder (day)"), kind: "number" },

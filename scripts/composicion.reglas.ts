@@ -42,6 +42,18 @@ export const PAGINAS: Pagina[] = [
     },
   },
   {
+    nombre: "Edificios",
+    ruta: "/panel/inmuebles?ver=edificios",
+    tactil: ".ed-top",
+    reglas: { cabe: [".ed-top"], jerarquia: [[".tbl-buildings .addr", ".tbl-buildings .muted"]] },
+  },
+  {
+    nombre: "Ficha de edificio",
+    ruta: "/panel/edificios/b1d00000-0000-4000-8000-000000000001",
+    tactil: ".tbl-units",
+    reglas: { cabe: [".ed-facts", ".cap-stats"], jerarquia: [[".cap-stats b", ".cap-stats span"], [".ed-facts b", ".ed-facts span"]] },
+  },
+  {
     nombre: "Alquileres gestionados",
     ruta: "/panel/alquileres",
     tactil: ".imp-sum",

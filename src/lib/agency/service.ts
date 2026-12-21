@@ -107,7 +107,7 @@ export async function addAssets(agencyId: string, rows: AssetInput[], opts: { so
   if (access.assetLimit !== null) {
     const refs = rows.map((r) => r.external_ref?.trim()).filter((x): x is string => !!x);
     const [{ count }, { data: existing }] = await Promise.all([
-      db.from("agency_assets").select("id", { count: "exact", head: true }).eq("agency_id", agencyId),
+      db.from("agency_assets").select("id", { count: "exact", head: true }).eq("agency_id", agencyId).is("parent_id", null),
       refs.length ? db.from("agency_assets").select("external_ref").eq("agency_id", agencyId).in("external_ref", refs) : Promise.resolve({ data: [] as { external_ref: string | null }[] }),
     ]);
     const incoming = newAssetsCount(rows, new Set((existing ?? []).map((e) => e.external_ref as string)));

@@ -17,6 +17,7 @@ export const PROPERTY_TYPES = {
   trastero: { es: "Trastero", en: "Storage room", kyero: "storage" },
   terreno: { es: "Terreno", en: "Land", kyero: "land" },
   edificio: { es: "Edificio", en: "Building", kyero: "building" },
+  habitacion: { es: "Habitación", en: "Room", kyero: "room" },
   otro: { es: "Otro", en: "Other", kyero: "property" },
 } as const;
 export type PropertyType = keyof typeof PROPERTY_TYPES;

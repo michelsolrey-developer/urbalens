@@ -7,6 +7,8 @@ import { canManage, getAssetForMember, requireMembership } from "@/lib/agency/se
 import { checklist, DOC_LABEL, type Alert, type AgencyDoc, type DocKind, type Operation } from "@/lib/agency/alerts";
 import type { ReportSummary } from "@/lib/report/types";
 import { PanelShell } from "@/components/panel/PanelShell";
+import { AssignBuilding, SplitRoomsButton } from "@/components/panel/Buildings";
+import { assetBuilding } from "@/lib/agency/buildings";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
 import { DocumentForm, ShareForm } from "@/components/panel/Forms";
 import { CopyField } from "@/components/panel/CopyField";
@@ -70,7 +72,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   if (!a) notFound();
   const db = createAdminClient();
   // Todo lo de la ficha depende solo del inmueble: se pide a la vez, en una sola tanda (sin cascada).
-  const [{ data: docs }, { data: shares }, report, links, contracts, { data: allContacts }, { data: acts }, { data: twins }, files, portal, { data: feedAg }, connected, uploadLinks, rep, h] = await Promise.all([
+  const [{ data: docs }, { data: shares }, report, links, contracts, { data: allContacts }, { data: acts }, { data: twins }, files, portal, { data: feedAg }, connected, uploadLinks, rep, h, bInfo] = await Promise.all([
     db.from("agency_documents").select("id, kind, issued_at, expires_at, summary, checks, extracted, created_at, needs_review, reviewed_at").eq("agency_id", m.agency.id).eq("asset_id", id).order("created_at", { ascending: false }),
     db.from("agency_shares").select("id, token, agent_name, views, revoked_at, created_at").eq("agency_id", m.agency.id).eq("asset_id", id).order("created_at", { ascending: false }),
     a.report_id ? db.from("reports").select("id, summary, sections, properties(ref_catastral, address, year_built, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
@@ -88,6 +90,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
     activeLinks(m.agency.id, a.id),
     listRepresentation(m.agency.id, a.id),
     headers(),
+    assetBuilding(m.agency.id, a),
   ]);
   const prop = (Array.isArray(report?.properties) ? report?.properties[0] : report?.properties) as { ref_catastral: string; address: string; year_built: number | null; built_m2: number | null } | undefined;
   const withPerm = files.map((f) => ({ ...f, canDelete: canDeleteFile(m, f) }));
@@ -276,6 +279,20 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
             initial={{ property_type: (a.property_type ?? null) as PropertyType | null, bedrooms: a.bedrooms ?? null, bathrooms: a.bathrooms ?? null, postcode: a.postcode ?? null, features: (a.features ?? []) as string[], market_status: (a.market_status ?? "disponible") as MarketStatus, publish_portals: !!a.publish_portals, portals: (a.portals ?? null) as PortalId[] | null }} />
           <DocRequestPanel assetId={a.id} requests={requests} createLink={createUploadLinkAction} />
           <ReplyPanel assetId={a.id} />
+
+          <section className="card stack" style={{ padding: 18 }} id="edificio">
+            <h2 style={{ margin: 0 }}>{a.parent_id ? t("Habitación de un piso", "Room in a flat") : t("Edificio y habitaciones", "Building and rooms")}</h2>
+            {a.parent_id ? <p className="muted t-14" style={{ margin: 0 }}>{t("Esta habitación es parte de un piso: tiene su contrato y sus cobros, y comparte el informe del piso.", "This room is part of a flat: it has its own lease and payments, and shares the flat's report.")} <Link href={`/panel/inmuebles/${a.parent_id}`}>{t("Abrir el piso", "Open the flat")}</Link></p> : <>
+              {bInfo.building && <p className="t-14" style={{ margin: 0 }}>{t("Parte de", "Part of")} <Link href={`/panel/edificios/${bInfo.building.id}`}><b>{bInfo.building.name}</b></Link></p>}
+              {bInfo.buildings.length > 0 ? <AssignBuilding assetId={a.id} current={bInfo.building?.id ?? null} buildings={bInfo.buildings} />
+                : <p className="muted t-14" style={{ margin: 0 }}>{t("Agrupa los inmuebles de una misma finca en un edificio desde Inmuebles › Edificios.", "Group the units of one parcel into a building from Portfolio › Buildings.")}</p>}
+              {bInfo.rooms.length > 0 ? <div className="stack" style={{ gap: 6 }}>
+                <b className="t-14">{t(`Alquilado por habitaciones (${bInfo.rooms.length})`, `Rented by the room (${bInfo.rooms.length})`)}</b>
+                <ul className="doclist">{bInfo.rooms.map((r) => <li key={r.id}><div><Link href={`/panel/inmuebles/${r.id}`}><b>{r.name}</b></Link><div className="muted t-13">{[r.m2 && `${r.m2} m²`, r.rent && `${eur(Number(r.rent), lang)}${t("/mes", "/mo")}`].filter(Boolean).join(" · ")}</div></div></li>)}</ul>
+              </div> : (!a.property_type || ["piso", "atico", "duplex", "estudio", "casa", "chalet"].includes(a.property_type)) && a.operation !== "venta" && can(m.role, "escribir")
+                ? <div><SplitRoomsButton assetId={a.id} label={a.title || a.address || t("Piso", "Flat")} m2={a.m2 ? Number(a.m2) : null} /></div> : null}
+            </>}
+          </section>
 
           <section className="card stack" style={{ padding: 18 }}>
             <h2 style={{ margin: 0 }}>{t("Contactos del inmueble", "Property contacts")}</h2>

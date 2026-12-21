@@ -19,6 +19,7 @@ import { MOVE_LABEL } from "@/lib/messaging/gestor-orders-core";
 import { MODE_LABEL, RISK_LABEL, type Scope } from "./decision-core";
 import { approveArrearsStep, arrearsDemand, arrearsList, arrearsMetrics, arrearsSettings, arrearsViewById, cancelPlan, pauseArrears, proposePlan, recordPromise, saveArrearsSettings } from "./arrears";
 import { STEP_LABEL } from "./arrears-core";
+import { addUnits, assignToBuilding, buildingView, createBuilding, findParcel, listBuildings, splitRooms, updateBuilding } from "./buildings";
 
 /*
  * Herramientas del agente. Todas las consultas se filtran por la agencia del usuario (el modelo nunca
@@ -235,6 +236,25 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
           enlace: `/panel/bandeja/${v.thread.id}`,
         }) };
       }
+      case "ver_edificios": {
+        const i = p.data as { edificio_id?: string | null; buscar?: string | null; finca?: string | null };
+        if (i.finca) {
+          const f = await findParcel(m.agency.id, i.finca);
+          return { content: toolJson({ finca: f.parcelRef, direccion: f.address, construido: f.year, ya_es_edificio: f.buildingId ? { id: f.buildingId, nombre: f.buildingName } : null, fuente: "Sede Electrónica del Catastro",
+            unidades: f.units.map((u) => ({ referencia: u.ref, unidad: u.label, tipo: u.typeName, m2: u.m2, uso_catastro: u.use, ya_en_inmuebles: !!u.assetId })) }) };
+        }
+        if (i.edificio_id) {
+          const v = await buildingView(m.agency.id, i.edificio_id);
+          const b = v.building;
+          return { content: toolJson({ id: b.id, nombre: b.name, direccion: b.address, finca: b.parcel_ref, construido: b.year_built, administrador: { nombre: b.admin_name, telefono: b.admin_phone, correo: b.admin_email },
+            ite: { ultima: b.ite_last, resultado: b.ite_result, proxima: v.ite.due, estado: v.ite.text }, notas: clip(b.notes, 600),
+            resumen: { unidades: v.stats.units, alquiladas: v.stats.rented, renta_mes_eur: v.stats.rent, sin_cobrar_eur: v.stats.unpaid, incidencias_abiertas: v.stats.incidents, en_venta: v.stats.forSale, m2: v.stats.m2 },
+            unidades: v.units.map((u) => ({ inmueble_id: u.id, unidad: u.label, es_habitacion: u.room, tipo: u.type, m2: u.m2, estado: u.status.text, inquilino: u.tenant, importe_eur: u.amount, contrato_id: u.contractId })),
+            enlace: `/panel/edificios/${b.id}` }) };
+        }
+        const list = await listBuildings(m.agency.id, i.buscar ?? undefined);
+        return { content: toolJson({ total: list.length, edificios: list.map((b) => ({ id: b.id, nombre: b.name, finca: b.parcel_ref, unidades: b.stats.units, mezcla: b.stats.mix.join(" · "), alquiladas: b.stats.rented, renta_mes_eur: b.stats.rent, ite: b.ite.text, enlace: `/panel/edificios/${b.id}` })) }) };
+      }
       case "ver_impagos": {
         const i = p.data as { contrato_id?: string | null };
         if (!i.contrato_id) {
@@ -450,6 +470,32 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         else if (i.accion === "anular_plan") { await cancelPlan(m, i.contrato_id); text = "plan anulado; vuelven los recordatorios"; }
         else { const r = await arrearsDemand(m, i.contrato_id); text = `borrador del requerimiento preparado (no se ha enviado; revísalo y mándalo por burofax):\n\n${r.text}`; }
         return { status: "hecha", result: { text, links } };
+      }
+      case "gestionar_edificio": {
+        const i = p.data as { accion: "crear" | "anadir_unidades" | "editar" | "asignar" | "habitaciones"; edificio_id?: string | null; inmueble_id?: string | null; finca?: string | null; nombre?: string | null; unidades?: string[] | null;
+          administrador?: string | null; telefono_admin?: string | null; correo_admin?: string | null; ite_ultima?: string | null; ite_resultado?: string | null; ite_proxima?: string | null; notas?: string | null; habitaciones?: { nombre: string; m2?: number | null; renta?: number | null }[] | null };
+        const key: ActionKey = i.accion === "crear" || i.accion === "anadir_unidades" ? "edificio.crear" : i.accion === "habitaciones" ? "edificio.habitaciones" : "edificio.editar";
+        if (!(await allowed(m, key, "agente"))) throw new Error("No tienes permiso para cambiar los edificios.");
+        if (i.accion === "crear") {
+          const refs = i.unidades?.length ? i.unidades : (await findParcel(m.agency.id, i.finca!)).units.map((u) => u.ref);
+          const r = await createBuilding(m, { query: i.finca!, refs, name: i.nombre });
+          return { status: "hecha", result: { text: `edificio creado con ${r.created} unidades nuevas${r.joined ? ` y ${r.joined} que ya estaban en Inmuebles` : ""}`, links: [{ label: "Abrir el edificio", href: `/panel/edificios/${r.id}` }] } };
+        }
+        if (i.accion === "anadir_unidades") {
+          if (!i.unidades?.length) throw new Error("Indica qué unidades añadir.");
+          const r = await addUnits(m, i.edificio_id!, i.unidades);
+          return { status: "hecha", result: { text: `${r.created + r.joined} unidades añadidas al edificio`, links: [{ label: "Abrir el edificio", href: `/panel/edificios/${i.edificio_id}` }] } };
+        }
+        if (i.accion === "editar") {
+          const b = await updateBuilding(m, i.edificio_id!, { name: i.nombre || undefined, admin_name: i.administrador ?? undefined, admin_phone: i.telefono_admin ?? undefined, admin_email: i.correo_admin ?? undefined, ite_last: i.ite_ultima ?? undefined, ite_result: i.ite_resultado ?? undefined, ite_next: i.ite_proxima ?? undefined, notes: i.notas ?? undefined });
+          return { status: "hecha", result: { text: `datos de ${b.name} guardados`, links: [{ label: "Abrir el edificio", href: `/panel/edificios/${b.id}` }] } };
+        }
+        if (i.accion === "asignar") {
+          const r = await assignToBuilding(m, i.inmueble_id!, i.edificio_id ?? null);
+          return { status: "hecha", result: { text: r.building ? `inmueble unido a ${r.building.name}` : "inmueble sacado del edificio", links: [{ label: "Abrir el inmueble", href: `/panel/inmuebles/${i.inmueble_id}` }] } };
+        }
+        const r = await splitRooms(m, i.inmueble_id!, (i.habitaciones ?? []).map((h) => ({ name: h.nombre, m2: h.m2 ?? null, rent: h.renta ?? null })));
+        return { status: "hecha", result: { text: `${r.ids.length} habitaciones creadas; cada una tendrá su contrato y sus cobros`, links: [{ label: "Abrir el piso", href: `/panel/inmuebles/${i.inmueble_id}` }] } };
       }
       case "ajustar_impagos": {
         const i = p.data as { dia_1: number; dia_2: number; dia_3: number; dia_4: number; automatico: "si" | "no" };

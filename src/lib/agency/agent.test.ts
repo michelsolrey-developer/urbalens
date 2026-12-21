@@ -36,7 +36,7 @@ describe("entradas de las herramientas", () => {
 describe("definiciones para la API", () => {
   it("todas las herramientas con esquema de objeto y sin $schema", () => {
     const t = toolDefinitions();
-    expect(t).toHaveLength(37);
+    expect(t).toHaveLength(39);
     for (const x of t) { expect(x.input_schema.type).toBe("object"); expect("$schema" in x.input_schema).toBe(false); expect(x.description.length).toBeGreaterThan(20); }
     expect(t.filter((x) => WRITE_TOOLS.has(x.name)).every((x) => /confirm/.test(x.description))).toBe(true);
   });
