@@ -9,6 +9,8 @@ import type { ReportSummary } from "@/lib/report/types";
 import { PanelShell } from "@/components/panel/PanelShell";
 import { AssignBuilding, SplitRoomsButton } from "@/components/panel/Buildings";
 import { assetBuilding } from "@/lib/agency/buildings";
+import { assetClient, contactOptions } from "@/lib/agency/clients";
+import { AssignClient } from "@/components/panel/Clients";
 import { ProcessQueue } from "@/components/panel/ProcessQueue";
 import { DocumentForm, ShareForm } from "@/components/panel/Forms";
 import { CopyField } from "@/components/panel/CopyField";
@@ -72,7 +74,7 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
   if (!a) notFound();
   const db = createAdminClient();
   // Todo lo de la ficha depende solo del inmueble: se pide a la vez, en una sola tanda (sin cascada).
-  const [{ data: docs }, { data: shares }, report, links, contracts, { data: allContacts }, { data: acts }, { data: twins }, files, portal, { data: feedAg }, connected, uploadLinks, rep, h, bInfo] = await Promise.all([
+  const [{ data: docs }, { data: shares }, report, links, contracts, { data: allContacts }, { data: acts }, { data: twins }, files, portal, { data: feedAg }, connected, uploadLinks, rep, h, bInfo, cInfo, cContacts] = await Promise.all([
     db.from("agency_documents").select("id, kind, issued_at, expires_at, summary, checks, extracted, created_at, needs_review, reviewed_at").eq("agency_id", m.agency.id).eq("asset_id", id).order("created_at", { ascending: false }),
     db.from("agency_shares").select("id, token, agent_name, views, revoked_at, created_at").eq("agency_id", m.agency.id).eq("asset_id", id).order("created_at", { ascending: false }),
     a.report_id ? db.from("reports").select("id, summary, sections, properties(ref_catastral, address, year_built, built_m2)").eq("id", a.report_id).single().then((r) => r.data) : Promise.resolve(null),
@@ -91,6 +93,8 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
     listRepresentation(m.agency.id, a.id),
     headers(),
     assetBuilding(m.agency.id, a),
+    assetClient(m.agency.id, a),
+    can(m.role, "escribir") ? contactOptions(m.agency.id) : Promise.resolve([]),
   ]);
   const prop = (Array.isArray(report?.properties) ? report?.properties[0] : report?.properties) as { ref_catastral: string; address: string; year_built: number | null; built_m2: number | null } | undefined;
   const withPerm = files.map((f) => ({ ...f, canDelete: canDeleteFile(m, f) }));
@@ -279,6 +283,14 @@ export default async function AssetPage({ params, searchParams }: { params: Prom
             initial={{ property_type: (a.property_type ?? null) as PropertyType | null, bedrooms: a.bedrooms ?? null, bathrooms: a.bathrooms ?? null, postcode: a.postcode ?? null, features: (a.features ?? []) as string[], market_status: (a.market_status ?? "disponible") as MarketStatus, publish_portals: !!a.publish_portals, portals: (a.portals ?? null) as PortalId[] | null }} />
           <DocRequestPanel assetId={a.id} requests={requests} createLink={createUploadLinkAction} />
           <ReplyPanel assetId={a.id} />
+
+          <section className="card stack" style={{ padding: 18 }} id="propietario">
+            <h2 style={{ margin: 0 }}>{t("Propietario", "Owner")}</h2>
+            {cInfo.client ? <p className="t-14" style={{ margin: 0 }}>{t("De", "Owned by")} <Link href={`/panel/clientes/${cInfo.client.id}`}><b>{cInfo.client.name}</b></Link>{cInfo.fromBuilding && <span className="muted"> · {t(`lo hereda del edificio ${cInfo.fromBuilding.name}`, `inherited from the building ${cInfo.fromBuilding.name}`)}</span>}</p>
+              : <p className="muted t-14" style={{ margin: 0 }}>{t("Aún no tiene cliente.", "No client yet.")}</p>}
+            {a.parent_id ? <p className="muted t-14" style={{ margin: 0 }}>{t("Las habitaciones son del cliente de su piso: cámbialo en el piso.", "Rooms belong to their flat's client: change it on the flat.")}</p>
+              : can(m.role, "escribir") ? <AssignClient key={cInfo.client?.id ?? "-"} assetId={a.id} current={cInfo.client?.id ?? null} options={cInfo.options} contacts={cContacts} back={`/panel/inmuebles/${a.id}`} /> : null}
+          </section>
 
           <section className="card stack" style={{ padding: 18 }} id="edificio">
             <h2 style={{ margin: 0 }}>{a.parent_id ? t("Habitación de un piso", "Room in a flat") : t("Edificio y habitaciones", "Building and rooms")}</h2>

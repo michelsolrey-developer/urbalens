@@ -10,6 +10,7 @@ import { dailyAgents } from "@/lib/agency/agents-ops";
 import { monthlyOwnerReports } from "@/lib/agency/rentals";
 import { dailyArrears } from "@/lib/agency/arrears";
 import { dailyIte } from "@/lib/agency/buildings";
+import { monthlyClientReports } from "@/lib/agency/clients";
 
 export const maxDuration = 300;
 
@@ -22,10 +23,11 @@ export async function GET(req: Request) {
   const suggested = await weeklyImprovements().catch((e) => { console.error("mejoras", e); return 0; });
   const agencies = await dailyAgents().catch((e) => { console.error("agentes", e); return 0; });
   const reports = await monthlyOwnerReports().catch((e) => { console.error("informes propietario", e); return 0; });
+  const clientReports = await monthlyClientReports().catch((e) => { console.error("informes de cliente", e); return 0; });
   const arrears = await dailyArrears().catch((e) => { console.error("impagos", e); return 0; });
   const ite = await dailyIte().catch((e) => { console.error("ite", e); return 0; });
   // Respaldo del reloj de cada minuto: si pg_cron fallara, lo programado sale al menos una vez al día.
   await settle().catch((e) => console.error("programados", e));
   const r = await runDue({ budgetMs: 270_000, limit: 20 });
-  return NextResponse.json({ ok: true, purged, suggested, agencies, reports, arrears, ite, ...r });
+  return NextResponse.json({ ok: true, purged, suggested, agencies, reports, clientReports, arrears, ite, ...r });
 }

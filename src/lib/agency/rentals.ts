@@ -317,9 +317,12 @@ registerJob("rentals.reports", async (j) => {
   const period = String((j.payload as { period?: string })?.period ?? "");
   const { data: ag } = await db().from("agencies").select("id, name").eq("id", j.agency_id).maybeSingle();
   if (!ag || !/^\d{4}-\d{2}-01$/.test(period)) return;
-  const { data: ks } = await db().from("agency_contracts").select("id").eq("agency_id", ag.id).eq("kind", "alquiler").eq("status", "firmado").limit(300);
+  const { data: ks } = await db().from("agency_contracts").select("id, asset_id").eq("agency_id", ag.id).eq("kind", "alquiler").eq("status", "firmado").limit(300);
   const { data: done } = await db().from("agency_owner_reports").select("contract_id").eq("agency_id", ag.id).eq("period", period);
   const have = new Set((done ?? []).map((d) => d.contract_id));
+  // Los inmuebles con cliente reciben un solo informe por cliente (clients.reports): aquí no se repite.
+  const { data: owned } = (ks ?? []).length ? await db().from("agency_assets").select("id").eq("agency_id", ag.id).in("id", (ks ?? []).map((k) => k.asset_id)).not("client_id", "is", null) : { data: [] };
+  for (const a of owned ?? []) for (const k of ks ?? []) if (k.asset_id === a.id) have.add(k.id);
   let made = 0;
   for (const k of ks ?? []) {
     if (have.has(k.id)) continue;

@@ -103,6 +103,12 @@ export const ACTIONS = {
   "edificio.crear": { perm: "escribir", label: "Crear un edificio o añadirle unidades del Catastro" },
   "edificio.editar": { perm: "escribir", label: "Editar los datos de un edificio o unir un inmueble a él" },
   "edificio.habitaciones": { perm: "escribir", label: "Dividir un piso en habitaciones" },
+  "cliente.crear": { perm: "escribir", label: "Dar de alta un cliente propietario" },
+  "cliente.editar": { perm: "escribir", label: "Editar los datos o los honorarios de un cliente" },
+  "cliente.asignar": { perm: "escribir", label: "Cambiar el cliente de un inmueble o de un edificio" },
+  "cliente.portal": { perm: "escribir", label: "Crear o enviar el portal de un cliente" },
+  "cliente.informe": { perm: "escribir", label: "Preparar o editar el informe mensual de un cliente" },
+  "cliente.enviar_informe": { perm: "aprobar", label: "Aprobar y enviar el informe mensual a un cliente" },
   "proveedor.crear": { perm: "escribir", label: "Dar de alta un proveedor" },
   "proveedor.editar": { perm: "escribir", label: "Editar un proveedor" },
   "conversacion.mensaje": { perm: "escribir", label: "Enviar un mensaje en una conversación" },
@@ -168,6 +174,7 @@ export const AI_ACTION: Record<string, string> = {
   gestionar_impago: "Dar un paso en un impago",
   ajustar_impagos: "Ajustar la escalera de impagos",
   gestionar_edificio: "Gestionar un edificio",
+  gestionar_cliente: "Gestionar un cliente propietario",
 };
 export const AGENT_NAME: Record<string, string> = { interesados: "Agente de interesados", documentacion: "Agente de documentación", anuncios: "Agente de anuncios", seguimiento: "Agente de seguimiento" };
 

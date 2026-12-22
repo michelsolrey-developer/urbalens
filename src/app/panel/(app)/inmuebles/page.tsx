@@ -19,6 +19,7 @@ import { assetPortals, OFF_MARKET, PORTALS, portalMissing, type PortalAsset } fr
 import { connectedPortals } from "@/lib/agency/portals";
 import { countBuildings, listBuildings, type BuildingListItem } from "@/lib/agency/buildings";
 import { NewBuildingButton } from "@/components/panel/Buildings";
+import { clientOptions } from "@/lib/agency/clients";
 import type { Lang } from "@/i18n/core";
 
 export const dynamic = "force-dynamic";
@@ -45,11 +46,12 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   // Búsqueda común del panel: dirección, título, referencias, barrio, distrito y contactos vinculados.
   if (sp.q?.trim()) { const { ids } = await searchAssetIds(m.agency.id, sp.q); q = q.in("id", ids.length ? ids.slice(0, 500) : ["00000000-0000-0000-0000-000000000000"]); }
   const byBuilding = sp.ver === "edificios";
-  const [{ data: rows }, { data: all }, nBuildings, buildings] = await Promise.all([
+  const [{ data: rows }, { data: all }, nBuildings, buildings, clients] = await Promise.all([
     byBuilding ? Promise.resolve({ data: [] }) : q,
     db.from("agency_assets").select("alert_level, report_status, operation").eq("agency_id", m.agency.id),
     countBuildings(m.agency.id),
     byBuilding ? listBuildings(m.agency.id, sp.q) : Promise.resolve([] as BuildingListItem[]),
+    clientOptions(m.agency.id),
   ]);
   const list = (rows ?? []) as unknown as Row[];
   // Fotos por inmueble (para saber si ya se puede publicar).
@@ -74,11 +76,11 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
 
   return (
     <PanelShell m={m} current="/panel/inmuebles" actions={byBuilding ? <>
-      <NewBuildingButton />
+      <NewBuildingButton clients={clients} />
       <Link className="btn ghost" href="/panel/inmuebles/nuevo">{t("Añadir inmueble", "Add property")}</Link>
     </> : stats.length ? <>
       <Link className="btn acc" href="/panel/inmuebles/nuevo">{t("Añadir inmueble", "Add property")}</Link>
-      <NewBuildingButton primary={false} />
+      <NewBuildingButton primary={false} clients={clients} />
       <form action={refreshAlertsAction} className="more-form">
         <MoreMenu label={t("Más acciones de la cartera", "More portfolio actions")}>
           <button type="submit" role="menuitem">{t("Recalcular alertas", "Recalculate alerts")}</button>
@@ -96,7 +98,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
           <input className="input" type="search" name="q" defaultValue={sp.q ?? ""} placeholder={t("Buscar edificio, calle o referencia catastral", "Search building, street or cadastral reference")} aria-label={t("Buscar edificios", "Search buildings")} />
         </form>}
       </div>}
-      {byBuilding ? <BuildingsTable list={buildings} total={nBuildings} q={sp.q ?? ""} lang={lang} /> : stats.length === 0 ? (
+      {byBuilding ? <BuildingsTable list={buildings} total={nBuildings} q={sp.q ?? ""} lang={lang} clients={clients} /> : stats.length === 0 ? (
         <EmptyState icon={<IcHome size={24} />} title={t("Empieza por tu cartera", "Start with your portfolio")} text={t("Importa la exportación de tu CRM o añade un inmueble. Generamos el informe de cada uno y te avisamos de lo que falta o caduca.", "Import your CRM export or add a property. We generate a report for each one and alert you to anything missing or expiring.")}
           actions={[[t("Importar del CRM", "Import from CRM"), "/panel/importar"], [t("Añadir un inmueble", "Add a property"), "/panel/inmuebles/nuevo"]]} />
       ) : (
@@ -165,13 +167,13 @@ export default async function PanelPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function BuildingsTable({ list, total, q, lang }: { list: BuildingListItem[]; total: number; q: string; lang: Lang }) {
+function BuildingsTable({ list, total, q, lang, clients }: { list: BuildingListItem[]; total: number; q: string; lang: Lang; clients: { id: string; name: string }[] }) {
   const t = makeT(lang);
   if (!total) return (
     <div className="card ed-empty">
       <h2>{t("Agrupa tu cartera por edificios", "Group your portfolio by building")}</h2>
       <p className="muted">{t("Pega la referencia catastral de una finca y traemos del Catastro todas sus unidades: viviendas, locales, garajes y trasteros. Verás la ocupación, la renta y la ITE de cada edificio de un vistazo.", "Paste a parcel's cadastral reference and we bring every unit from the Cadastre: flats, shops, parking and storage. See each building's occupancy, rent and inspection at a glance.")}</p>
-      <div><NewBuildingButton /></div>
+      <div><NewBuildingButton clients={clients} /></div>
     </div>
   );
   if (!list.length) return <EmptyState icon={<IcSearch size={24} />} title={t("Ningún edificio coincide", "No building matches")} text={t(`No hay edificios con «${q}». Prueba con la calle o la referencia catastral.`, `No buildings match “${q}”. Try the street or the cadastral reference.`)} actions={[[t("Ver todos", "View all"), "/panel/inmuebles?ver=edificios"]]} />;

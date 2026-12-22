@@ -42,16 +42,16 @@ const defaults = (units: ParcelUnit[]) => new Set(units.filter((u) => u.type !==
 
 /* ------------------------------ Nuevo edificio ------------------------------ */
 
-export function NewBuildingButton({ primary = true }: { primary?: boolean }) {
+export function NewBuildingButton({ primary = true, clients = [] }: { primary?: boolean; clients?: { id: string; name: string }[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return <>
     <button type="button" className={`btn ${primary ? "acc" : "ghost"}`} onClick={() => setOpen(true)}>{t("Nuevo edificio", "New building")}</button>
-    {open && <NewBuilding onClose={() => setOpen(false)} />}
+    {open && <NewBuilding clients={clients} onClose={() => setOpen(false)} />}
   </>;
 }
 
-function NewBuilding({ onClose }: { onClose: () => void }) {
+function NewBuilding({ onClose, clients }: { onClose: () => void; clients: { id: string; name: string }[] }) {
   const t = useT();
   const lang = useLang();
   const [query, setQuery] = useState("");
@@ -96,6 +96,11 @@ function NewBuilding({ onClose }: { onClose: () => void }) {
             ? <p className="error" role="alert">{t(`Esta finca ya está en tu cartera como «${parcel.buildingName}». Ábrela y usa «Añadir unidades».`, `This parcel is already in your portfolio as “${parcel.buildingName}”. Open it and use “Add units”.`)} <a href={`/panel/edificios/${parcel.buildingId}`}>{t("Abrir el edificio", "Open the building")}</a></p>
             : <>
               <UnitPicker units={parcel.units} picked={picked} setPicked={setPicked} />
+              {clients.length > 0 && <label className="field"><span>{t("Cliente propietario", "Owner client")} <span className="muted t-13">{t("(opcional)", "(optional)")}</span></span>
+                <select className="input" name="client_id" defaultValue="">
+                  <option value="">{t("Sin cliente por ahora", "No client for now")}</option>
+                  {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select></label>}
               <p className="muted t-13" style={{ margin: 0 }}>{t("Las que ya tienes en Inmuebles se unen al edificio, sin duplicarse. Fuente: Sede Electrónica del Catastro.", "Units already in your portfolio join the building without duplicates. Source: Cadastre e-office.")}</p>
             </>}
         </>}

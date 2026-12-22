@@ -148,6 +148,20 @@ export const INPUTS = {
     .refine((x) => !["anadir_unidades", "editar"].includes(x.accion) || !!x.edificio_id, "Indica el edificio.")
     .refine((x) => !["asignar", "habitaciones"].includes(x.accion) || !!x.inmueble_id, "Indica el inmueble.")
     .refine((x) => x.accion !== "habitaciones" || (x.habitaciones?.length ?? 0) >= 2, "Indica de 2 a 12 habitaciones."),
+  ver_clientes: z.object({ cliente_id: uuid.optional().nullable(), buscar: z.string().trim().max(120).optional().nullable() }),
+  gestionar_cliente: z.object({
+    accion: z.enum(["crear", "editar", "asignar", "portal", "preparar_informe", "enviar_informe"]),
+    cliente_id: uuid.optional().nullable(), etiqueta: z.string().trim().max(200).optional().nullable(),
+    tipo: z.enum(["persona", "sociedad"]).optional().nullable(), nombre: z.string().trim().max(200).optional().nullable(),
+    nif: z.string().trim().max(20).optional().nullable(), contacto_id: uuid.optional().nullable(),
+    correo: z.string().trim().max(200).optional().nullable(), telefono: z.string().trim().max(40).optional().nullable(),
+    honorarios: z.enum(["pct", "fija", "ninguno"]).optional().nullable(), honorarios_valor: z.number().min(0).max(10_000).optional().nullable(),
+    notas: z.string().trim().max(2000).optional().nullable(),
+    inmuebles: z.array(uuid).max(200).optional().nullable(), edificios: z.array(uuid).max(50).optional().nullable(),
+    mes: z.string().regex(/^\d{4}-\d{2}$/, "Mes AAAA-MM").optional().nullable(),
+  }).refine((x) => x.accion !== "crear" || (!!x.nombre && !!x.tipo), "Indica el nombre y si es persona o sociedad.")
+    .refine((x) => x.accion === "crear" || x.accion === "asignar" || !!x.cliente_id, "Indica el cliente.")
+    .refine((x) => x.accion !== "asignar" || (x.inmuebles?.length ?? 0) + (x.edificios?.length ?? 0) > 0, "Indica los inmuebles o edificios que pasan al cliente."),
   ver_reglas: z.object({ ia: z.enum(["gestor", "asistente", "interesados", "documentacion", "anuncios", "captacion", "seguimiento"]).optional() }),
   cambiar_regla: z.object({
     ia: z.enum(["gestor", "asistente", "interesados", "documentacion", "anuncios", "captacion", "seguimiento"]), accion: z.string().trim().min(1).max(60), accion_nombre: z.string().trim().max(160).optional().nullable(),
@@ -172,8 +186,8 @@ export const INPUTS = {
 } as const;
 
 export type ToolName = keyof typeof INPUTS;
-export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos", "proponer_proveedor", "activar_proveedor", "escribir_en_caso", "revisar_mensaje", "anadir_persona_caso", "acceso_persona_caso", "estado_caso", "encargar_trabajo", "mover_orden", "cambiar_regla", "preparar_respuesta_caso", "deshacer_mensaje", "revisar_paso_orden", "control_caso", "gestionar_impago", "ajustar_impagos", "gestionar_edificio"]);
-export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos" | "proponer_proveedor" | "activar_proveedor" | "escribir_en_caso" | "revisar_mensaje" | "anadir_persona_caso" | "acceso_persona_caso" | "estado_caso" | "encargar_trabajo" | "mover_orden" | "cambiar_regla" | "preparar_respuesta_caso" | "deshacer_mensaje" | "revisar_paso_orden" | "control_caso" | "gestionar_impago" | "ajustar_impagos" | "gestionar_edificio";
+export const WRITE_TOOLS = new Set<ToolName>(["proponer_contacto", "proponer_oportunidad", "registrar_solicitud", "mover_oportunidad", "proponer_nota", "archivar_archivos", "proponer_proveedor", "activar_proveedor", "escribir_en_caso", "revisar_mensaje", "anadir_persona_caso", "acceso_persona_caso", "estado_caso", "encargar_trabajo", "mover_orden", "cambiar_regla", "preparar_respuesta_caso", "deshacer_mensaje", "revisar_paso_orden", "control_caso", "gestionar_impago", "ajustar_impagos", "gestionar_edificio", "gestionar_cliente"]);
+export type ActionType = "proponer_contacto" | "proponer_oportunidad" | "registrar_solicitud" | "mover_oportunidad" | "proponer_nota" | "archivar_archivos" | "proponer_proveedor" | "activar_proveedor" | "escribir_en_caso" | "revisar_mensaje" | "anadir_persona_caso" | "acceso_persona_caso" | "estado_caso" | "encargar_trabajo" | "mover_orden" | "cambiar_regla" | "preparar_respuesta_caso" | "deshacer_mensaje" | "revisar_paso_orden" | "control_caso" | "gestionar_impago" | "ajustar_impagos" | "gestionar_edificio" | "gestionar_cliente";
 
 export function parseInput<T extends ToolName>(name: T, input: unknown): { ok: true; data: z.infer<(typeof INPUTS)[T]> } | { ok: false; error: string } {
   const schema = INPUTS[name];
@@ -219,6 +233,8 @@ export const TOOL_LABEL: Record<ToolName, string> = {
   ajustar_impagos: "Preparando los ajustes de impagos",
   ver_edificios: "Mirando los edificios",
   gestionar_edificio: "Preparando el cambio del edificio",
+  ver_clientes: "Mirando los clientes",
+  gestionar_cliente: "Preparando el cambio del cliente",
   cambiar_regla: "Preparando el cambio de la regla",
   encargar_trabajo: "Preparando el encargo",
   mover_orden: "Preparando el paso del trabajo",
@@ -261,6 +277,8 @@ export const TOOL_LABEL_EN: Record<ToolName, string> = {
   ajustar_impagos: "Preparing the unpaid-rent settings",
   ver_edificios: "Checking the buildings",
   gestionar_edificio: "Preparing the building change",
+  ver_clientes: "Checking the clients",
+  gestionar_cliente: "Preparing the client change",
   cambiar_regla: "Preparing the rule change",
   encargar_trabajo: "Preparing the job",
   mover_orden: "Preparing the work step",
@@ -299,6 +317,7 @@ export const ACTION_TITLE: Record<ActionType, string> = {
   gestionar_impago: "Paso del impago",
   ajustar_impagos: "Escalera de impagos",
   gestionar_edificio: "Edificio",
+  gestionar_cliente: "Cliente",
   encargar_trabajo: "Encargar a proveedor",
   mover_orden: "Avanzar el trabajo",
 };
@@ -324,6 +343,7 @@ export const ACTION_TITLE_EN: Record<ActionType, string> = {
   gestionar_impago: "Unpaid-rent step",
   ajustar_impagos: "Unpaid-rent ladder",
   gestionar_edificio: "Building",
+  gestionar_cliente: "Client",
   encargar_trabajo: "Assign to supplier",
   mover_orden: "Move the job forward",
 };
@@ -369,6 +389,7 @@ Qué puedes hacer:
 - Abrir un caso con «ver_caso» (personas con su id, mensajes por persona, borradores por aprobar con su id, la orden de trabajo y los pasos posibles). Para actuar, siempre como propuesta: «escribir_en_caso» (con «persona_id» le llega solo a esa persona; sin él es una nota interna), «revisar_mensaje» (aprobar o descartar un borrador), «anadir_persona_caso», «acceso_persona_caso», «estado_caso», «encargar_trabajo» (mira antes «buscar_proveedores» con el oficio) y «mover_orden». Cada persona solo ve su conversación: nunca pases a una los datos de contacto de otra.
 - Gestor IA en un caso: «preparar_respuesta_caso» le pide que prepare la respuesta al último mensaje (queda como borrador por aprobar), «deshacer_mensaje» deshace lo que envió solo mientras no ha salido (los mensajes «programado» de «ver_caso») «control_caso» toma el control del caso (la IA deja de actuar) o se lo devuelve, y «revisar_paso_orden» confirma, descarta o deshace el paso que el Gestor IA dejó en la orden (campo «paso_del_gestor_ia» de «ver_caso»). Siempre como propuesta.
 - Reglas de la IA (quién decide cada cosa): «ver_reglas» enseña, por IA, cada acción con su riesgo, su modo (sola, propuesta o siempre una persona), sus límites, cuántas propuestas se aprobaron tal cual y si se puede pasar a automático. Para cambiar una, «cambiar_regla», siempre como propuesta y solo para quien administra la agencia. Lo que tiene suelo fijo de Urbalens (temas legales, borrar, datos personales hacia fuera, gastar por encima del umbral) nunca puede quedar en «sola».
+- Clientes propietarios: «ver_clientes» lista los clientes (persona o sociedad, con su cartera, ocupación, renta del mes, honorarios e informe) o abre uno con «cliente_id». Para dar de alta un cliente, editar sus datos u honorarios, asignarle inmuebles o edificios enteros, enviarle el enlace de su portal, preparar el borrador de su informe mensual o enviarlo, «gestionar_cliente», siempre como propuesta. Enviar el informe necesita permiso de aprobar.
 - Edificios: «ver_edificios» lista los edificios (ocupación, renta, ITE) o abre uno con «edificio_id»; con «finca» consulta en el Catastro las unidades de una finca. Para crear un edificio, añadirle unidades, editar el administrador o la ITE, unir un inmueble o dividir un piso en habitaciones, «gestionar_edificio», siempre como propuesta. La ITE en Cataluña es obligatoria a los 45 años del edificio y cada 10 años (Decreto 67/2015); en el resto, solo avisamos de las fechas anotadas.
 - Impagos de alquiler: «ver_impagos» sin contrato lista los alquileres con deuda (paso de la escalera, si espera aprobación, promesas); con «contrato_id» da la deuda por meses, el plan de pagos, el siguiente paso y su fecha, y el historial. Para actuar, «gestionar_impago», siempre como propuesta: aprobar_paso (envía el paso que espera a una persona), promesa (fecha e importe que ha dicho el inquilino), pausar (hasta una fecha) o reanudar, plan (cuotas y fecha de la primera; el inquilino lo acepta con un enlace), anular_plan y requerimiento (solo prepara el borrador con fuentes; lo revisa la persona y se envía por burofax). Los recordatorios salen de plantillas: no redactes otros. Para cambiar cuándo sale cada paso (días después del vencimiento) o si los recordatorios salen solos, «ajustar_impagos» (solo quien administra la agencia); el aviso al propietario y al avalista siempre espera a una persona. Las respuestas del inquilino por correo se leen solas: si promete una fecha, queda como promesa. Es información con fuente, nunca asesoramiento jurídico.
 - Archivar en el expediente del inmueble correcto los archivos que la persona adjunta en el chat (fotos, planos, vídeos y documentos) con «archivar_archivos».
@@ -443,6 +464,8 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   ver_impagos: "Impagos de alquiler. Sin «contrato_id»: cada alquiler con deuda, su importe, el paso de la escalera (1 a 3 recordatorios al inquilino, 4 aviso al propietario y al avalista), si espera aprobación, la promesa o el plan. Con «contrato_id»: deuda por meses, plan con sus cuotas y enlace, siguiente paso y fecha, y el historial de pasos.",
   gestionar_impago: "Prepara un paso en el impago de un contrato de alquiler: aprobar_paso, promesa («fecha» y, si la dijo, «importe»), pausar («fecha» hasta la que se paran los recordatorios, 60 días como mucho), reanudar, plan («cuotas» de 2 a 12 y «fecha» de la primera), anular_plan o requerimiento (borrador, no se envía). Pon la dirección en «inmueble» para la tarjeta. No se aplica hasta que la persona confirme.",
   ver_edificios: "Edificios de la agencia. Sin parámetros: cada edificio con sus unidades, ocupación, renta del mes y estado de la ITE. Con «buscar»: filtra por calle, nombre o referencia. Con «edificio_id»: la ficha (administrador, ITE, y cada unidad con su estado, inquilino y renta; las habitaciones van debajo de su piso). Con «finca» (referencia catastral de 14 caracteres o dirección): las unidades que da el Catastro, con su referencia de 20 caracteres y si ya están en Inmuebles, para elegirlas antes de crear el edificio.",
+  ver_clientes: "Clientes propietarios de la agencia (personas o sociedades). Sin parámetros: cada cliente con su cartera (unidades, edificios, sueltos), ocupación, renta del mes, lo que falta por cobrar, honorarios del mes y el estado de su último informe. Con «buscar»: por nombre, NIF/CIF, correo o persona de contacto. Con «cliente_id»: la ficha (contacto, honorarios, portal, cada edificio e inmueble con su estado, inquilino y renta, e informes con su id).",
+  gestionar_cliente: "Propone un cambio en los clientes, que la persona confirma. «crear»: alta con «tipo» (persona o sociedad), «nombre», y si se saben «nif» (DNI, NIE o CIF), «contacto_id», «correo», «telefono», «honorarios» (pct = % de lo cobrado, fija = € al mes por unidad alquilada, ninguno) con «honorarios_valor», y «inmuebles» o «edificios» que pasan a él. «editar»: cambia esos datos de «cliente_id». «asignar»: pasa «inmuebles» o «edificios» (todas sus unidades sin otro dueño) a «cliente_id», o los deja sin cliente si no lo indicas. «portal»: envía al cliente el enlace de su portal con toda su cartera. «preparar_informe»: prepara el borrador del informe del «mes» (AAAA-MM; por defecto, el anterior) con las cifras calculadas. «enviar_informe»: aprueba y envía ese borrador al cliente con el enlace de su portal.",
   gestionar_edificio: "Propone un cambio en los edificios, que la persona confirma. «crear»: crea el edificio de una «finca» (referencia o dirección) con las «unidades» elegidas (referencias de 20 caracteres de ver_edificios con «finca»; sin «unidades», todas); las que ya están en Inmuebles se unen sin duplicarse. «anadir_unidades»: suma unidades de la misma finca a un edificio. «editar»: administrador de fincas (nombre, teléfono, correo), ITE (última fecha, resultado, próxima fecha) y notas. «asignar»: une un inmueble a un edificio (o lo saca sin «edificio_id»). «habitaciones»: divide un piso en 2 a 12 habitaciones con nombre, m² y renta; cada una tendrá su contrato y sus cobros.",
   ajustar_impagos: "Cambia la escalera de impagos de la agencia: «dia_1» a «dia_3» son los días después del vencimiento de cada recordatorio al inquilino y «dia_4» el del aviso al propietario y al avalista (de menor a mayor, del 1 al 120). «automatico»: «si» para que los recordatorios salgan solos, «no» para que cada uno espere aprobación. Consulta los días actuales con «ver_impagos». No se aplica hasta que la persona confirme.",
   control_caso: "Prepara tomar el control de un caso (el Gestor IA deja de actuar en él) o devolvérselo. No se aplica hasta que la persona confirme.",

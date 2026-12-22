@@ -28,7 +28,7 @@ export async function createBuildingAction(_: ActionState, fd: FormData): Promis
   let id = "";
   const r = await run(async () => {
     const m = await requireMember("edificio.crear", "/panel/inmuebles?ver=edificios", { entity: "edificio" });
-    const out = await createBuilding(m, { query: str(fd, "query"), refs: fd.getAll("ref").map(String), name: str(fd, "name") || null });
+    const out = await createBuilding(m, { query: str(fd, "query"), refs: fd.getAll("ref").map(String), name: str(fd, "name") || null, clientId: str(fd, "client_id") || null });
     id = out.id;
     revalidatePath("/panel/inmuebles");
   });

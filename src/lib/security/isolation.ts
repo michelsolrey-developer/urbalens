@@ -1,7 +1,7 @@
 /** Tablas con `agency_id`: cada consulta a ellas tiene que quedarse dentro de una agencia. */
 export const AGENCY_TABLES = [
   "agency_activities", "agency_agent_runs", "agency_agent_state", "agency_agent_suggestions", "agency_agents", "agency_ai_outcomes",
-  "agency_ai_rules", "agency_api_keys", "agency_arrears", "agency_arrears_events", "agency_asset_contacts", "agency_assets", "agency_audit_log", "agency_buildings", "agency_chats", "agency_connections",
+  "agency_ai_rules", "agency_api_keys", "agency_arrears", "agency_arrears_events", "agency_asset_contacts", "agency_assets", "agency_audit_log", "agency_buildings", "agency_chats", "agency_client_reports", "agency_clients", "agency_connections",
   "agency_contacts", "agency_contracts", "agency_documents", "agency_files", "agency_inbox_messages", "agency_incidents", "agency_invites",
   "agency_lead_documents", "agency_lead_stages", "agency_leads", "agency_members", "agency_messages", "agency_notifications", "agency_offers",
   "agency_owner_links", "agency_owner_reports", "agency_payment_plans", "agency_portals", "agency_powers", "agency_procedures", "agency_proposals", "agency_rent_payments",

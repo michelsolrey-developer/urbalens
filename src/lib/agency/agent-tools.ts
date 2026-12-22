@@ -19,6 +19,7 @@ import { MOVE_LABEL } from "@/lib/messaging/gestor-orders-core";
 import { MODE_LABEL, RISK_LABEL, type Scope } from "./decision-core";
 import { approveArrearsStep, arrearsDemand, arrearsList, arrearsMetrics, arrearsSettings, arrearsViewById, cancelPlan, pauseArrears, proposePlan, recordPromise, saveArrearsSettings } from "./arrears";
 import { STEP_LABEL } from "./arrears-core";
+import { assignAsset, assignBuilding, clientView, createClient, draftClientReport, listClients, prevMonth, sendClientPortal, sendClientReport, updateClient } from "./clients";
 import { addUnits, assignToBuilding, buildingView, createBuilding, findParcel, listBuildings, splitRooms, updateBuilding } from "./buildings";
 
 /*
@@ -254,6 +255,22 @@ export async function runReadTool(m: Membership, name: ToolName, raw: unknown): 
         }
         const list = await listBuildings(m.agency.id, i.buscar ?? undefined);
         return { content: toolJson({ total: list.length, edificios: list.map((b) => ({ id: b.id, nombre: b.name, finca: b.parcel_ref, unidades: b.stats.units, mezcla: b.stats.mix.join(" · "), alquiladas: b.stats.rented, renta_mes_eur: b.stats.rent, ite: b.ite.text, enlace: `/panel/edificios/${b.id}` })) }) };
+      }
+      case "ver_clientes": {
+        const i = p.data as { cliente_id?: string | null; buscar?: string | null };
+        if (i.cliente_id) {
+          const v = await clientView(m.agency.id, i.cliente_id);
+          const c = v.client;
+          return { content: toolJson({ id: c.id, nombre: c.name, tipo: c.kind, nif_cif: c.tax_id, contacto: v.contact ? { id: v.contact.id, nombre: v.contact.full_name, correo: v.contact.email, telefono: v.contact.phone } : null,
+            correo: c.email, telefono: c.phone, honorarios: v.feeText, notas: clip(c.notes, 600),
+            resumen: { unidades: v.stats.units, alquiladas: v.stats.rented, renta_mes_eur: v.stats.rent, sin_cobrar_eur: v.stats.unpaid, incidencias_abiertas: v.stats.incidents, esperan_visto_bueno: v.stats.awaiting, honorarios_mes_eur: v.stats.fee, cartera: v.stats.mix },
+            portal: v.portal ? { enviado: true, visitas: v.portal.views, ultima_visita: v.portal.viewedAt } : { enviado: false },
+            grupos: v.groups.map((g) => ({ edificio: g.building, unidades: g.units.map((u) => ({ inmueble_id: u.id, unidad: u.label, es_habitacion: u.room, tipo: u.type, estado: u.status.text, inquilino: u.tenant, importe_eur: u.amount, contrato_id: u.contractId })) })),
+            informes: v.reports.map((r) => ({ id: r.id, mes: r.period.slice(0, 7), estado: r.status, enviado: r.sent_at, via: r.sent_via })),
+            enlace: `/panel/clientes/${c.id}` }) };
+        }
+        const list = await listClients(m.agency.id, i.buscar ?? undefined);
+        return { content: toolJson({ total: list.length, clientes: list.map((c) => ({ id: c.id, nombre: c.name, tipo: c.kind, nif_cif: c.taxShown, cartera: c.stats.mix, unidades: c.stats.units, alquiladas: c.stats.rented, renta_mes_eur: c.stats.rent, sin_cobrar_eur: c.stats.unpaid, honorarios_mes_eur: c.stats.fee, informe: c.report ? `${c.report.period.slice(0, 7)} ${c.report.status}` : null, enlace: `/panel/clientes/${c.id}` })) }) };
       }
       case "ver_impagos": {
         const i = p.data as { contrato_id?: string | null };
@@ -496,6 +513,40 @@ export async function executeAction(m: Membership, a: AgentAction, input: unknow
         }
         const r = await splitRooms(m, i.inmueble_id!, (i.habitaciones ?? []).map((h) => ({ name: h.nombre, m2: h.m2 ?? null, rent: h.renta ?? null })));
         return { status: "hecha", result: { text: `${r.ids.length} habitaciones creadas; cada una tendrá su contrato y sus cobros`, links: [{ label: "Abrir el piso", href: `/panel/inmuebles/${i.inmueble_id}` }] } };
+      }
+      case "gestionar_cliente": {
+        const i = p.data as { accion: "crear" | "editar" | "asignar" | "portal" | "preparar_informe" | "enviar_informe"; cliente_id?: string | null; tipo?: string | null; nombre?: string | null; nif?: string | null; contacto_id?: string | null;
+          correo?: string | null; telefono?: string | null; honorarios?: string | null; honorarios_valor?: number | null; notas?: string | null; inmuebles?: string[] | null; edificios?: string[] | null; mes?: string | null };
+        const KEY: Record<typeof i.accion, ActionKey> = { crear: "cliente.crear", editar: "cliente.editar", asignar: "cliente.asignar", portal: "cliente.portal", preparar_informe: "cliente.informe", enviar_informe: "cliente.enviar_informe" };
+        if (!(await allowed(m, KEY[i.accion], "agente"))) throw new Error(i.accion === "enviar_informe" ? "Enviar el informe al cliente necesita permiso de aprobar." : "No tienes permiso para cambiar los clientes.");
+        const data = { kind: i.tipo ?? undefined, name: i.nombre ?? undefined, taxId: i.nif ?? undefined, contactId: i.contacto_id ?? undefined, email: i.correo ?? undefined, phone: i.telefono ?? undefined, feeType: i.honorarios ?? undefined, feeValue: i.honorarios_valor ?? undefined, notes: i.notas ?? undefined };
+        const open = (id: string) => [{ label: "Abrir el cliente", href: `/panel/clientes/${id}` }];
+        if (i.accion === "crear") {
+          const r = await createClient(m, { ...data, assetIds: i.inmuebles ?? [], buildingIds: i.edificios ?? [] });
+          return { status: "hecha", result: { text: `cliente ${r.name} creado${r.buildings ? `, con ${r.buildings} ${r.buildings === 1 ? "edificio" : "edificios"}` : ""}${r.assets ? `${r.buildings ? " y" : ", con"} ${r.assets} ${r.assets === 1 ? "inmueble" : "inmuebles"}` : ""}`, links: open(r.id) } };
+        }
+        if (i.accion === "editar") { const c = await updateClient(m, i.cliente_id!, data); return { status: "hecha", result: { text: `datos de ${c.name} guardados`, links: open(c.id) } }; }
+        if (i.accion === "asignar") {
+          const to = i.cliente_id ?? null;
+          for (const b of i.edificios ?? []) await assignBuilding(m, b, to);
+          for (const a of i.inmuebles ?? []) await assignAsset(m, a, to);
+          const n = (i.edificios?.length ?? 0) + (i.inmuebles?.length ?? 0);
+          return { status: "hecha", result: { text: to ? `${n} ${n === 1 ? "elemento pasa" : "elementos pasan"} al cliente` : `${n} ${n === 1 ? "elemento queda" : "elementos quedan"} sin cliente`, links: to ? open(to) : [{ label: "Abrir clientes", href: "/panel/clientes" }] } };
+        }
+        if (i.accion === "portal") {
+          const r = await sendClientPortal(m, i.cliente_id!);
+          return { status: "hecha", result: { text: r.sent ? `enlace del portal enviado a ${r.email}` : `no se ha enviado por correo; mándale tú este enlace: ${r.link}`, links: open(i.cliente_id!) } };
+        }
+        const period = i.mes ? `${i.mes}-01` : prevMonth();
+        if (i.accion === "preparar_informe") {
+          assertWritable(m.agency);
+          const r = await draftClientReport(m.agency, i.cliente_id!, period);
+          return { status: "hecha", result: { text: `borrador del informe preparado (no se ha enviado):\n\n${r.draft}`, links: open(i.cliente_id!) } };
+        }
+        const { data: rep } = await createAdminClient().from("agency_client_reports").select("id").eq("agency_id", m.agency.id).eq("client_id", i.cliente_id!).eq("period", period).maybeSingle();
+        if (!rep) throw new Error("Ese mes aún no tiene borrador. Prepáralo primero.");
+        const r = await sendClientReport(m, rep.id as string);
+        return { status: "hecha", result: { text: r.sent ? `informe enviado a ${r.email}` : `informe aprobado; no hay correo conectado, mándalo tú:\n\n${r.text}`, links: open(i.cliente_id!) } };
       }
       case "ajustar_impagos": {
         const i = p.data as { dia_1: number; dia_2: number; dia_3: number; dia_4: number; automatico: "si" | "no" };

@@ -54,6 +54,24 @@ export const PAGINAS: Pagina[] = [
     reglas: { cabe: [".ed-facts", ".cap-stats"], jerarquia: [[".cap-stats b", ".cap-stats span"], [".ed-facts b", ".ed-facts span"]] },
   },
   {
+    nombre: "Clientes",
+    ruta: "/panel/clientes",
+    tactil: ".tbl-clients",
+    reglas: { cabe: [".ed-top"], jerarquia: [[".tbl-clients .addr", ".tbl-clients .cl-name .muted"]] },
+  },
+  {
+    nombre: "Ficha de cliente",
+    ruta: "/panel/clientes/c1e00000-0000-4000-8000-000000000001",
+    tactil: ".tbl-client-units",
+    reglas: { cabe: [".ed-facts", ".cap-stats"], jerarquia: [[".cap-stats b", ".cap-stats span"], [".ed-facts b", ".ed-facts span"]] },
+  },
+  {
+    nombre: "Portal del cliente propietario",
+    ruta: "/propietario/clienteportaltoken1234567",
+    tactil: ".vb-card",
+    reglas: { centradoH: [".vb-card"], jerarquia: [[".vb-card h1", ".vb-sub"]] },
+  },
+  {
     nombre: "Alquileres gestionados",
     ruta: "/panel/alquileres",
     tactil: ".imp-sum",

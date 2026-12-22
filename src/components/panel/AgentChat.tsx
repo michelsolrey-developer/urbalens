@@ -125,6 +125,20 @@ function fieldsFor(a: AgentAction, t: T): Field[] {
       ];
       return [];
     }
+    case "gestionar_cliente": {
+      const head = t(`Cliente${a.input.etiqueta ? ` · ${String(a.input.etiqueta)}` : ""}`, `Client${a.input.etiqueta ? ` · ${String(a.input.etiqueta)}` : ""}`);
+      if (a.input.accion === "crear" || a.input.accion === "editar") return [
+        ...(a.input.accion === "crear" ? [{ path: "tipo", label: t("Tipo", "Type"), kind: "select" as const, options: [["sociedad", t("Sociedad", "Company")], ["persona", t("Persona", "Person")]] as [string, string][] }] : []),
+        { path: "nombre", label: a.input.accion === "editar" ? t(`${head} · nombre`, `${head} · name`) : t("Nombre o razón social", "Name or company name"), kind: "text" },
+        { path: "nif", label: t("NIF / CIF", "Tax ID"), kind: "text" },
+        { path: "correo", label: t("Correo para informes", "Email for reports"), kind: "text" },
+        { path: "telefono", label: t("Teléfono", "Phone"), kind: "text" },
+        { path: "honorarios", label: t("Honorarios", "Fee"), kind: "select", options: [["pct", t("% de lo cobrado", "% of collected rent")], ["fija", t("€ al mes por unidad alquilada", "€ per let unit a month")], ["ninguno", t("Sin honorarios", "No fee")]] },
+        { path: "honorarios_valor", label: t("Valor de los honorarios", "Fee value"), kind: "number" },
+      ];
+      if (a.input.accion === "preparar_informe" || a.input.accion === "enviar_informe") return [{ path: "mes", label: t(`${head} · mes (AAAA-MM)`, `${head} · month (YYYY-MM)`), kind: "text" }];
+      return [];
+    }
     case "ajustar_impagos": return [
       { path: "dia_1", label: t("1.er recordatorio (día)", "1st reminder (day)"), kind: "number" },
       { path: "dia_2", label: t("2.º recordatorio (día)", "2nd reminder (day)"), kind: "number" },

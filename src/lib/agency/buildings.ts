@@ -18,14 +18,14 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const HOME: PropertyType[] = ["piso", "atico", "duplex", "estudio", "casa", "chalet"];
 const MAX_UNITS = 300;
 
-export const B_COLS = "id, name, address, parcel_ref, province, year_built, units_in_parcel, admin_name, admin_phone, admin_email, ite_last, ite_result, ite_next, notes, created_at, updated_at";
+export const B_COLS = "id, name, address, parcel_ref, province, year_built, units_in_parcel, admin_name, admin_phone, admin_email, ite_last, ite_result, ite_next, notes, client_id, created_at, updated_at";
 export type Building = {
   id: string; name: string; address: string | null; parcel_ref: string | null; province: string | null; year_built: number | null; units_in_parcel: number | null;
   admin_name: string | null; admin_phone: string | null; admin_email: string | null; ite_last: string | null; ite_result: string | null; ite_next: string | null;
-  notes: string | null; created_at: string; updated_at: string;
+  notes: string | null; client_id: string | null; created_at: string; updated_at: string;
 };
-const U_COLS = "id, building_id, parent_id, title, address, ref_catastral, floor, door, property_type, operation, market_status, price, m2, publish_portals";
-type URow = { id: string; building_id: string | null; parent_id: string | null; title: string | null; address: string | null; ref_catastral: string | null; floor: string | null; door: string | null; property_type: PropertyType | null; operation: string | null; market_status: string | null; price: number | null; m2: number | null; publish_portals: boolean | null };
+export const U_COLS = "id, building_id, parent_id, client_id, title, address, ref_catastral, floor, door, property_type, operation, market_status, price, m2, publish_portals";
+export type URow = { id: string; building_id: string | null; parent_id: string | null; client_id: string | null; title: string | null; address: string | null; ref_catastral: string | null; floor: string | null; door: string | null; property_type: PropertyType | null; operation: string | null; market_status: string | null; price: number | null; m2: number | null; publish_portals: boolean | null };
 
 export function checkId(id: unknown, what = "el edificio"): string {
   if (typeof id !== "string" || !UUID.test(id)) throw new Error(`No encontramos ${what}. Vuelve a la lista y ábrelo de nuevo.`);
@@ -79,13 +79,17 @@ export async function findParcel(agencyId: string, query: string): Promise<Parce
 }
 
 /** Une al edificio las unidades elegidas: las que ya están en Inmuebles se enlazan; las nuevas se crean. */
-async function attach(m: Membership, b: { id: string; name: string; address: string | null }, parcel: Parcel, refs: string[]) {
+async function attach(m: Membership, b: { id: string; name: string; address: string | null; client_id?: string | null }, parcel: Parcel, refs: string[]) {
   const want = new Set(refs);
   const chosen = parcel.units.filter((u) => want.has(u.ref));
   if (!chosen.length) throw new Error("Marca al menos una unidad.");
   const existing = chosen.filter((u) => u.assetId).map((u) => u.assetId as string);
   const fresh = chosen.filter((u) => !u.assetId);
-  if (existing.length) await db().from("agency_assets").update({ building_id: b.id, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).in("id", existing);
+  if (existing.length) {
+    await db().from("agency_assets").update({ building_id: b.id, updated_at: new Date().toISOString() }).eq("agency_id", m.agency.id).in("id", existing);
+    // Las que no tienen cliente pasan a ser del cliente del edificio.
+    if (b.client_id) await db().from("agency_assets").update({ client_id: b.client_id }).eq("agency_id", m.agency.id).in("id", existing).is("client_id", null);
+  }
   let created = 0;
   if (fresh.length) {
     const r = await addAssets(m.agency.id, fresh.map((u) => ({ title: `${b.name} · ${u.label}`, address: b.address ?? b.name, ref_catastral: u.ref, floor: u.floor, door: u.door, m2: u.m2, operation: "alquiler" as const })), { source: "manual", agentId: m.userId });
@@ -97,18 +101,24 @@ async function attach(m: Membership, b: { id: string; name: string; address: str
   return { created, joined: existing.length };
 }
 
-export async function createBuilding(m: Membership, input: { query: string; refs: string[]; name?: string | null }) {
+export async function createBuilding(m: Membership, input: { query: string; refs: string[]; name?: string | null; clientId?: string | null }) {
   if (!Array.isArray(input.refs) || input.refs.length > MAX_UNITS || input.refs.some((r) => typeof r !== "string" || !/^[0-9A-Z]{20}$/.test(r))) throw new Error("La lista de unidades no es válida. Vuelve a buscar la finca.");
   const parcel = await findParcel(m.agency.id, input.query);
   if (parcel.buildingId) throw new Error(`Esa finca ya está en tu cartera como «${parcel.buildingName}». Ábrela y usa «Añadir unidades».`);
   const name = (input.name?.trim() || parcel.name).slice(0, 200);
+  let client_id: string | null = null;
+  if (input.clientId) {
+    const { data: c } = await db().from("agency_clients").select("id").eq("agency_id", m.agency.id).eq("id", checkId(input.clientId, "el cliente")).maybeSingle();
+    if (!c) throw new Error("No encontramos ese cliente. Elige otro o déjalo sin cliente.");
+    client_id = c.id as string;
+  }
   const { data, error } = await db().from("agency_buildings").insert({
     agency_id: m.agency.id, name, address: parcel.address.slice(0, 300), parcel_ref: parcel.parcelRef, province: parcel.province?.slice(0, 4) ?? null,
-    year_built: parcel.year, units_in_parcel: parcel.units.length, created_by: m.userId,
+    year_built: parcel.year, units_in_parcel: parcel.units.length, client_id, created_by: m.userId,
   }).select("id").single();
   if (error || !data) throw new Error(error?.code === "23505" ? "Esa finca ya está en tu cartera." : "No hemos podido crear el edificio. Vuelve a probar.");
   const id = data.id as string;
-  const r = await attach(m, { id, name, address: parcel.address }, parcel, input.refs);
+  const r = await attach(m, { id, name, address: parcel.address, client_id }, parcel, input.refs);
   return { id, name, ...r };
 }
 
@@ -167,20 +177,22 @@ export async function updateBuilding(m: Membership, id: string, p: BuildingPatch
 /** Une un inmueble suelto a un edificio (o lo saca, con null). Sus habitaciones le siguen. */
 export async function assignToBuilding(m: Membership, assetId: string, buildingId: string | null) {
   checkId(assetId, "el inmueble");
-  const { data: a } = await db().from("agency_assets").select("id, parent_id").eq("agency_id", m.agency.id).eq("id", assetId).maybeSingle();
+  const { data: a } = await db().from("agency_assets").select("id, parent_id, client_id").eq("agency_id", m.agency.id).eq("id", assetId).maybeSingle();
   if (!a) throw new Error("No encontramos el inmueble.");
   if (a.parent_id) throw new Error("Las habitaciones van con su piso: cambia el edificio del piso.");
   const b = buildingId ? await getBuilding(m.agency.id, buildingId) : null;
   const at = new Date().toISOString();
-  await db().from("agency_assets").update({ building_id: b?.id ?? null, updated_at: at }).eq("agency_id", m.agency.id).eq("id", assetId);
-  await db().from("agency_assets").update({ building_id: b?.id ?? null, updated_at: at }).eq("agency_id", m.agency.id).eq("parent_id", assetId);
+  // Si el inmueble no tiene cliente, toma el del edificio (y sus habitaciones también).
+  const inherit = !a.client_id && b?.client_id ? { client_id: b.client_id } : {};
+  await db().from("agency_assets").update({ building_id: b?.id ?? null, updated_at: at, ...inherit }).eq("agency_id", m.agency.id).eq("id", assetId);
+  await db().from("agency_assets").update({ building_id: b?.id ?? null, updated_at: at, ...inherit }).eq("agency_id", m.agency.id).eq("parent_id", assetId);
   return { building: b ? { id: b.id, name: b.name } : null };
 }
 
 /** Divide un piso en habitaciones: cada una es un inmueble hijo con su contrato, cobros e impagos. */
 export async function splitRooms(m: Membership, assetId: string, rooms: RoomInput[]) {
   checkId(assetId, "el inmueble");
-  const { data: a } = await db().from("agency_assets").select("id, title, address, floor, door, m2, property_type, parent_id, building_id, report_status, report_id, property_id, alert_level, alerts").eq("agency_id", m.agency.id).eq("id", assetId).maybeSingle();
+  const { data: a } = await db().from("agency_assets").select("id, title, address, floor, door, m2, property_type, parent_id, building_id, client_id, report_status, report_id, property_id, alert_level, alerts").eq("agency_id", m.agency.id).eq("id", assetId).maybeSingle();
   if (!a) throw new Error("No encontramos el inmueble.");
   if (a.parent_id) throw new Error("Una habitación no se puede dividir otra vez.");
   if (a.property_type && !HOME.includes(a.property_type as PropertyType)) throw new Error("Solo las viviendas se alquilan por habitaciones.");
@@ -193,7 +205,7 @@ export async function splitRooms(m: Membership, assetId: string, rooms: RoomInpu
   const at = new Date().toISOString();
   // aislado: cada habitación lleva agency_id: m.agency.id
   const { data, error } = await db().from("agency_assets").insert(clean.map((r) => ({
-    agency_id: m.agency.id, parent_id: a.id, building_id: a.building_id, property_type: "habitacion", operation: "alquiler", title: `${base} · ${r.name}`.slice(0, 300),
+    agency_id: m.agency.id, parent_id: a.id, building_id: a.building_id, client_id: a.client_id ?? null, property_type: "habitacion", operation: "alquiler", title: `${base} · ${r.name}`.slice(0, 300),
     address: a.address, floor: a.floor, door: a.door, m2: r.m2, price: r.rent, source: "manual", agent_id: m.userId,
     // Comparten el informe del piso: no se genera otro.
     report_status: a.report_status, report_id: a.report_id, property_id: a.property_id, alert_level: a.alert_level, alerts: a.alerts, updated_at: at,
@@ -223,7 +235,7 @@ function statusOf(u: URow, r: RentalRow | undefined, impago: boolean): UnitStatu
   return { tone: "", text: u.parent_id ? "Libre" : "Libre" };
 }
 
-function compute(b: Building, units: URow[], rentals: Map<string, RentalRow>, impagos: Set<string>) {
+export function compute(b: Pick<Building, "name">, units: URow[], rentals: Map<string, RentalRow>, impagos: Set<string>) {
   const top = units.filter((u) => !u.parent_id).sort((x, y) => floorRank(x.floor) - floorRank(y.floor) || labelOf(x, b.name).localeCompare(labelOf(y, b.name), "es", { numeric: true }));
   const kids = new Map<string, URow[]>();
   for (const u of units) if (u.parent_id) kids.set(u.parent_id, [...(kids.get(u.parent_id) ?? []), u]);
@@ -260,7 +272,7 @@ function compute(b: Building, units: URow[], rentals: Map<string, RentalRow>, im
   return { rows, stats };
 }
 
-async function context(agencyId: string) {
+export async function unitContext(agencyId: string) {
   const [rentals, arrears] = await Promise.all([listRentals(agencyId), arrearsByContract(agencyId)]);
   return { rentals: new Map(rentals.map((r) => [r.assetId, r])), impagos: new Set([...arrears.keys()]) };
 }
@@ -275,7 +287,7 @@ export async function listBuildings(agencyId: string, q?: string): Promise<Build
   if (!list.length) return [];
   const [{ data: us }, ctx] = await Promise.all([
     db().from("agency_assets").select(U_COLS).eq("agency_id", agencyId).in("building_id", list.map((b) => b.id)).limit(5000),
-    context(agencyId),
+    unitContext(agencyId),
   ]);
   const units = (us ?? []) as unknown as URow[];
   const day = today();
@@ -291,7 +303,7 @@ export async function buildingView(agencyId: string, id: string) {
   const b = await getBuilding(agencyId, id);
   const [{ data: us }, ctx] = await Promise.all([
     db().from("agency_assets").select(U_COLS).eq("agency_id", agencyId).eq("building_id", b.id).limit(2000),
-    context(agencyId),
+    unitContext(agencyId),
   ]);
   const { rows, stats } = compute(b, (us ?? []) as unknown as URow[], ctx.rentals, ctx.impagos);
   return { building: b, units: rows, stats, ite: iteStatus(b, today()) };

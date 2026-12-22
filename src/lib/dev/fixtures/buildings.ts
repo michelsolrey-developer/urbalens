@@ -7,13 +7,14 @@ const U = (p: string, i: number | string) => `${p}-0000-4000-8000-${String(i).pa
 const ym = (back: number) => { const d = new Date(now); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 10); };
 type A = Record<string, unknown>;
 
+export const CL1 = U("c1e00000", 1), CL2 = U("c1e00000", 2), CL3 = U("c1e00000", 3);
 export const B1 = U("b1d00000", 1), B2 = U("b1d00000", 2), B3 = U("b1d00000", 3);
 const V = "Carrer de Verdi 48";
 const VERDI = "0928814DF2802G";
 
-const building = (id: string, o: A): A => ({ id, agency_id: AG, address: null, parcel_ref: null, province: "08", year_built: null, units_in_parcel: null, admin_name: null, admin_phone: null, admin_email: null, ite_last: null, ite_result: null, ite_next: null, notes: null, created_by: "u1", created_at: ago(30), updated_at: ago(2), ...o });
+const building = (id: string, o: A): A => ({ id, agency_id: AG, address: null, parcel_ref: null, province: "08", year_built: null, units_in_parcel: null, admin_name: null, admin_phone: null, admin_email: null, ite_last: null, ite_result: null, ite_next: null, notes: null, client_id: null, created_by: "u1", created_at: ago(30), updated_at: ago(2), ...o });
 const agency_buildings = [
-  building(B1, { name: V, address: `${V}, Barcelona`, parcel_ref: VERDI, year_built: 1928, units_in_parcel: 10, admin_name: "Gestió Verdi SL · Jordi Puig", admin_phone: "93 210 44 10", admin_email: "jordi@example.com", ite_last: "2021-03-15", ite_result: "favorable" }),
+  building(B1, { client_id: CL1, name: V, address: `${V}, Barcelona`, parcel_ref: VERDI, year_built: 1928, units_in_parcel: 10, admin_name: "Gestió Verdi SL · Jordi Puig", admin_phone: "93 210 44 10", admin_email: "jordi@example.com", ite_last: "2021-03-15", ite_result: "favorable" }),
   building(B2, { name: "Carrer del Torrent de l'Olla 112", address: "Carrer del Torrent de l'Olla 112, Barcelona", parcel_ref: "0941207DF2804A", year_built: 1958, units_in_parcel: 14, ite_next: ahead(60).slice(0, 10), ite_last: "2016-02-01", ite_result: "condicionada" }),
   building(B3, { name: "Carrer de la Diputació 212", address: "Carrer de la Diputació 212, Barcelona", parcel_ref: "0725103DF2802E", year_built: 1912, units_in_parcel: 12, ite_last: "2014-05-10", ite_result: "favorable" }),
 ];
@@ -21,7 +22,7 @@ const agency_buildings = [
 const unit = (i: number, o: A): A => ({
   id: U("eeeeeeee", i), agency_id: AG, external_ref: null, title: null, address: `${V}, Barcelona`, ref_catastral: `${VERDI}${String(i).padStart(4, "0")}AB`, floor: null, door: null,
   operation: "alquiler", price: null, m2: 70, report_status: "listo", alert_level: "green", alerts: [], created_at: ago(30), updated_at: ago(3), property_type: "piso", bedrooms: null, bathrooms: null,
-  market_status: "disponible", publish_portals: false, portals: [], listing: null, agent_id: "u1", property_id: null, report_id: null, building_id: B1, parent_id: null, ...o,
+  market_status: "disponible", publish_portals: false, portals: [], listing: null, agent_id: "u1", property_id: null, report_id: null, building_id: B1, parent_id: null, client_id: o.building_id && o.building_id !== B1 ? null : CL1, ...o,
 });
 const FLAT = U("eeeeeeee", 3);
 export const buildingAssets = [
@@ -35,8 +36,8 @@ export const buildingAssets = [
   unit(5, { title: `${V} · 2.º 1.ª`, floor: "02", door: "01", m2: 72 }),
   unit(6, { title: `${V} · Ático`, floor: "AT", property_type: "atico", m2: 95, operation: "venta", price: 520000 }),
   unit(7, { title: `${V} · Sótano 1 · 1`, floor: "-1", door: "1", property_type: "garaje", m2: 12 }),
-  unit(40, { title: "Carrer de la Diputació 212 · 3.º 2.ª", address: "Carrer de la Diputació 212, Barcelona", ref_catastral: "0725103DF2802E0009PQ", floor: "03", door: "02", m2: 110, building_id: B3, price: 1650, publish_portals: true }),
-  unit(41, { title: "Carrer de la Diputació 212 · Bajos", address: "Carrer de la Diputació 212, Barcelona", ref_catastral: "0725103DF2802E0001ZX", floor: "BJ", property_type: "local", m2: 140, building_id: B3, operation: "venta", price: 690000 }),
+  unit(40, { title: "Carrer de la Diputació 212 · 3.º 2.ª", address: "Carrer de la Diputació 212, Barcelona", ref_catastral: "0725103DF2802E0009PQ", floor: "03", door: "02", m2: 110, building_id: B3, price: 1650, publish_portals: true, client_id: CL2 }),
+  unit(41, { title: "Carrer de la Diputació 212 · Bajos", address: "Carrer de la Diputació 212, Barcelona", ref_catastral: "0725103DF2802E0001ZX", floor: "BJ", property_type: "local", m2: 140, building_id: B3, operation: "venta", price: 690000, client_id: CL2 }),
 ];
 
 const tenant = (i: number, name: string) => ({ id: U("cccccccc", 20 + i), full_name: name, email: null, phone: null });
@@ -75,3 +76,22 @@ const PARCELS = [
 export function fixtureParcel(query: string) {
   return PARCELS.find((x) => x.match.test(query.replace(/\s+/g, " ")))?.p ?? null;
 }
+
+/* Clientes propietarios: una sociedad con un edificio y pisos sueltos, y dos personas. */
+const client = (id: string, o: A): A => ({ id, agency_id: AG, kind: "persona", name: "", tax_id: null, contact_id: null, email: null, phone: null, fee_type: "ninguno", fee_value: null, notes: null, created_by: "u1", created_at: ago(40), updated_at: ago(3), ...o });
+const prev = ym(1), prev2 = ym(2);
+const REP = (p: string, paid: number, due: number) => ({ period: p, units: 12, rented: 9, due, paid, owed: Math.max(0, due - paid), fee: Math.round(paid * 0.08 * 100) / 100, feeText: "8 % de lo cobrado", lines: [], opened: [{ where: "Carrer de Verdi 48 · 1.º 2.ª", title: "Humedad en el baño", status: "abierta", cost: 380 }], resolved: [], pendingApproval: 1, nextDates: [] });
+const DRAFT = "Hola:\n\nEste mes hemos cobrado 7.842,50 € de 9.120 € en tus 12 unidades. Queda pendiente Torrent de l'Olla 112: 1277,50 €; ya le hemos enviado el primer recordatorio.\n\nIncidencias: humedad en el baño del 1.º 2.ª de Verdi 48, con un presupuesto de 380 € que espera tu visto bueno en el portal.\n\nHonorarios del mes: 627,40 € + IVA.\n\nUn saludo,\nFinques Gràcia";
+export const clientFx = {
+  agency_clients: [
+    client(CL1, { kind: "sociedad", name: "Inversiones Verdi SL", tax_id: "B65432106", contact_id: U("cccccccc", 2), email: "administracion@example.com", phone: "93 210 55 00", fee_type: "pct", fee_value: 8, notes: "Quiere el informe antes del día 5. Aprueba presupuestos de hasta 300 € sin consultar." }),
+    client(CL2, { name: "Jordi Sala Ferrer", tax_id: "47123456K", email: "jordi.sala@example.com", phone: "600 123 456", fee_type: "fija", fee_value: 50 }),
+    client(CL3, { name: "Núria Puig Vidal", tax_id: "38291044T", email: "nuria.puig@example.com" }),
+  ],
+  agency_client_reports: [
+    { id: U("c1e0e000", 1), agency_id: AG, client_id: CL1, period: prev, data: REP(prev, 7842.5, 9120), draft: DRAFT, status: "borrador", approved_by: null, sent_at: null, sent_via: null, updated_at: ago(1), created_at: ago(1) },
+    { id: U("c1e0e000", 2), agency_id: AG, client_id: CL1, period: prev2, data: REP(prev2, 9120, 9120), draft: DRAFT.replace("7.842,50 € de 9.120 €", "9.120 € de 9.120 €"), status: "enviado", approved_by: "u1", sent_at: ago(28), sent_via: "correo", updated_at: ago(28), created_at: ago(30) },
+    { id: U("c1e0e000", 3), agency_id: AG, client_id: CL2, period: prev, data: REP(prev, 1650, 1650), draft: DRAFT, status: "enviado", approved_by: "u1", sent_at: ago(2), sent_via: "manual", updated_at: ago(2), created_at: ago(3) },
+  ],
+  agency_owner_links_cliente: { id: "ol3", token: "clienteportaltoken1234567", agency_id: AG, asset_id: null, client_id: CL1, contact_id: U("cccccccc", 2), purpose: "cliente", lead_ids: [], note: null, decision: null, views: 6, viewed_at: ago(3), expires_at: ahead(300), revoked_at: null, created_at: ago(30) },
+};

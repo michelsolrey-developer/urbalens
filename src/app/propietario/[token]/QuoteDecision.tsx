@@ -14,12 +14,12 @@ function Btns() {
 }
 
 /** Aprobar o rechazar un presupuesto, con un comentario opcional. */
-export function QuoteDecision({ token, incidentId }: { token: string; incidentId: string }) {
+export function QuoteDecision({ token, incidentId, scope }: { token: string; incidentId: string; scope?: "cliente" }) {
   const [s, action] = useActionState(ownerIncidentAction, {});
   if (s.ok) return <p className="vb-done" role="status" style={{ margin: 0 }}><b>Gracias, lo hemos recibido.</b> Te mantendremos al tanto.</p>;
   return (
     <form action={action} className="stack" style={{ gap: 8 }}>
-      <input type="hidden" name="token" value={token} /><input type="hidden" name="incident_id" value={incidentId} />
+      <input type="hidden" name="token" value={token} /><input type="hidden" name="incident_id" value={incidentId} />{scope && <input type="hidden" name="scope" value={scope} />}
       <label className="field">Comentario (opcional)<input className="input" name="comment" maxLength={600} /></label>
       <Btns />
       {s.error && <p className="error" role="alert">{s.error}</p>}

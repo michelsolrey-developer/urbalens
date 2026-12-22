@@ -22,9 +22,11 @@ export async function ownerIncidentAction(_: OwnerState, fd: FormData): Promise<
   const h = await headers();
   const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "anon";
   if (await limited("ownerLink", ip)) return { error: "Demasiados intentos. Prueba en unos minutos." };
-  const { ownerIncidentDecision } = await import("@/lib/agency/rentals");
   try {
-    await ownerIncidentDecision(String(fd.get("token") ?? ""), String(fd.get("incident_id") ?? ""), fd.get("approved") === "1", String(fd.get("comment") ?? "") || null);
+    const args = [String(fd.get("token") ?? ""), String(fd.get("incident_id") ?? ""), fd.get("approved") === "1", String(fd.get("comment") ?? "") || null] as const;
+    // El portal de un cliente (toda su cartera) y el de un solo inmueble comprueban cosas distintas.
+    if (fd.get("scope") === "cliente") await (await import("@/lib/agency/clients")).clientQuoteDecision(...args);
+    else await (await import("@/lib/agency/rentals")).ownerIncidentDecision(...args);
     return { ok: true };
   } catch (e) { return { error: e instanceof Error ? e.message : "No se ha podido guardar tu respuesta." }; }
 }

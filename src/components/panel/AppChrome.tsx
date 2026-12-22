@@ -9,7 +9,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { GlobalSearch } from "./GlobalSearch";
 import { UsageBeacon } from "./UsageBeacon";
 import { NotificationBell } from "./NotificationBell";
-import { IcAgent, IcAlert, IcCalendar, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcKey, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers, IcWrench, IcInbox } from "./Icons";
+import { IcAgent, IcAlert, IcBriefcase, IcCalendar, IcChart, IcChat, IcContacts, IcFunnel, IcGlobe, IcGrid, IcHome, IcKey, IcLogout, IcMenu, IcPlus, IcSettings, IcShare, IcShield, IcUpload, IcUsers, IcWrench, IcInbox } from "./Icons";
 import { firstName } from "@/lib/agency/analytics-core";
 import { pauseAgentsAction, resumeAgentsAction } from "@/app/panel/agent-actions";
 
@@ -73,6 +73,7 @@ export function AppChrome({ agency, user, counts, notice, superadmin = false, un
     ["nav-cartera", t("Cartera", "Portfolio"), [
       ["/panel/inmuebles", t("Inmuebles", "Properties"), IcHome, path === "/panel/inmuebles" && !nivel, counts.assets ? <span className="badge">{counts.assets}</span> : null],
       ["/panel/inmuebles?nivel=red", t("Alertas", "Alerts"), IcAlert, path === "/panel/inmuebles" && nivel === "red", counts.red ? <span className="badge red">{counts.red}</span> : null],
+      ["/panel/clientes", t("Clientes", "Clients"), IcBriefcase, path.startsWith("/panel/clientes")],
       ["/panel/inmuebles/nuevo", t("Añadir inmueble", "Add property"), IcPlus, path === "/panel/inmuebles/nuevo"],
       ["/panel/importar", t("Importar del CRM", "Import from CRM"), IcUpload, path === "/panel/importar", counts.pending ? <span className="badge warn">{counts.pending}</span> : null],
       ["/panel/compartidos", t("Informes compartidos", "Shared reports"), IcShare, path === "/panel/compartidos"],

@@ -5,6 +5,8 @@ import { FINANCING_LABEL } from "@/lib/agency/selection-core";
 import { OwnerChoice } from "./OwnerChoice";
 import { ownerPortalView } from "@/lib/agency/rentals";
 import { OwnerPortal } from "./OwnerPortal";
+import { clientPortalView } from "@/lib/agency/clients";
+import { ClientPortal } from "./ClientPortal";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tu inmueble", robots: { index: false } };
@@ -24,8 +26,11 @@ export default async function OwnerPage({ params }: { params: Promise<{ token: s
   if (!s) {
     // El mismo tipo de enlace sirve de portal del propietario de un piso alquilado (purpose «gestion»).
     const v = await ownerPortalView(token);
-    if (!v) notFound();
-    return <OwnerPortal v={v} token={token} />;
+    if (v) return <OwnerPortal v={v} token={token} />;
+    // Y el portal de un cliente con toda su cartera (purpose «cliente»).
+    const c = await clientPortalView(token);
+    if (!c) notFound();
+    return <ClientPortal v={c} token={token} />;
   }
   const unit = s.rental ? " al mes" : "";
   return (
